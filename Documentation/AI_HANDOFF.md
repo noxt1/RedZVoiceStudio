@@ -45,10 +45,12 @@ FiveM), три функции в одном продукте:
 |---|---|
 | Ветка | `docs/audit-2026-11-16` (рабочая; `main` не трогалась) |
 | HEAD до ребрендинга | `ed0e453` — «fix(live): монолог режется на сегменты по 10 с вместо 25» |
-| Коммит ребрендинга | HEAD ветки `docs/audit-2026-11-16` — коммит `refactor: complete Auraloom rebrand and update project documentation`; точный SHA — `git log -1 --format=%H` |
+| Коммит ребрендинга | `8378a2f` — `refactor: complete Auraloom rebrand and update project documentation` |
+| Коммит TTS | `18d20de` — `feat(tts): replace Piper with XTTS/Qwen3-TTS backend layer` |
+| Коммит документации | `d560aa3` — `docs: document TTS engines, beta installer and Piper removal` |
 | Версия сборки | `app/branding.py` → `APP_VERSION = "2026.11.24"` |
 | Remote | `origin` = GitHub `noxt1/RedZVoiceStudio` (имя репозитория ещё содержит старый бренд — см. раздел O) |
-| Рабочая копия | без посторонних изменений: всё, что было в рабочем дереве, вошло в коммит ребрендинга |
+| Рабочая копия | чистая; TTS и документация закоммичены двумя коммитами |
 | Тесты | `python -m unittest discover -s tests -q` → **249 тестов, OK** |
 | Компиляция | `python -m compileall app tools tests` → exit 0 |
 | Сборка EXE | `python -m PyInstaller --clean --noconfirm app/auraloom.spec` → `dist/Auraloom.exe` (199 371 974 Б) |
