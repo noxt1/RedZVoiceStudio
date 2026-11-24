@@ -63,6 +63,13 @@ Item {
         return 0
     }
 
+    function ttsIndex() {
+        var items = appState.ttsEngineItems
+        for (var i = 0; i < items.length; i++)
+            if (items[i].value === appState.ttsEngine) return i
+        return 0
+    }
+
     Column {
         anchors.fill: parent
         spacing: 16
@@ -155,7 +162,29 @@ Item {
                             page.outputLangItems[i].value)
                     }
 
-                    Item { width: 1; height: 1 }
+                    // TTS переключается здесь же, в один клик: без похода
+                    // в «Настройки» или «Модели». В подписи — состояние.
+                    AppCombo {
+                        label: "TTS — " + liveEngine.ttsState
+                        width: 260
+                        model: appState.ttsEngineItems
+                        currentIndex: page.ttsIndex()
+                        currentText: appState.ttsEngineItems[page.ttsIndex()].label
+                        onActivated: (i) => appState.setTtsEngine(
+                            appState.ttsEngineItems[i].value)
+                    }
+
+                    Text {
+                        width: Math.max(120, parent.width - 760)
+                        text: liveEngine.ttsStatusText
+                        color: liveEngine.ttsState === "ERROR" ? Theme.danger
+                               : (liveEngine.ttsState === "READY" ? Theme.success
+                                                                   : Theme.textMuted)
+                        font.family: Theme.fontFamilyText
+                        font.pixelSize: Theme.fontTinyPx
+                        elide: Text.ElideRight
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
                 }
 
                 Row {

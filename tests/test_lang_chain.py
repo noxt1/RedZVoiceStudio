@@ -109,11 +109,9 @@ class TestEngineLangList(unittest.TestCase):
         self.assertNotIn('code not in ("es", "en", "ow", "it")', src)
 
     def test_piper_removed(self):
-        """Piper удалён вместе с мегрельским."""
+        """Piper полностью удалён из модуля языков."""
         import voice_lang
-        # Для существующих языков piper не нужен
-        self.assertEqual(voice_lang.piper_voice("es"), "")
-        self.assertEqual(voice_lang.piper_voice("en"), "")
+        self.assertFalse(hasattr(voice_lang, "piper_voice"))
         # mg больше нет в LANGS, значит info() вернёт es
         self.assertNotIn("mg", voice_lang.LANGS)
 

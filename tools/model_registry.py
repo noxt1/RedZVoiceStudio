@@ -22,6 +22,11 @@ from __future__ import annotations
 
 import os
 
+try:
+    import tts_backends
+except Exception:  # noqa: BLE001
+    tts_backends = None
+
 # ---------------------------------------------------------------------------
 # Языки
 # ---------------------------------------------------------------------------
@@ -91,6 +96,13 @@ ASR_SIZES_MB = {
     "Systran/faster-whisper-small": 480,
 }
 TTS_SIZE_MB = 1900
+# Реальные объёмы скачивания (включая отдельный токенизатор Qwen).
+TTS_REPO_SIZE_MB = {
+    "tts-hub/XTTS-v2": TTS_SIZE_MB,
+    "Qwen/Qwen3-TTS-12Hz-0.6B-Base": 1200,
+    "Qwen/Qwen3-TTS-12Hz-1.7B-Base": 3400,
+    "Qwen/Qwen3-TTS-Tokenizer-12Hz": 650,
+}
 
 
 def repo_name(src: str, dst: str) -> str:
@@ -166,24 +178,53 @@ ASR_MODELS: list[dict] = [
     },
 ]
 
-TTS_MODELS: list[dict] = [
-    {
-        "id": "tts-hub/XTTS-v2",
+def _tts_models() -> list[dict]:
+    """Каталог TTS-движков: единый слой tools/tts_backends.py.
+
+    Piper в каталоге нет: он удалён из продукта (см. CHANGELOG).
+    """
+    if tts_backends is not None:
+        out: list[dict] = []
+        for engine_id in tts_backends.engine_ids():
+            spec = tts_backends.engine_spec(engine_id)
+            out.append({
+                "id": engine_id,
+                "type": "tts",
+                "name": spec["title"],
+                "repo": spec["repo"],
+                "extra_repos": list(spec.get("extra_repos") or []),
+                "developer": "Coqui" if spec["kind"] == "xtts" else "Qwen",
+                "source": "huggingface.co",
+                "description": spec.get("note", ""),
+                "languages": sorted(spec["languages"]),
+                "license": spec["license"],
+                "weights_redistributable": spec["weights_redistributable"],
+                "streaming": spec["streaming"],
+                "clone": spec["clone"],
+                "size_mb": spec["size_mb"],
+                "ram_mb": spec["ram_mb"],
+                "vram_mb": spec["vram_mb"],
+                "devices": list(spec["devices"]),
+            })
+        return out
+    return [{
+        "id": "xtts",
         "type": "tts",
-        "name": "XTTS v2 (клон голоса)",
+        "name": "XTTS-v2",
         "repo": "tts-hub/XTTS-v2",
         "developer": "Coqui",
         "source": "huggingface.co",
-        "description": "Синтез речи клонированным голосом пользователя. "
-                       "Одна модель на все языки синтеза.",
+        "description": "Клон голоса (резервное описание).",
         "languages": sorted(XTTS_LANGS),
         "license": "Coqui Public Model License (некоммерческая)",
         "size_mb": TTS_SIZE_MB,
         "ram_mb": 2600,
         "vram_mb": 2400,
         "devices": ["CUDA", "CPU"],
-    },
-]
+    }]
+
+
+TTS_MODELS: list[dict] = _tts_models()
 
 
 def mt_models() -> list[dict]:
@@ -249,8 +290,9 @@ def catalog() -> list[dict]:
 
 
 def model_by_id(model_id: str) -> dict | None:
+    """Найти модель по id каталога или по имени репозитория."""
     for item in catalog():
-        if item["id"] == model_id:
+        if item["id"] == model_id or item.get("repo") == model_id:
             return item
     return None
 

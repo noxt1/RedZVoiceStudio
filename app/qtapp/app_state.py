@@ -170,6 +170,11 @@ class AppState(QObject):
         self._peer_lang = str(cfg.get("peer_lang", "auto"))
         # выбранная модель распознавания ('' — по умолчанию движка)
         self._asr_model = str(cfg.get("asr_model", "") or "")
+        # TTS-движок сохраняется между запусками; сама модель не
+        # загружается при старте — только вместе с кнопкой «Запустить».
+        tts_engine = str(cfg.get("tts_engine", "xtts") or "xtts")
+        self._tts_engine = tts_engine if tts_engine in (
+            "xtts", "qwen3-tts-0.6b", "qwen3-tts-1.7b") else "xtts"
         self._active_profile = sp.get_active_profile()
 
         # банк фраз нужен сразу — страницы QML читают его при загрузке
@@ -398,6 +403,39 @@ class AppState(QObject):
     @Property(str, notify=settingsChanged)
     def asrModel(self) -> str:
         return self._asr_model
+
+    @Property(str, notify=settingsChanged)
+    def ttsEngine(self) -> str:
+        """Выбранный TTS-движок (сохраняется в ui_settings.json)."""
+        return self._tts_engine
+
+    @Property("QVariantList", constant=True)
+    def ttsEngineItems(self):
+        return [
+            {"label": "XTTS-v2", "value": "xtts"},
+            {"label": "Qwen3-TTS 0.6B", "value": "qwen3-tts-0.6b"},
+            {"label": "Qwen3-TTS 1.7B", "value": "qwen3-tts-1.7b"},
+        ]
+
+    @Slot(str)
+    def setTtsEngine(self, engine_id: str) -> None:
+        """Переключить TTS на экране живого перевода в один клик."""
+        allowed = {"xtts", "qwen3-tts-0.6b", "qwen3-tts-1.7b"}
+        if engine_id not in allowed or engine_id == self._tts_engine:
+            return
+        self._tts_engine = engine_id
+        self._save_settings()
+        self.settingsChanged.emit()
+        eng = getattr(self, "_live_engine", None)
+        if eng is not None:
+            try:
+                eng.setTtsEngine(engine_id)
+            except Exception:
+                pass
+        self.statusMessage.emit(
+            f"TTS: {engine_id} — загрузка при следующем запуске движка"
+            if eng is None or not getattr(eng, "ready", False)
+            else f"TTS: переключаю на {engine_id}", "info")
 
     @Property("QVariantList", constant=True)
     def targetLangItems(self):
@@ -1252,6 +1290,7 @@ class AppState(QObject):
                     "target_lang": self._target_lang,
                     "peer_lang": self._peer_lang,
                     "asr_model": self._asr_model,
+                    "tts_engine": self._tts_engine,
                 }, fh, ensure_ascii=False, indent=2)
         except Exception:
             pass

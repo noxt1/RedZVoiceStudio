@@ -58,6 +58,12 @@ except Exception:  # noqa: BLE001
 
 try:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import tts_backends
+except Exception:  # noqa: BLE001
+    tts_backends = None
+
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import glossary as glos
 except Exception:  # noqa: BLE001
     glos = None
@@ -654,10 +660,18 @@ class Engine:
         self.asr_model = ""
         self.mt_tok = None
         self.mt = None
+        # Единый слой TTS (tools/tts_backends.py): XTTS-v2 или Qwen3-TTS.
+        # `self.tts` — совместимый алиас на загруженную модель.
         self.tts = None
+        self.tts_backend = None
+        self.tts_engine = os.environ.get("AURALOOM_TTS_ENGINE", "xtts")
+        if self.tts_engine not in tts_backends.ENGINE_IDS:
+            self.tts_engine = "xtts"
+        self.tts_state = "STOPPED"
+        self.tts_error = ""
         self.gpt_latent = None
         self.spk_emb = None
-        # XTTS один на оба направления; замок с приоритетом, чтобы
+        # Одна TTS-модель на оба направления; замок с приоритетом, чтобы
         # исходящий перевод не стоял за очередью входящих фраз.
         self.lock = _TtsGate()
         self.load_ms = 0
@@ -682,9 +696,6 @@ class Engine:
         self.cache_misses = 0
         # Глоссарий терминов (ROADMAP 4.6–4.7); загружается лениво.
         self.glossary = None
-        # Piper-озвучка для языков, которых нет в XTTS (например, грузинский).
-        # Кэш: путь к .onnx -> PiperVoice
-        self._piper_cache: dict[str, object] = {}
         # ---------- перехват речи других игроков ----------
         self._peer_q: "queue.Queue" = queue.Queue(maxsize=8)
         self._peer_thread: threading.Thread | None = None
@@ -802,7 +813,6 @@ class Engine:
         """
         asr = [{"name": n, "active": n == self.asr_model}
                for n in _asr_candidates()]
-        xtts = _model_installed("tts-hub/XTTS-v2")
         mt = []
         for code in ("es", "en", "ow", "it"):
             chain = _mt_names(code)
@@ -820,11 +830,25 @@ class Engine:
                 "installed": bool(chain) and all(
                     _model_installed(_chain_name(i)) for i in chain),
             })
+        tts = []
+        for engine_id in tts_backends.engine_ids():
+            spec = tts_backends.engine_spec(engine_id)
+            tts.append({
+                "id": engine_id,
+                "name": spec["title"],
+                "installed": tts_backends.model_installed(engine_id),
+                "active": engine_id == self.tts_engine,
+                "license": spec["license"],
+                "streaming": spec["streaming"],
+            })
         return {
             "asr": asr,
             "asr_current": self.asr_model,
-            "tts": [{"name": "XTTS v2 (клон голоса)", "installed": bool(xtts)}],
-            "tts_current": "XTTS v2 (клон голоса)",
+            "tts": tts,
+            "tts_current": tts_backends.engine_spec(
+                self.tts_engine)["title"],
+            "tts_engine": self.tts_engine,
+            "tts_state": self.tts_state,
             "mt": mt,
             "auto_download": self.auto_download,
             "src_languages": self.src_languages(),
@@ -884,6 +908,10 @@ class Engine:
             "gen": self.gen,
             "mode": self.mode,
             "loaded": self.loaded,
+            "tts_engine": self.tts_engine,
+            "tts_state": self.tts_state,
+            "tts": (self.tts_backend.stats()
+                    if self.tts_backend is not None else None),
         }
 
     def _peer_skip(self, reason: str, detail: str = "") -> None:
@@ -998,15 +1026,25 @@ class Engine:
     # ---------- каталог и управление моделями ----------
     REQUIRED_FILES = {
         "asr": ("model.bin", "config.json"),
-        "tts": ("config.json", "model.pth", "vocab.json"),
+        # У XTTS — model.pth, у Qwen3-TTS — model.safetensors: проверяем
+        # config + любой файл весов ниже, а не конкретное имя.
+        "tts": ("config.json",),
         "mt": ("config.json", "pytorch_model.bin"),
     }
+    WEIGHT_SUFFIXES = (".pth", ".safetensors", ".bin", ".onnx", ".ct2")
 
     def _type_of(self, repo: str) -> str:
         if mreg is None:
             return "mt"
         item = mreg.model_by_id(repo)
         return (item or {}).get("type", "mt")
+
+    def _resolve_repo(self, ident: str) -> str:
+        """id каталога (движка) -> имя репозитория HF."""
+        if mreg is None or not ident:
+            return ident
+        item = mreg.model_by_id(ident)
+        return item["repo"] if item and item.get("repo") else ident
 
     def verify_repo(self, repo: str) -> dict:
         """Проверить целостность установленной модели.
@@ -1015,6 +1053,7 @@ class Engine:
         дополнительно проверяем наличие обязательных файлов и размер
         относительно ожидаемого (защита от оборванной загрузки).
         """
+        repo = self._resolve_repo(repo)
         kind = self._type_of(repo)
         size = mreg.disk_size_mb(repo) if mreg else 0.0
         result = {"id": repo, "ok": False, "missing": [], "size_mb": size}
@@ -1028,6 +1067,9 @@ class Engine:
             names.update(files)
         missing = [f for f in self.REQUIRED_FILES.get(kind, ())
                    if not any(n == f or n.startswith(f) for n in names)]
+        if kind == "tts" and not any(
+                n.endswith(self.WEIGHT_SUFFIXES) for n in names):
+            missing.append("файл весов (.pth/.safetensors)")
         if missing:
             result["missing"] = missing
             return result
@@ -1043,6 +1085,8 @@ class Engine:
             return 0.0
         if repo in mreg.ASR_SIZES_MB:
             return float(mreg.ASR_SIZES_MB[repo])
+        if repo in getattr(mreg, "TTS_REPO_SIZE_MB", {}):
+            return float(mreg.TTS_REPO_SIZE_MB[repo])
         item = mreg.model_by_id(repo)
         return float((item or {}).get("size_mb", 0) or 0)
 
@@ -1092,9 +1136,20 @@ class Engine:
 
     def remove_model(self, repo: str) -> dict:
         """Удалить модель из кэша (если она не используется сейчас)."""
+        ident = repo
+        repo = self._resolve_repo(repo)
         if repo == self.asr_model and self.asr is not None:
             raise RuntimeError("модель распознавания используется — сначала "
                                "переключите или остановите движок")
+        if (self.tts_backend is not None and self.tts_backend.loaded
+                and repo == tts_backends.engine_spec(
+                    self.tts_engine)["repo"]):
+            raise RuntimeError("TTS-движок сейчас загружен — переключите его "
+                               "или остановите модели")
+        extra: list[str] = []
+        if mreg is not None:
+            item = mreg.model_by_id(ident)
+            extra = list((item or {}).get("extra_repos") or [])
         if not mreg or not mreg.installed(repo):
             return {"id": repo, "ok": True, "size_mb": 0}
         size = mreg.disk_size_mb(repo)
@@ -1106,6 +1161,11 @@ class Engine:
         self.mt = None
         self.mt_tok = None
         shutil.rmtree(base, ignore_errors=True)
+        for extra_repo in extra:
+            shutil.rmtree(os.path.join(
+                mreg.hf_hub_dir(),
+                "models--" + extra_repo.replace("/", "--")),
+                ignore_errors=True)
         log(f"[engine] модель удалена: {repo} ({size} МБ)")
         return {"id": repo, "ok": True, "size_mb": size}
 
@@ -1206,9 +1266,17 @@ class Engine:
             self._bump_gen(f"выбор ASR {name}")
             return {"kind": "asr", "value": name}
         if kind == "tts":
-            if model_id and model_id != "tts-hub/XTTS-v2":
+            # Принимаем и id движка, и repo модели (страница «Модели»).
+            engine_id = model_id
+            if model_id and model_id not in tts_backends.ENGINE_IDS:
+                for eid in tts_backends.engine_ids():
+                    if tts_backends.engine_spec(eid)["repo"] == model_id:
+                        engine_id = eid
+                        break
+            if engine_id not in tts_backends.ENGINE_IDS:
                 raise RuntimeError(f"неизвестная модель синтеза: {model_id}")
-            return {"kind": "tts", "value": "tts-hub/XTTS-v2"}
+            self.switch_tts(engine_id)
+            return {"kind": "tts", "value": engine_id}
         if kind == "mt":
             if mreg is None:
                 raise RuntimeError("нет каталога моделей")
@@ -1402,6 +1470,14 @@ class Engine:
             self._clear_mt_cache()
         except Exception as exc:  # noqa: BLE001
             log(f"[engine] очистка MT: {exc}")
+        try:
+            if self.tts_backend is not None:
+                self.tts_backend.unload()
+        except Exception as exc:  # noqa: BLE001
+            log(f"[engine] выгрузка TTS: {exc}")
+        self.tts_backend = None
+        if getattr(self, "tts_state", "") != "STOPPED":
+            self._emit_tts_state("STOPPED")
         for name in ("asr", "tts", "mt", "mt_tok"):
             try:
                 setattr(self, name, None)
@@ -1543,70 +1619,117 @@ class Engine:
 
 
     def _load_tts(self, reference: str) -> None:
-        import glob
-        from TTS.tts.configs.xtts_config import XttsConfig
-        from TTS.tts.models.xtts import Xtts
+        """Загрузить выбранный TTS-движок через общий слой."""
+        self._load_tts_backend(self.tts_engine, reference)
 
-        hf = os.path.expanduser(r"~\.cache\huggingface\hub")
-        snaps = glob.glob(os.path.join(hf, "models--tts-hub--XTTS-v2", "snapshots", "*"))
-        if not snaps:
-            raise RuntimeError(
-                f"нет модели XTTS-v2 в кэше HuggingFace ({hf}). "
-                f"Проверь, что движок установлен и модель скачана.")
-        snap = snaps[0]
-        log(f"[engine] XTTS: {snap}")
+    def _emit_tts_state(self, state: str, error: str = "") -> None:
+        self.tts_state = state
+        self.tts_error = error
+        spec = tts_backends.engine_spec(self.tts_engine)
+        emit({"event": "tts_state", "engine": self.tts_engine,
+              "title": spec["title"], "state": state, "error": error})
 
-        # torchaudio -> soundfile (обход torchcodec/FFmpeg)
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        try:
-            import xtts_clone
-            xtts_clone.patch_torchaudio()
-        except Exception as exc:  # noqa: BLE001
-            log(f"[engine] не удалось применить патч torchaudio: {exc}")
+    def _load_tts_backend(self, engine_id: str, reference: str) -> None:
+        """Загрузить ровно один TTS-движок, выгрузив предыдущий.
 
+        Модели никогда не живут в памяти одновременно: смена движка идёт
+        под замком синтеза и после `unload` предыдущего.
+        """
+        if tts_backends is None:
+            raise RuntimeError("модуль tts_backends недоступен")
+        spec = tts_backends.engine_spec(engine_id)
+        reference = (reference or self.reference or "").strip()
+        if not reference or not os.path.isfile(reference):
+            raise RuntimeError("нет образца голоса для TTS")
+        if self.tts_backend is not None:
+            try:
+                self.tts_backend.unload()
+            except Exception as exc:  # noqa: BLE001
+                log(f"[engine] выгрузка TTS: {type(exc).__name__}: {exc}")
+        self.tts_backend = None
+        self.tts = None
+        self.gpt_latent = None
+        self.spk_emb = None
+        self.tts_engine = engine_id
+        self._emit_tts_state("LOADING")
         t0 = time.time()
-        cfg = XttsConfig()
-        cfg.load_json(os.path.join(snap, "config.json"))
-        self.tts = Xtts.init_from_config(cfg)
-        self.tts.load_checkpoint(cfg, checkpoint_dir=snap,
-                                 vocab_path=os.path.join(snap, "vocab.json"))
-        self.tts.cuda()
+        backend = tts_backends.create(engine_id)
+        device = "cuda"
         try:
             import torch
-            log(f"[engine] VRAM XTTS: allocated "
-                f"{torch.cuda.memory_allocated() / 2**20:.0f} МБ, "
-                f"reserved {torch.cuda.memory_reserved() / 2**20:.0f} МБ")
+            if not torch.cuda.is_available():
+                device = "cpu"
         except Exception:
-            pass
-        # кэш голоса: считается один раз (1.4 с), дальше 0.03 с
-        self.gpt_latent, self.spk_emb = self.tts.get_conditioning_latents(
-            audio_path=[reference])
-        self._reference_sig = _ref_sig(reference)
-        log(f"[engine] XTTS + кэш голоса за {(time.time() - t0) * 1000:.0f} мс, "
+            device = "cpu"
+        log(f"[engine] TTS: загружаю {spec['title']} ({spec['repo']}, {device})")
+        backend.load(reference, device)
+        self.tts_backend = backend
+        # Совместимость со старым кодом/тестами: модель и эмбеддинги.
+        self.tts = backend.model
+        self.gpt_latent = getattr(backend, "gpt_latent", None)
+        self.spk_emb = getattr(backend, "spk_emb", None)
+        self.reference = reference
+        self._reference_sig = backend.reference_sig
+        log(f"[engine] {spec['title']} загружен за {backend.load_ms} мс "
+            f"(reference {backend.reference_seconds:.1f} с), "
             f"RSS={_rss_mb():.0f} МБ")
+        self._emit_tts_state("WARMING")
         self._warmup_tts()
+        self._emit_tts_state("READY")
+        emit({"event": "tts_ready", "engine": engine_id,
+              "title": spec["title"], "load_ms": backend.load_ms,
+              "warmup_ms": backend.warmup_ms,
+              "reference_seconds": round(backend.reference_seconds, 2),
+              "stats": backend.stats(), "total_ms": int((time.time() - t0) * 1000)})
+
+    def switch_tts(self, engine_id: str) -> bool:
+        """Переключить TTS в один шаг: проверить, выгрузить, загрузить."""
+        engine_id = (engine_id or "xtts").strip()
+        if tts_backends is None or engine_id not in tts_backends.ENGINE_IDS:
+            self._emit_tts_state("ERROR", f"неизвестный TTS-движок: {engine_id}")
+            return False
+        spec = tts_backends.engine_spec(engine_id)
+        if not tts_backends.model_installed(engine_id):
+            message = (f"модель {spec['title']} не установлена — установите её "
+                       "на странице «Модели»")
+            log(f"[engine] {message}")
+            self._emit_tts_state("ERROR", message)
+            return False
+        if (engine_id == self.tts_engine and self.tts_backend is not None
+                and self.tts_backend.loaded):
+            self._emit_tts_state("READY")
+            return True
+        # Старые чанки/очереди входящей озвучки относятся к прежнему голосу.
+        self._bump_gen(f"смена TTS на {spec['title']}")
+        try:
+            with self.lock:
+                self._load_tts_backend(engine_id, self.reference)
+            return True
+        except Exception as exc:  # noqa: BLE001
+            message = f"{type(exc).__name__}: {exc}"
+            log(f"[engine] не удалось переключить TTS: {message}")
+            self.tts_backend = None
+            self.tts = None
+            self._emit_tts_state("ERROR", message)
+            return False
 
     def _warmup_tts(self) -> None:
-        """Прогреть XTTS одним выброшенным синтезом.
+        """Прогреть загруженный движок одним выброшенным синтезом.
 
         Замер (build/quality_sweep.py): первый синтез после загрузки
         выдавал неразборчивую фразу (WER 0.86), последующие — 0.14–0.2,
         и первый чанк ждал 5 с вместо ~1 с. Прогрев платит за это время
         на загрузке, а не в живом разговоре.
         """
+        if self.tts_backend is None:
+            return
         t0 = time.time()
         try:
-            lang = xtts_language(self.lang) if self.lang else "es"
-            for _chunk in self.tts.inference_stream(
-                    "Hola, ¿qué tal?", lang, self.gpt_latent, self.spk_emb,
-                    stream_chunk_size=self.stream_chunk,
-                    overlap_wav_len=2048,
-                    temperature=0.75, top_p=0.86, top_k=50,
-                    speed=1.0, repetition_penalty=10.0):
-                break   # достаточно первого чанка
-            log(f"[engine] XTTS прогрет за {(time.time() - t0) * 1000:.0f} мс")
+            self.tts_backend.warmup(self.lang or "es")
+            log(f"[engine] {self.tts_backend.title} прогрет за "
+                f"{(time.time() - t0) * 1000:.0f} мс")
         except Exception as exc:  # noqa: BLE001
-            log(f"[engine] прогрев XTTS не удался: {type(exc).__name__}: {exc}")
+            log(f"[engine] прогрев TTS не удался: {type(exc).__name__}: {exc}")
 
     def set_reference(self, reference: str) -> bool:
         """Сменить тембр голоса без перезагрузки ASR/MT/XTTS."""
@@ -1614,22 +1737,26 @@ class Engine:
         if not reference or not os.path.exists(reference):
             log(f"[engine] reference не найден: {reference}")
             return False
-        if self.tts is None:
+        if self.tts_backend is None:
             self.reference = reference
             self._reference_sig = _ref_sig(reference)
             return True
         sig = _ref_sig(reference)
-        if sig == getattr(self, "_reference_sig", ("", 0, 0)) \
-                and self.spk_emb is not None and sig[0]:
+        if sig == getattr(self, "_reference_sig", ("", 0, 0)) and sig[0]:
+            self.reference = reference
             return True
         t0 = time.time()
         try:
             with self.lock:
-                gpt, spk = self.tts.get_conditioning_latents(
-                    audio_path=[reference])
-                self.gpt_latent, self.spk_emb = gpt, spk
-                self.reference = reference
-                self._reference_sig = sig
+                ok = self.tts_backend.set_reference(reference)
+            if not ok:
+                return False
+            # Алиасы для старого кода и проверки синтеза.
+            self.tts = self.tts_backend.model
+            self.gpt_latent = getattr(self.tts_backend, "gpt_latent", None)
+            self.spk_emb = getattr(self.tts_backend, "spk_emb", None)
+            self.reference = reference
+            self._reference_sig = self.tts_backend.reference_sig
             log(f"[engine] голос пересобран за {(time.time() - t0) * 1000:.0f} мс: "
                 f"{reference}")
             return True
@@ -2445,6 +2572,23 @@ class Engine:
         emit({"event": "incoming_chunk", "seq": seq,
               "pcm": base64.b64encode(pcm.tobytes()).decode("ascii")})
 
+    def _tts_stream(self, text: str, lang: str, params: dict):
+        """Аудиочанки выбранного движка.
+
+        Основной путь — `tts_backend` (единый слой). Ветка с `self.tts` —
+        совместимость для тестовых заглушек и очень старых сборок.
+        """
+        if self.tts_backend is not None and self.tts_backend.loaded:
+            yield from self.tts_backend.stream(text, lang, params or {})
+            return
+        if self.tts is None:
+            raise RuntimeError("TTS не загружен")
+        for chunk in self.tts.inference_stream(
+                text, lang, self.gpt_latent, self.spk_emb,
+                stream_chunk_size=self.stream_chunk,
+                overlap_wav_len=2048, **(params or {})):
+            yield chunk.detach().cpu().numpy()
+
     def _synth_full(self, spoken: str, params: dict, seed: int,
                     lang: str | None = None) -> np.ndarray:
         """Синтезировать фразу целиком (numpy float32)."""
@@ -2457,39 +2601,18 @@ class Engine:
         # входящая озвучка (свой поток) и исходящая лезли в неё
         # одновременно: часть фраз озвучивалась битым звуком или молча.
         with self.lock:
-            chunks = self.tts.inference_stream(
-                spoken, xtts_language(lang or self.lang), self.gpt_latent,
-                self.spk_emb, stream_chunk_size=self.stream_chunk,
-                overlap_wav_len=2048, **params)
-            parts = [c.detach().cpu().numpy() for c in chunks]
+            parts = list(self._tts_stream(
+                spoken, lang or self.lang, params))
         if not parts:
             return np.zeros(0, dtype=np.float32)
         return np.concatenate(parts).astype(np.float32)
-
-    # ---------- Piper: озвучка языков, которых нет в XTTS ----------
-
-    def _piper_voice_path(self, voice_id: str) -> str | None:
-        """УДАЛЕНО: Piper больше не используется (мегрельский убран).
-
-        Оставлен как заглушка, чтобы старые вызовы не падали.
-        """
-        return None
-
-    def _piper_synth(self, text: str, voice_id: str):
-        """УДАЛЕНО: Piper больше не используется."""
-        import numpy as np
-        return np.zeros(0, dtype=np.float32)
-
-    def _uses_piper(self) -> bool:
-        """Всегда False: Piper удалён вместе с мегрельским."""
-        return False
 
     def speak(self, text: str, seq: int = 0, ru: str = "",
               lang: str | None = None) -> None:
         """Синтезировать перевод своим голосом, отдавая чанки.
 
-        Для языков, которых нет в XTTS (например, мегрельский), используется
-        Piper с готовым голосом — клона там технически получить нельзя.
+        Синтез идёт через выбранный TTS-движок (XTTS-v2 или Qwen3-TTS);
+        пока движок в LOADING/WARMING, синтез не отправляется.
 
         Подача зависит от ТОНА фразы (тон определяется по РУССКОМУ тексту —
         перевод эмоцию смягчает): ругательство звучит злее и резче,
@@ -2508,22 +2631,33 @@ class Engine:
             return
         t0 = time.time()
 
-        # Языки, которых нет в XTTS (мегрельский/грузинский) — Piper
-        if self._uses_piper():
-            voice_id = voice_lang.piper_voice(self.lang)
-            audio = self._piper_synth(text, voice_id)
-            if audio.size:
-                for part in np.array_split(audio, max(1, len(audio) // 12000)):
-                    self._emit_chunk(part, seq)
-            else:
-                log(f"[engine] Piper не дал звука для языка {self.lang}")
-            emit({"event": "done", "seq": seq,
-                  "ms": int((time.time() - t0) * 1000)})
+        # Пока модель грузится/греется, синтез отправлять нельзя: иначе
+        # фраза уйдёт в неготовый движок и потеряется.
+        if self.tts_backend is not None:
+            ready = self.tts_backend.loaded and self.tts_state == "READY"
+        else:
+            ready = self.tts is not None
+        if not ready:
+            message = ("движок синтеза не готов ("
+                       + (self.tts_error or self.tts_state) + ")")
+            log(f"[engine] {message}")
+            emit({"event": "tts_error", "engine": self.tts_engine,
+                  "message": message})
+            emit({"event": "done", "seq": seq, "ms": 0})
             return
 
         # язык синтеза: по умолчанию язык перевода, но можно озвучить
-        # текст и на другом языке XTTS (предпрослушивание голоса)
+        # текст и на другом языке выбранного движка
         tts_code = lang or self.lang
+        if self.tts_backend is not None \
+                and not self.tts_backend.supports(tts_code):
+            message = (f"{self.tts_backend.title} не поддерживает язык "
+                       f"«{tts_code}» — выберите XTTS-v2 или другой язык")
+            log(f"[engine] {message}")
+            emit({"event": "tts_error", "engine": self.tts_engine,
+                  "message": message})
+            emit({"event": "done", "seq": seq, "ms": 0})
+            return
         tone, params = _tone_params(text, ru, self.liveliness)
         try:
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -2596,13 +2730,10 @@ class Engine:
             # потокобезопасным, а входящая (русская) озвучка идёт своим
             # потоком. Без неё часть фраз оставалась без звука.
             with self.lock:
-                for c in self.tts.inference_stream(
-                        spoken, xtts_language(tts_code), self.gpt_latent,
-                        self.spk_emb, stream_chunk_size=self.stream_chunk,
-                        overlap_wav_len=2048, **params):
+                for part in self._tts_stream(spoken, tts_code, params):
                     if first_ms is None:
                         first_ms = int((time.time() - t0) * 1000)
-                    self._emit_chunk(c.detach().cpu().numpy(), seq)
+                    self._emit_chunk(part, seq)
         except Exception as exc:
             log(f"[engine] синтез не удался: {type(exc).__name__}: {exc}")
         total_ms = int((time.time() - t0) * 1000)
@@ -2707,10 +2838,7 @@ class Engine:
             # Входящая озвучка — низкий приоритет: если пользователь начал
             # говорить, исходящий синтез пройдёт раньше следующей фразы.
             with self.lock.hold(_TtsGate.PRIO_IN):
-                for c in self.tts.inference_stream(
-                        spoken, "ru", self.gpt_latent, self.spk_emb,
-                        stream_chunk_size=self.stream_chunk,
-                        overlap_wav_len=2048, **params):
+                for part in self._tts_stream(spoken, "ru", params):
                     if gen != self.gen:
                         # язык/режим сменились — старый перевод не озвучиваем
                         self.cancelled += 1
@@ -2723,7 +2851,7 @@ class Engine:
                               "queue": self._peer_q.qsize(),
                               "dropped": self.dropped,
                               "cancelled": self.cancelled})
-                    self._emit_incoming_chunk(c.detach().cpu().numpy(), seq)
+                    self._emit_incoming_chunk(part, seq)
         except Exception as exc:  # noqa: BLE001
             log(f"[engine] синтез входящего не удался: "
                 f"{type(exc).__name__}: {exc}")
@@ -2837,8 +2965,19 @@ def main() -> None:
                 threading.Thread(target=refresh_catalog_job,
                                  daemon=True).start()
             elif cmd == "model_download":
-                repos = [r for r in (msg.get("models")
-                                     or [msg.get("id", "")]) if r]
+                ids = [r for r in (msg.get("models")
+                                   or [msg.get("id", "")]) if r]
+                # В каталоге id — движок/запись, а скачивать нужно repo
+                # (у Qwen ещё и отдельный токенизатор).
+                repos: list[str] = []
+                for ident in ids:
+                    item = mreg.model_by_id(ident) if mreg else None
+                    if item:
+                        repos.append(item["repo"])
+                        repos.extend(item.get("extra_repos") or [])
+                    else:
+                        repos.append(ident)
+                repos = list(dict.fromkeys(repos))
                 req = msg.get("request") or msg.get("id") or ",".join(repos)
                 threading.Thread(
                     target=engine.download_repos,
@@ -2888,6 +3027,18 @@ def main() -> None:
                 name = engine.set_asr(msg.get("name", ""))
                 engine._bump_gen(f"ручной выбор ASR {name}")
                 emit({"event": "asr", "name": name})
+            elif cmd == "set_tts":
+                # Переключение TTS в один клик: тяжёлое — в отдельном
+                # потоке, чтобы IPC не блокировался на 10–20 с.
+                threading.Thread(target=engine.switch_tts,
+                                 args=(msg.get("id", "xtts"),),
+                                 daemon=True).start()
+            elif cmd == "tts_status":
+                emit({"event": "tts_state", "engine": engine.tts_engine,
+                      "title": tts_backends.engine_spec(
+                          engine.tts_engine)["title"],
+                      "state": engine.tts_state,
+                      "error": engine.tts_error})
             elif cmd == "mode":
                 # режим Fast / Balanced / Quality / Manual
                 engine.set_mode(msg.get("code", "balanced"))

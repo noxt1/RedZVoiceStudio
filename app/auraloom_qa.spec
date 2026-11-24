@@ -100,20 +100,7 @@ hiddenimports = [
     "tkinter",
     "tkinter.ttk",
     "pyaudiowpatch",         # Этап A1: WASAPI Endpoint Loopback
-    # Piper — для озвучки подсказок (эмоции). Без него «Как сказать»
-    # не работает в EXE.
-    "piper",
-    "piper.voice",
-    "piper.config",
-    "piper.phonemize_espeak",
 ]
-
-# espeak-данные нужны Piper, если он запускается из движка
-try:
-    import piper_phonemize  # noqa: F401
-    datas += collect_data_files("piper_phonemize")
-except Exception:
-    pass
 
 # Включаем PyAudioWPatch пакет (WASAPI Endpoint Loopback)
 try:
@@ -127,24 +114,6 @@ try:
             print(">>> data: pyaudiowpatch/__init__.py -> pyaudiowpatch")
 except ImportError:
     print(">>> WARNING: pyaudiowpatch not installed, WASAPI Loopback will not work in frozen EXE")
-
-# Включаем пакет piper (озвучка подсказок с интонацией).
-# Без него кнопка «▶ Как сказать» в EXE пишет «Piper недоступен».
-try:
-    import piper
-    piper_dir = os.path.dirname(piper.__file__)
-    if piper_dir and os.path.isdir(piper_dir):
-        for dirpath, dirnames, filenames in os.walk(piper_dir):
-            dirnames[:] = [d for d in dirnames if d != "__pycache__"]
-            for fn in filenames:
-                if fn.endswith((".py", ".json", ".txt", ".onnx")):
-                    full = os.path.join(dirpath, fn)
-                    rel = os.path.relpath(full, piper_dir)
-                    dest_dir = os.path.join("piper", os.path.dirname(rel))
-                    datas.append((full, dest_dir))
-        print(">>> data: piper -> piper")
-except ImportError:
-    print(">>> WARNING: piper not installed, подсказки работать не будут")
 
 a = Analysis(
     [entry],

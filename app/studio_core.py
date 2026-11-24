@@ -380,6 +380,7 @@ def run_engine(args: list[str], on_line=None, cwd: str | None = None) -> int:
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUTF8"] = "1"
     env["PYTHONUNBUFFERED"] = "1"
+    env = sp.engine_env(env)
     proc = subprocess.Popen(
         [python, *args], cwd=cwd or sp.workspace(),
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -408,18 +409,6 @@ def clone_all(reference: str, attempts: int = 10, on_line=None) -> int:
             on_line("Нет xtts_clone.py — нужен исходники проекта рядом с EXE")
         return -1
     return run_engine([script, "--reference", reference, "--attempts", str(attempts),
-                        "--out", sp.output_paths()["out_wav"].rsplit(os.sep, 1)[0]],
-                       on_line=on_line)
-
-
-def piper_all(lines_path: str | None = None, on_line=None) -> int:
-    """Озвучить офлайн-голосом Piper es-MX."""
-    script = os.path.join(tools_dir(), "synthesize.py")
-    if not os.path.exists(script):
-        if on_line:
-            on_line("Нет synthesize.py — нужен исходники проекта рядом с EXE")
-        return -1
-    return run_engine([script, "--engine", "piper", "--tries", "6",
                         "--out", sp.output_paths()["out_wav"].rsplit(os.sep, 1)[0]],
                        on_line=on_line)
 

@@ -4,7 +4,7 @@
 #   pyinstaller --clean --noconfirm auraloom.spec
 #
 # В бандл входят: GUI, лёгкие зависимости (numpy/soundfile/sounddevice),
-# голоса Piper es-MX, lines.json, плеер и CLI-инструменты (tools/).
+# lines.json, плеер, звуковые подсказки и CLI-инструменты (tools/).
 # Тяжёлый движок (torch + coqui-tts) в бандл НЕ входит — он живёт рядом
 # в %LOCALAPPDATA%\Auraloom\engine и ставится один раз.
 
@@ -121,13 +121,6 @@ hiddenimports = [
     "PySide6.QtQuick",
     "PySide6.QtSvg",
 ]
-
-# espeak-данные нужны Piper, если он запускается из движка
-try:
-    import piper_phonemize  # noqa: F401
-    datas += collect_data_files("piper_phonemize")
-except Exception:
-    pass
 
 a = Analysis(
     [entry],

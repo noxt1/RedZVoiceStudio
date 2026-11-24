@@ -37,7 +37,8 @@ def main() -> None:
     check("рабочая папка", os.path.isdir(ws), ws)
     engine = sp.engine_python()
     check("движок XTTS", engine is not None, engine or "не найден -> tools\\setup_env.ps1")
-    check("голоса Piper es-MX", len(glob.glob(os.path.join(ws, "voices", "*.onnx"))) == 2)
+    check("звуковые подсказки",
+          bool(glob.glob(os.path.join(ws, "voices", "prompts", "*.wav"))))
 
     print("\n=== 2. Озвучка ===")
     mp3 = sorted(glob.glob(os.path.join(ws, "out", "mp3", "mx_*.mp3")))

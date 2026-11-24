@@ -17,10 +17,6 @@ import branding
 # а существующая папка переименовывается (ниже), чтобы не потерять модели
 # и настройки.
 APP_NAME = branding.DATA_DIR
-PIPER_VOICES = {
-    "M": ("es_MX-ald-medium.onnx", "es_MX-ald-medium.onnx.json"),
-    "F": ("es_MX-claude-high.onnx", "es_MX-claude-high.onnx.json"),
-}
 
 
 def is_frozen() -> bool:
@@ -123,6 +119,9 @@ def engine_dir() -> str:
 def engine_python() -> str | None:
     """Python движка (с torch/coqui-tts). None — если движка нет."""
     candidates = [
+        # портативная установка бета-дистрибутива (installer)
+        os.path.join(engine_dir(), "python", "python.exe"),
+        # venv установки разработчика
         os.path.join(engine_dir(), "Scripts", "python.exe"),
         os.path.join(engine_dir(), "bin", "python"),
         os.environ.get("AURALOOM_ENGINE_PYTHON", ""),
@@ -131,6 +130,25 @@ def engine_python() -> str | None:
         if c and os.path.exists(c):
             return c
     return None
+
+
+def engine_env(env: dict | None = None) -> dict:
+    """Окружение для дочернего процесса двигателя.
+
+    В бета-дистрибутиве Python портативный (engine\\python), а пакеты
+    лежат в engine\\Lib\\site-packages — их надо явно положить в
+    PYTHONPATH. Для venv разработчика ничего не меняется.
+    """
+    env = dict(env if env is not None else os.environ)
+    py = engine_python() or ""
+    portable = os.path.join(engine_dir(), "python", "python.exe")
+    if py and os.path.normcase(os.path.abspath(py)) == os.path.normcase(
+            os.path.abspath(portable)):
+        site = os.path.join(engine_dir(), "Lib", "site-packages")
+        if os.path.isdir(site):
+            old = env.get("PYTHONPATH", "")
+            env["PYTHONPATH"] = site + (os.pathsep + old if old else "")
+    return env
 
 
 def ensure_workspace(path: str) -> None:
@@ -172,7 +190,7 @@ def _safe_copy(src: str, dst: str) -> bool:
 
 
 def seed_workspace() -> None:
-    """Скопировать в рабочую папку lines.json, плеер и голоса Piper."""
+    """Скопировать в рабочую папку lines.json, плеер и звуковые подсказки."""
     ws = workspace()
     src = resource_dir()
 
@@ -187,17 +205,6 @@ def seed_workspace() -> None:
     if os.path.exists(player_src):
         os.makedirs(os.path.join(ws, "player"), exist_ok=True)
         _safe_copy(player_src, os.path.join(ws, "player", "index.html"))
-
-    # Голоса Piper (es-MX) — нужны для офлайн-озвучки
-    voices_dir = os.path.join(ws, "voices")
-    os.makedirs(voices_dir, exist_ok=True)
-    for key, (onnx, cfg) in PIPER_VOICES.items():
-        for fname in (onnx, cfg):
-            src_f = os.path.join(src, "voices", fname)
-            if not os.path.exists(src_f):
-                src_f = os.path.join(src, fname)
-            if os.path.exists(src_f):
-                _safe_copy(src_f, os.path.join(voices_dir, fname))
 
     # Готовые звуковые подсказки (образцы интонации) — уже записанные
     # WAV из voices/prompts. Копируются в рабочую папку, чтобы их

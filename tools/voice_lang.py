@@ -163,11 +163,6 @@ def stylizer(code: str) -> str:
     return info(code).get("stylizer", "")
 
 
-def piper_voice(code: str) -> str:
-    """Голос Piper для языка ('' — XTTS достаточно)."""
-    return info(code).get("piper", "")
-
-
 def can_clone(code: str) -> bool:
     """Умеет ли XTTS клонировать голос на этом языке."""
     return bool(info(code).get("clone", True))

@@ -97,13 +97,6 @@ hiddenimports = [
     "pyaudiowpatch",
 ]
 
-# espeak-данные нужны Piper, если он запускается из движка
-try:
-    import piper_phonemize  # noqa: F401
-    datas += collect_data_files("piper_phonemize")
-except Exception:
-    pass
-
 # Включаем PyAudioWPatch пакет (WASAPI Endpoint Loopback)
 try:
     import pyaudiowpatch

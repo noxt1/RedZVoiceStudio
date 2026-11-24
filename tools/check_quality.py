@@ -56,29 +56,6 @@ PHONEME_CHECK = {
 }
 
 
-def check_phonemes(lines: dict, piper_onnx: str | None) -> list[str]:
-    """Объективная проверка произношения: фонемы от espeak vs ожидаемые."""
-    if not piper_onnx or not os.path.exists(piper_onnx):
-        return []
-    try:
-        from piper import PiperVoice
-    except ImportError:
-        return []
-
-    voice = PiperVoice.load(piper_onnx)
-    problems = []
-    for lid, required in PHONEME_CHECK.items():
-        line = lines.get(lid)
-        if not line:
-            continue
-        phonemes = [p for group in voice.phonemize(line["es"]) for p in group]
-        joined = "".join(phonemes)
-        missing = [ph for ph in required if ph not in joined]
-        if missing:
-            problems.append(f"{lid} ({line['es']}): нет фонем {missing} в {joined}")
-    return problems
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--wav-dir", default=os.path.join(ROOT, "out", "wav"))
@@ -86,8 +63,6 @@ def main() -> None:
     parser.add_argument("--model", default="medium")
     parser.add_argument("--strict", action="store_true",
                         help="считать расхождение ошибкой (для английских реплик)")
-    parser.add_argument("--piper", default=r"C:\Users\cyril\AppData\Local\Temp\opencode\es_MX-ald-medium.onnx",
-                        help="onnx-файл голоса Piper для проверки фонем (пусто = пропустить)")
     args = parser.parse_args()
 
     from faster_whisper import WhisperModel
@@ -141,14 +116,7 @@ def main() -> None:
     else:
         print("Все реплики разборчивы.")
 
-    # Объективная проверка произношения по фонемам (не зависит от ASR)
-    phoneme_problems = check_phonemes(lines, args.piper or None)
-    if phoneme_problems:
-        print("\nПроблемы с фонемами (Piper/espeak):")
-        for p in phoneme_problems:
-            print(f"  {p}")
-        raise SystemExit(1)
-    print("Фонемы на месте — произношение корректное.")
+
 
 
 if __name__ == "__main__":

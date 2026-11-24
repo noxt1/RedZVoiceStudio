@@ -162,3 +162,4 @@ research/*_backup*
 # Скриншоты проверок (артефакты, не исходники)
 shots/
 screenshot_*.png
+tts_ref/

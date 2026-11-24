@@ -101,6 +101,8 @@ class LiveEngine(QObject):
     packsChanged = Signal()                  # языковые пакеты
     downloadsChanged = Signal()              # прогресс загрузок
     modelsLoadedChanged = Signal()           # модели в памяти движка
+    ttsChanged = Signal()                    # выбранный TTS-движок
+    ttsStateChanged = Signal()               # TTS: STOPPED/LOADING/WARMING/READY/ERROR
     peerLangInfoChanged = Signal()           # определённый язык собеседника
     modeChanged = Signal()                   # режим fast/balanced/quality/manual
     peerPartialChanged = Signal()            # промежуточное распознавание
@@ -201,6 +203,9 @@ class LiveEngine(QObject):
         self._asr_model = ""
         self._tts_models: list[dict] = []
         self._tts_model = ""
+        self._tts_engine = "xtts"
+        self._tts_state = "STOPPED"
+        self._tts_error = ""
         self._mt_info: list[dict] = []
 
         # --- индикатор уровня (ставится извне) ---
@@ -545,6 +550,51 @@ class LiveEngine(QObject):
     def ttsModel(self) -> str:
         return self._tts_model
 
+    @Property("QVariantList", notify=ttsChanged)
+    def ttsEngines(self):
+        """Три TTS-движка: id, подпись, установлен, активен."""
+        return self._tts_models
+
+    @Property(str, notify=ttsChanged)
+    def ttsEngine(self) -> str:
+        return self._tts_engine
+
+    @Property(str, notify=ttsStateChanged)
+    def ttsState(self) -> str:
+        return self._tts_state
+
+    @Property(str, notify=ttsStateChanged)
+    def ttsStatusText(self) -> str:
+        names = {m.get("id"): m.get("name", "") for m in self._tts_models}
+        name = names.get(self._tts_engine) or self._tts_engine
+        if self._tts_state == "READY":
+            return name + " готов"
+        if self._tts_state == "LOADING":
+            return name + ": загрузка…"
+        if self._tts_state == "WARMING":
+            return name + ": прогрев…"
+        if self._tts_state == "ERROR":
+            return name + ": " + (self._tts_error or "ошибка")
+        return name + ": не загружен"
+
+    @Slot(str)
+    def setTtsEngine(self, engine_id: str) -> None:
+        """Переключить TTS в один клик (без страницы «Модели»)."""
+        engine_id = (engine_id or "").strip()
+        if not engine_id or engine_id == self._tts_engine and \
+                self._tts_state in ("READY", "LOADING", "WARMING"):
+            return
+        self._tts_engine = engine_id
+        self._tts_state = "LOADING"
+        self._tts_error = ""
+        self.ttsChanged.emit()
+        self.ttsStateChanged.emit()
+        if self._translator is None or not getattr(self._translator, "ready", False):
+            self.logLine.emit("TTS: " + engine_id + " будет загружен вместе с движком")
+            return
+        self._send_cmd({"cmd": "set_tts", "id": engine_id})
+        self.logLine.emit("TTS: переключаю на " + engine_id + "…")
+
     @Property("QVariantList", notify=modelsChanged)
     def mtInfo(self):
         """Направления перевода: что установлено, чего нет."""
@@ -599,6 +649,8 @@ class LiveEngine(QObject):
             self._auto_download = bool(getattr(state_obj, "autoDownload", False))
             self._mode = str(getattr(state_obj, "mode", self._mode))
             self._src_lang = str(getattr(state_obj, "srcLang", "ru") or "ru")
+            self._tts_engine = str(getattr(state_obj, "ttsEngine",
+                                         self._tts_engine) or "xtts")
         except Exception:
             pass
         # Подтягиваем reference активного профиля, если он уже выбран.
@@ -685,6 +737,8 @@ class LiveEngine(QObject):
         self._clear_incoming()
         self._peer_buf = []
         self._peer_speech = False
+        self._tts_state = "STOPPED"
+        self.ttsStateChanged.emit()
         self._set_state("STOPPED")
 
     def shutdown(self) -> None:
@@ -2012,6 +2066,37 @@ class LiveEngine(QObject):
         elif kind == "models":
             self._apply_models(data)
             self.logLine.emit(f"модели: распознавание — {self._asr_model}")
+        elif kind == "tts_state":
+            self._tts_engine = str(data.get("engine") or self._tts_engine)
+            self._tts_state = str(data.get("state") or "STOPPED")
+            self._tts_error = str(data.get("error") or "")
+            self.ttsChanged.emit()
+            self.ttsStateChanged.emit()
+            title = str(data.get("title") or self._tts_engine)
+            if self._tts_state == "ERROR":
+                self.errorMessage.emit(
+                    f"TTS {title}: {self._tts_error or 'не загрузился'}")
+            else:
+                self.logLine.emit(f"TTS {title}: {self._tts_state}")
+        elif kind == "tts_ready":
+            self._tts_engine = str(data.get("engine") or self._tts_engine)
+            self._tts_state = "READY"
+            self._tts_error = ""
+            self.ttsChanged.emit()
+            self.ttsStateChanged.emit()
+            stats = data.get("stats") or {}
+            self._metrics["tts"] = (
+                f"{data.get('title') or self._tts_engine}: "
+                f"load {data.get('load_ms')} мс, "
+                f"warmup {data.get('warmup_ms')} мс, "
+                f"VRAM {stats.get('vram_mb')} МБ")
+            self.metricsChanged.emit()
+            self.logLine.emit(self._metrics["tts"])
+        elif kind == "tts_error":
+            message = str(data.get("message") or "TTS не готов")
+            self._tts_error = message
+            self.ttsStateChanged.emit()
+            self.errorMessage.emit(message)
         elif kind == "package":
             pair = str(data.get("pair", "") or "")
             state = str(data.get("state", "") or "")
@@ -2137,6 +2222,10 @@ class LiveEngine(QObject):
             if data.get("ready"):
                 self._set_state("READY")
                 self._push_settings()
+                # Выбранный между запусками движок грузим явно (модели
+                # сами при старте не загружаются).
+                if self._tts_engine and self._tts_engine != "xtts":
+                    self.setTtsEngine(self._tts_engine)
                 # Профиль мог быть выбран, пока движок грузился: argv
                 # процесса уже не поменять, поэтому после ready явно
                 # пересобираем эмбеддинг активного профиля.
@@ -2280,10 +2369,21 @@ class LiveEngine(QObject):
         if cur:
             self._asr_model = cur
         self._tts_models = [
-            {"name": str(m.get("name", "")),
-             "installed": bool(m.get("installed"))}
+            {"id": str(m.get("id") or m.get("name", "")),
+             "name": str(m.get("name", "")),
+             "label": str(m.get("name", "")),
+             "installed": bool(m.get("installed")),
+             "active": bool(m.get("active"))}
             for m in (data.get("tts") or []) if isinstance(m, dict)]
         self._tts_model = str(data.get("tts_current") or "")
+        cur_engine = str(data.get("tts_engine") or "")
+        if cur_engine:
+            self._tts_engine = cur_engine
+        cur_state = str(data.get("tts_state") or "")
+        if cur_state:
+            self._tts_state = cur_state
+        self.ttsChanged.emit()
+        self.ttsStateChanged.emit()
         self._src_langs = [
             {"code": str(m.get("code", "")),
              "label": str(m.get("name", "") or m.get("code", ""))}

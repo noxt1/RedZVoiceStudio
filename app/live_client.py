@@ -89,6 +89,7 @@ class LiveTranslator:
             env["PYTHONUTF8"] = "1"
             env["COQUI_TOS_AGREED"] = "1"
             env["PYTHONUNBUFFERED"] = "1"
+            env = sp.engine_env(env)
             # PyInstaller (onefile) прокидывает в окружение потомка свои
             # переменные (_MEIPASS, _PYI_*) и подставляет _MEIPASS в PATH.
             # Дочерний python из-за этого грузит не свои DLL и падает —

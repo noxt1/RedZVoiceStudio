@@ -80,16 +80,15 @@ class TestMegrelRemoved(unittest.TestCase):
         import voice_lang
         self.assertNotIn("mg", voice_lang.LANGS)
 
-    def test_engine_piper_disabled(self):
+    def test_engine_has_no_piper(self):
+        """В движке не осталось ни вызовов, ни заглушек Piper."""
         path = os.path.join(os.path.dirname(__file__), "..", "tools",
                             "live_translate.py")
         with open(path, encoding="utf-8") as fh:
             src = fh.read()
-        # Piper должен быть отключён (заглушки)
-        i = src.find("def _uses_piper")
-        body = src[i:i + 400]
-        self.assertIn("return False", body,
-                      "Piper должен быть отключён")
+        self.assertNotIn("_uses_piper", src)
+        self.assertNotIn("from piper", src)
+        self.assertNotIn("import piper", src)
 
     def test_no_piper_download(self):
         """В движке не должно быть скачивания голоса Piper."""
