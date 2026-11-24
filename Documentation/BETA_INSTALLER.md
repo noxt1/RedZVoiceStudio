@@ -1,0 +1,114 @@
+# Бета-установщик Auraloom
+
+Сборка 2026-11-24, ветка `docs/audit-2026-11-16`.
+
+## Артефакт
+
+| | |
+|---|---|
+| Файл | `dist/Auraloom-Setup-Beta.exe` |
+| Размер | 6 065 953 059 Б (5,65 ГиБ) |
+| SHA-256 | `2dcfdf8c2b8bf92478dba499df0848a8deaa0d3a00af023b01fffd9802eae22d` |
+| Формат | 7-Zip SFX (self-extracting), внутри `setup.exe`, `app/`, `engine/` |
+
+Установщик не требует Python, PyTorch, Coqui TTS или прав администратора.
+
+## Что внутри
+
+```
+setup.exe                 ядро установщика (PyInstaller, ~9,8 МБ)
+Uninstall.exe             удаление (профили сохраняются)
+checksums.json            SHA-256 app/Auraloom.exe, setup.exe, Uninstall.exe
+README_BETA.txt           инструкция тестировщику
+app/Auraloom.exe          приложение (199 371 974 Б)
+engine/python/            портативный Python 3.12.9
+engine/Lib/site-packages/ torch 2.11.0+cu128, coqui-tts, qwen-tts,
+                          transformers, faster-whisper и зависимости
+config.txt                конфигурация SFX (RunProgram="setup.exe")
+```
+
+Моделей в архиве нет (см. ниже).
+
+## Что делает установщик
+
+1. Проверяет наличие `app/Auraloom.exe` и `engine/python/python.exe`.
+2. Сверяет SHA-256 приложения с `checksums.json`; при расхождении
+   останавливается с понятной ошибкой.
+3. Проверяет свободное место (~7 ГБ).
+4. Закрывает запущенный Auraloom.
+5. Копирует `app` и `engine` в `%LOCALAPPDATA%\Auraloom`
+   (или в `--target`), не трогая `workspace`.
+6. Кладёт `Uninstall.exe`, `install.json` (версия, число файлов, SHA).
+7. Создаёт ярлыки на рабочем столе и в меню Пуск, плюс «Удалить Auraloom».
+
+Флаги: `--silent`, `--target=ПАПКА`, `--no-shortcut`.
+
+## Обновление и удаление
+
+- Повторная установка заменяет `app` и `engine`; `workspace` (профили,
+  настройки, записи, логи) не изменяется.
+- `Uninstall.exe` удаляет `app`, `engine`, ярлыки и `install.json`,
+  оставляя `workspace`.
+- `Uninstall.exe --purge` удаляет и `workspace`.
+
+## Модели и лицензии
+
+Веса не включены:
+
+- XTTS-v2 — Coqui Public Model License, распространение весов ограничено;
+- Qwen3-TTS 0.6B/1.7B — Apache-2.0 (распространять можно), но 6,7 ГБ и
+  необходимость официальной версии; качаются приложением.
+
+Приложение показывает карточку модели, лицензию и прогресс. Автоматической
+загрузки при старте нет.
+
+VB-CABLE в установщик не входит: официальный источник
+<https://vb-audio.com/Cable/>, установка — действие пользователя.
+
+## Как собрать
+
+```bash
+# 1. Приложение
+python -m PyInstaller --clean --noconfirm app/auraloom.spec
+
+# 2. Ядро установщика и удалёнщик
+python -m PyInstaller --onefile --console --name Auraloom-Setup-Beta \
+  --distpath build/beta/dist --workpath build/beta/work \
+  beta_installer/setup_beta.py
+python -m PyInstaller --onefile --console --name Uninstall \
+  --distpath build/beta/dist --workpath build/beta/work \
+  beta_installer/uninstall.py
+
+# 3. Payload: app/, engine/ (портативный Python + site-packages), setup.exe,
+#    Uninstall.exe, README_BETA.txt, checksums.json
+#    ВАЖНО: engine/python/Lib/site-packages должен быть пуст —
+#    пакеты лежат только в engine/Lib/site-packages (PYTHONPATH).
+
+# 4. SFX
+cd build/beta/payload
+"/c/Program Files/7-Zip/7z.exe" a -sfx"C:\Program Files\7-Zip\7z.sfx" \
+  -mx0 -mmt4 ../../../dist/Auraloom-Setup-Beta.exe .
+```
+
+## Проверено
+
+- SFX собран (6 065 953 059 Б), `7z x` распаковывает `app`, `engine`,
+  `setup.exe`, `Uninstall.exe`, `checksums.json`.
+- `setup.exe --silent --target=… --no-shortcut`: установлено 39 022 файла,
+  `install.json` записан, SHA-256 `Auraloom.exe` совпал.
+- Портативный `engine/python/python.exe` с `-s` импортирует `torch`, `TTS`,
+  `qwen_tts`, `transformers` без системного Python: `PORTABLE_OK 3.12.9
+  2.11.0+cu128 True`.
+- `Uninstall.exe --silent`: `app` и `engine` удалены, `workspace/profile.keep`
+  сохранён.
+- `dist/Auraloom.exe` запускается и остаётся живым 15 с (окно создаётся).
+- `compileall`, 249 unit-тестов, QML lint, `test_launch.py` — PASS.
+
+## Не проверено
+
+- Запуск установщика двойным щелчком на чистой Windows (нет отдельной
+  машины/VM) — BLOCKED.
+- Ярлыки и `Uninstall.exe` на живой установке — код есть, на чистой
+  системе не прогонялись.
+- Реальный микрофон, Voice Studio и полный PTT-конвейер на другом ПК —
+  BLOCKED (нужен второй человек/устройство).

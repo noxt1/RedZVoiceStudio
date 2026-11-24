@@ -12,7 +12,7 @@
 | Проверка | Команда | Результат |
 |---|---|---|
 | Компиляция Python | `python -m compileall -q app` | PASS (без ошибок) |
-| Юнит-тесты | `python -m unittest discover -s tests -q` | PASS — 152 теста (вкл. 3 в `test_mt_quality.py`, 4 в `test_bridge_monitor.py`) |
+| Юнит-тесты | `python -m unittest discover -s tests -q` | PASS — 249 тестов (2026-11-24, вкл. 13 в `test_tts_backends.py`) |
 | QML-линт | `pyside6-qmllint -I app/qtapp/qml app/qtapp/qml/main.qml app/qtapp/qml/pages/*.qml app/qtapp/qml/Auraloom/*.qml` | PASS — 0 ошибок (только Info/Warning) |
 | Аудит API QML→Python | обход всех `appState.*`, `liveEngine.*`, `voiceController.*`, `*Model.*` в QML и `hasattr` на живых объектах | PASS — 74 обращения, 0 отсутствующих |
 | Аудит сигналов | AST: сравнение арности `Signal(...)` и `.emit(...)` | PASS — 0 расхождений (было 2, исправлено) |
@@ -180,3 +180,18 @@ python -m unittest tests.test_peer_incoming_qt -v   # обратный пере�
 
 Runtime-проверки движка (долгие, 20–60 с каждая) выполняются вручную:
 запуск/остановка/крах/перезапуск и прогон аудиофайла через пайплайн.
+
+## Уровень E — TTS-движки (2026-11-24)
+
+| Проверка | Команда / как | Результат |
+|---|---|---|
+| Контракт трёх движков | `python -m unittest tests.test_tts_backends -v` | PASS — 13 тестов |
+| Piper отсутствует в коде | там же (`test_no_piper_*`) | PASS |
+| XTTS: load/synth | `out/tts_ipc_test.py --engine=xtts` | PASS — 2.45 с аудио за 2.26 с, первый чанк 1.15 с |
+| Qwen 0.6B: load/synth | `out/tts_ipc_test.py --engine=qwen3-tts-0.6b` | PASS — READY 9.4 с, 2.35 с за 4.32 с |
+| Qwen 1.7B: load/synth | прямой прогон `tts_backends` | PASS — загрузка 7.2 с, 2.0 с за 6.08 с, VRAM 4.4 ГБ |
+| Переключение без двух моделей в памяти | IPC `set_tts` туда-обратно | PASS — `unload` перед загрузкой |
+| Синтез в LOADING отклоняется | `Engine._tts_stream` при `tts_state != READY` | PASS — событие `tts_error` |
+| Reference Qwen не перезаписывает оригинал | `prepare_reference` пишет в `tts_ref/` | PASS |
+| Qwen на CPU/iGPU/RTX 3080 | нет устройств | UNVERIFIED / BLOCKED |
+| Полный PTT-конвейер с Qwen | нужен живой голос и второй человек | BLOCKED |

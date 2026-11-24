@@ -26,7 +26,8 @@
                 ▼                                ▼
      app/*.py: studio_paths, studio_core,     engine/python.exe
      mic_bridge, cable, hotkeys, translate,   tools/live_translate.py
-     wasapi_loopback, incoming_tts            faster-whisper + opus-mt + XTTS
+     wasapi_loopback, incoming_tts            faster-whisper + opus-mt
+                                              + tts_backends (XTTS / Qwen3)
 ```
 
 Тяжёлый стек в GUI не импортируется: `torch`, `TTS`, `transformers` исключены
@@ -41,6 +42,7 @@
 | Ядро | `studio_core.py`, `studio_paths.py`, `prompt_library.py`, `voice_prompts.py` | запись, reference, раскладка файлов, профили, подсказки |
 | Аудио | `mic_bridge.py`, `wasapi_loopback.py`, `incoming_tts.py`, `cable.py`, `audiodev.py`, `acoustic.py` | устройства, маршрутизация, захват, установка кабеля |
 | Интеграции | `live_client.py`, `translate.py`, `hotkeys.py` | IPC движка, текстовый перевод, глобальные клавиши |
+| TTS | `tools/tts_backends.py` | единый контракт движков, reference-адаптер, метрики |
 | Legacy UI | `voice_studio.py`, `ui/**` | старый Tk-интерфейс (3 и 6 вкладок), сохранён |
 
 ## 3. IPC с движком
@@ -62,6 +64,8 @@
 | `speak` | `text` | озвучить текст (звуковая панель) |
 | `unload` | — | выгрузить модели (RAM) |
 | `quit` | — | завершить процесс |
+| `set_tts` | `id` (`xtts`/`qwen3-tts-0.6b`/`qwen3-tts-1.7b`) | выгрузить текущий TTS и загрузить выбранный |
+| `tts_status` | — | текущий движок и состояние |
 | `mode` | `code` | Fast/Balanced/Quality/Manual |
 | `stats` | — | RAM/VRAM, очереди, счётчики |
 | `catalog` | — | каталог моделей и состояние |
@@ -73,7 +77,8 @@
 `boot`, `ready`, `state` (`{"ready":true}` или `{"error":…}`), `text`,
 `peer_text`, `lang`, `peer_lang`, `chunk`, `done`, `incoming_chunk`,
 `incoming_done`, `unloaded`, `error`, `mode`, `peer_partial`, `metrics`,
-`stats`, `catalog`, `download`, `packs`, `pack`. stderr построчно идёт в
+`stats`, `catalog`, `download`, `packs`, `pack`, `tts_state`, `tts_ready`,
+`tts_error`. stderr построчно идёт в
 `workspace/logs/live_engine_stderr.log` и в `on_event("log", …)`.
 
 **Поколение процесса.** `LiveTranslator` тегирует строки выводом номером
@@ -103,6 +108,26 @@
 - Входящие аудиочанки с чужим `seq` не воспроизводятся (проверка на стороне UI).
 - Метрики (`metrics`, `stats`) пишутся в `workspace/logs/diagnostics.log`;
   в интерфейсе — блок «Диагностика» в Настройках.
+
+## 3.3. TTS-слой
+
+```
+Engine.speak/_synthesize_incoming
+        │  self._tts_stream(text, lang, params)
+        ▼
+  TtsBackend.stream()  ── XttsBackend  (inference_stream, 24 кГц)
+        │              └─ QwenBackend  (generate_voice_clone, 24 кГц)
+        ▼
+  _emit_chunk / _emit_incoming_chunk → очередь GUI
+```
+
+- Ровно один движок в памяти; `switch_tts()` берёт замок синтеза,
+  выгружает предыдущий (`unload` → `gc` → `empty_cache`), загружает новый,
+  греет его и публикует `tts_ready`.
+- В `LOADING`/`WARMING` синтез не отправляется — приходит `tts_error`.
+- Reference Qwen: `tts_ref/<engine>_reference.wav` рядом с оригиналом,
+  исходный файл не меняется.
+- Подробности и замеры — `TTS_ENGINES.md`.
 
 ## 4. Состояния движка
 

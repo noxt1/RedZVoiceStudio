@@ -30,7 +30,8 @@
 | `model_registry.py` | каталог моделей — единый источник правды | `live_translate.py`, `model_discovery.py` |
 | `model_discovery.py` | обновляемый каталог с HuggingFace | `live_translate.py`, `model_registry.py` |
 | `download_model.py` | загрузка одной модели отдельным процессом (прогресс/отмена) | `live_translate.py` |
-| `synthesize.py` | массовая озвучка (Piper и XTTS) | `app/studio_core.py`, `app/voice_prompts.py`, `build_prompt_audio.py` |
+| `tts_backends.py` | единый слой TTS: XTTS-v2 и Qwen3-TTS 0.6B/1.7B, reference-адаптер, метрики | `live_translate.py`, `model_registry.py` |
+| `synthesize.py` | массовая озвучка (XTTS) | `app/studio_core.py`, `app/voice_prompts.py` |
 | `voice_similarity.py` | метрика похожести клона на образец | `app/studio_core.py`, `selftest.py`, `voice_scanner.py` |
 | `check_quality.py` | транскрипция клипов через Whisper | `app/studio_core.py` |
 | `check_rules.py` | реплики против правил RedZ (п. 3.2) | `app/studio_core.py` |

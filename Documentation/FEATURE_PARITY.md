@@ -102,6 +102,10 @@
 | Смена профиля | Голос | `setProfile` → `sp.set_active_profile` | не прогонялось | UNVERIFIED |
 | Статус «голос готов / нужен образец» | Голос | `hasReference()` | runtime: «Голос готов», прогресс 18/18 | PASS |
 | Запись reference из старого UI (18 подсказок) | Голос | те же модули | перенесено | PASS (перенос) |
+| Переключение TTS (XTTS / Qwen 0.6B / 1.7B) | Перевод | `liveEngine.setTtsEngine` → `set_tts` | IPC: XTTS → Qwen 0.6B → XTTS, `tts_ready` | PASS |
+| Состояние TTS LOADING/READY/ERROR | Перевод | `liveEngine.ttsState`, `ttsStatusText` | runtime-сигналы в IPC-тесте | PASS |
+| Выбор TTS сохраняется | Перевод | `AppState.ttsEngine` → `ui_settings.json` | юнит-тесты + код | PASS |
+| Reference адаптируется под Qwen | Голос | `tts_backends.prepare_reference` | 13 тестов контракта | PASS |
 
 ## 5. Фразы и озвучка
 
@@ -113,7 +117,7 @@
 | Копирование фразы | Фразы | QML `TextEdit.copy()` | статически проверено | UNVERIFIED |
 | Прослушивание фразы | Фразы → ▶ | `playPhrase` → `bridge.play_phrase` / устройство | аудио не прослушивалось; несуществующий id не падает | UNVERIFIED |
 | Язык банка фраз (es/en/ow/it) | Настройки | `setBankLang` | runtime: переключение работает | PASS |
-| Массовая озвучка 31 реплики (Piper/XTTS) | — | `tools/voice_everything.py` и др. | CLI-инструменты, экрана в новом UI нет | FAIL (не перенесено) |
+| Массовая озвучка 31 реплики (XTTS) | — | `tools/voice_everything.py` и др. | CLI-инструменты, экрана в новом UI нет | FAIL (не перенесено) |
 | Сборка серверного ресурса для RedM | — | `core.export_server_resource` | экрана в новом UI нет | FAIL (не перенесено) |
 | Оверлей субтитров | — | `tools/overlay_win.py` | экрана в новом UI нет | FAIL (не перенесено) |
 | Проверки качества (rules/sync/similarity) | — | `tools/check_*.py`, `voice_similarity.py` | экрана в новом UI нет | FAIL (не перенесено) |

@@ -196,7 +196,7 @@
 | 7.2 | Запись образца | IN PROGRESS | 18 подсказок, подтверждено звуком |
 | 7.3 | Проверка качества образца | IN PROGRESS | отчёт по SNR/длительности |
 | 7.4 | Клонирование при разрешении | DONE | XTTS + reference, подтверждено e2e |
-| 7.5 | Выбор TTS-движка | NOT STARTED | Piper/XTTS переключаются |
+| 7.5 | Выбор TTS-движка | DONE | XTTS-v2 / Qwen3-TTS 0.6B / 1.7B переключаются с экрана «Перевод»; 2026-11-24 |
 | 7.6–7.7 | Тембр, темп, тон, выразительность | IN PROGRESS | живость есть; темп/тон нужны в движке |
 | 7.8 | Прослушивание результата | IN PROGRESS | playSample |
 | 7.9 | Сравнение профилей | IN PROGRESS | `compare` |
@@ -228,13 +228,13 @@
 | 11.1–11.2 | Benchmark GPU/CPU | IN PROGRESS | числа для RTX 5080 и CPU (частично в README) |
 | 11.3 | RAM/VRAM | DONE | RSS 5,1–5,4 ГБ в работе, 1678 МБ после остановки; VRAM 1,9 ГБ | soak-прогон + остановка из EXE |
 | 11.4 | Задержка первого звука | DONE | p50 835 мс входящий, 1120 мс исходящий | `tools/soak_live.py` |
-| 11.5 | RTF | NOT STARTED | RTF < 0.5 |
+| 11.5 | RTF | IN PROGRESS | XTTS RTF ≈ 0.9 (2.45 с аудио за 2.26 с); Qwen 0.6B ≈ 1.8, 1.7B ≈ 3.0 — не реальное время, `TTS_ENGINES.md` |
 | 11.6–11.8 | Качество ASR/MT/TTS | DONE (частично) | WER / ручная оценка / разборчивость | chrF обратный es/en/it→ru 36,9 (beam) vs 30,7 (greedy); прямой 41,6 vs 37,8; холодный WER XTTS 0,86 → 0,14 после прогрева — `build/quality_sweep_summary.json` |
-| 11.9 | Проверка лицензий | IN PROGRESS | список библиотек, моделей и весов отдельно | `voices/THIRD-PARTY-NOTICES.md` (Piper MIT, `es_MX-claude-high` Apache-2.0), лицензия видна в карточке модели; сводного списка Python-библиотек нет |
+| 11.9 | Проверка лицензий | IN PROGRESS | список библиотек, моделей и весов отдельно | `voices/THIRD-PARTY-NOTICES.md` (XTTS CPML, Qwen Apache-2.0), `TTS_ENGINES.md`; сводного списка Python-библиотек нет |
 | 11.10 | Автономность | IN PROGRESS | работа без интернета (модели локальны) |
 | 11.11 | ONEDIR-сборка | NOT STARTED | spec `auraloom_qa.spec` не проверен |
-| 11.14 | Релизный EXE для тестирования | DONE (частично) | сборка, запуск, пуск/остановка движка | `dist/Auraloom.exe` 316 676 903 Б, SHA-256 `6d60f821…4768d` (сборка 19.11); запуск новой сборки не проверялся — single-instance при открытом приложении владельца |
-| 11.12–11.13 | Установка/обновление/удаление | NOT STARTED | uninstall не теряет workspace |
+| 11.14 | Релизный EXE для тестирования | DONE (частично) | сборка, запуск, пуск/остановка движка | `dist/Auraloom.exe` 199 371 974 Б, SHA-256 `7696c91b…73d058` (сборка 24.11, без Piper); запуск на чистой Windows — BLOCKED |
+| 11.12–11.13 | Установка/обновление/удаление | IN PROGRESS | uninstall не теряет workspace | `build/beta/setup_beta.py` + `uninstall.py`: установка без Python, SHA-256, ярлыки, удаление сохраняет `workspace`; чистая Windows — BLOCKED |
 
 ## Фаза 12. Брендинг и публичный релиз — P1 — `IN PROGRESS`
 
