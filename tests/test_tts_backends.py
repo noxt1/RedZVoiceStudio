@@ -13,17 +13,21 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import tts_backends as tb  # noqa: E402
 import model_registry as mreg  # noqa: E402
+import release_policy as policy  # noqa: E402
 
 
 class EngineCatalogTests(unittest.TestCase):
-    def test_three_engines(self):
-        self.assertEqual(tb.engine_ids(),
-                         ["xtts", "qwen3-tts-0.6b", "qwen3-tts-1.7b"])
+    def test_engine_order_apache_first(self):
+        ids = tb.engine_ids()
+        self.assertEqual(ids[-1], "xtts")
+        self.assertEqual(ids[:4], ["qwen3-tts-0.6b", "qwen3-tts-1.7b",
+                                   "zonos3-mini", "moss-tts-realtime"])
 
-    def test_registry_has_three_tts_without_piper(self):
+    def test_registry_has_tts_without_piper(self):
         models = mreg.models_for_kind("tts")
         ids = {m["id"] for m in models}
-        self.assertEqual(ids, {"xtts", "qwen3-tts-0.6b", "qwen3-tts-1.7b"})
+        self.assertEqual(ids, {"xtts", "qwen3-tts-0.6b", "qwen3-tts-1.7b",
+                               "zonos3-mini", "moss-tts-realtime"})
         for item in models:
             self.assertNotIn("piper", (item["name"] + item["repo"]).lower())
             self.assertTrue(item["license"])
@@ -91,12 +95,112 @@ class ReferenceTests(unittest.TestCase):
                 tb.prepare_reference(src, "qwen3-tts-0.6b")
 
 
+class ReleasePolicyTests(unittest.TestCase):
+    def test_apache_default_blocks_xtts_without_acceptance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = os.environ.get("AURALOOM_WORKSPACE")
+            os.environ["AURALOOM_WORKSPACE"] = tmp
+            try:
+                self.assertFalse(policy.cpml_accepted())
+                self.assertEqual(policy.sanitize_engine("xtts"),
+                                 "zonos3-mini")
+                with self.assertRaises(PermissionError):
+                    tb.create("xtts")
+                policy.accept_cpml()
+                self.assertTrue(policy.cpml_accepted())
+                self.assertEqual(policy.sanitize_engine("xtts"), "xtts")
+                self.assertEqual(type(tb.create("xtts")).__name__,
+                                 "XttsBackend")
+                policy.revoke_cpml()
+                self.assertFalse(policy.cpml_accepted())
+            finally:
+                if old is None:
+                    os.environ.pop("AURALOOM_WORKSPACE", None)
+                else:
+                    os.environ["AURALOOM_WORKSPACE"] = old
+
+
+class MissingTtsModelTests(unittest.TestCase):
+    """Движок обязан жить без установленной TTS-модели (ASR/MT отдельно)."""
+
+    def _reference(self, tmp):
+        import soundfile as sf
+        path = os.path.join(tmp, "reference.wav")
+        sr = 48000
+        t = np.arange(sr) / float(sr)
+        sf.write(path, (0.2 * np.sin(2 * np.pi * 220 * t)).astype(np.float32),
+                 sr, subtype="PCM_16")
+        return path
+
+    def test_start_tts_reports_model_missing_without_raising(self):
+        import live_translate as lt
+        events = []
+        old_emit, old_installed = lt.emit, tb.model_installed
+        lt.emit = events.append
+        tb.model_installed = lambda engine_id: False
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                ref = self._reference(tmp)
+                engine = lt.Engine()
+                engine.reference = ref
+                engine._start_tts(ref)      # не должно бросить исключение
+                self.assertEqual(engine.tts_state, "MODEL_MISSING")
+                self.assertIsNone(engine.tts_backend)
+                self.assertIsNone(engine.tts)
+                state = [e for e in events
+                         if e.get("event") == "tts_state"][-1]
+                self.assertEqual(state["state"], "MODEL_MISSING")
+                self.assertIn("не установлена", state["error"])
+                # синтез без модели — понятная ошибка, а не краш
+                engine.speak("hola", seq=7)
+                errors = [e for e in events if e.get("event") == "tts_error"]
+                self.assertTrue(errors)
+                self.assertEqual(errors[-1]["engine"], engine.tts_engine)
+                self.assertIn("не установлена", errors[-1]["message"])
+        finally:
+            lt.emit, tb.model_installed = old_emit, old_installed
+
+    def test_failed_tts_load_does_not_kill_engine(self):
+        import live_translate as lt
+        events = []
+        old_emit, old_installed = lt.emit, tb.model_installed
+        lt.emit = events.append
+        tb.model_installed = lambda engine_id: True
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                ref = self._reference(tmp)
+                engine = lt.Engine()
+                engine.reference = ref
+
+                def boom(_reference):
+                    raise RuntimeError("веса битые")
+
+                engine._load_tts = boom
+                engine._start_tts(ref)
+                self.assertEqual(engine.tts_state, "ERROR")
+                self.assertIn("веса битые", engine.tts_error)
+                self.assertIsNone(engine.tts_backend)
+        finally:
+            lt.emit, tb.model_installed = old_emit, old_installed
+
+
 class BackendBehaviourTests(unittest.TestCase):
-    def test_xtts_supports_russian(self):
-        backend = tb.create("xtts")
-        self.assertTrue(backend.supports("ru"))
-        self.assertTrue(backend.supports("es"))
-        self.assertFalse(backend.loaded)
+    def test_xtts_supports_russian_after_cpml(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = os.environ.get("AURALOOM_WORKSPACE")
+            os.environ["AURALOOM_WORKSPACE"] = tmp
+            try:
+                policy.accept_cpml()
+                backend = tb.create("xtts")
+                self.assertTrue(backend.supports("ru"))
+                self.assertTrue(backend.supports("es"))
+                self.assertFalse(backend.loaded)
+            finally:
+                policy.revoke_cpml()
+                if old is None:
+                    os.environ.pop("AURALOOM_WORKSPACE", None)
+                else:
+                    os.environ["AURALOOM_WORKSPACE"] = old
 
     def test_qwen_language_limits(self):
         backend = tb.create("qwen3-tts-0.6b")

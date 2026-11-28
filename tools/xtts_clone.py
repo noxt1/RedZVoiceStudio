@@ -28,7 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.path.insert(0, ROOT)
 
-os.environ.setdefault("COQUI_TOS_AGREED", "1")  # принять CPML для XTTS-v2
+import release_policy  # noqa: E402
 
 # stdout всегда UTF-8: иначе печать испанских «¡/é/ó» падает с
 # UnicodeEncodeError на кодировке Windows по умолчанию (cp1251).
@@ -192,6 +192,13 @@ def score_clip(similarity: float, duration: float, expected_words: int) -> float
 
 
 def main() -> None:
+    if not release_policy.cpml_accepted():
+        raise SystemExit(
+            "XTTS-v2 требует принятия Coqui Public Model License. "
+            "Откройте Auraloom → «Модели» → XTTS-v2 → «Принять CPML» "
+            "или запустите приложение и примите лицензию там.")
+    # Технический флаг Coqui выставляется только после проверки согласия.
+    os.environ["COQUI_TOS_AGREED"] = "1"
     parser = argparse.ArgumentParser()
     parser.add_argument("--reference", required=True, help="WAV с образцом твоего голоса (6-30 сек)")
     parser.add_argument("--only", help="только один id (01, 02 ...)")

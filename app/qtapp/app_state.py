@@ -25,6 +25,7 @@ import studio_core as core
 import audiodev
 import hotkeys as hk
 import cable as cable_mod
+import licensing as lic
 
 # Цвета статуса движка
 STATE_STOPPED = "STOPPED"
@@ -56,6 +57,7 @@ class AppState(QObject):
     profilesChanged = Signal()                # профили голоса / активный профиль
     phrasesChanged = Signal()                 # свои фразы добавлены/удалены
     reportChanged = Signal()                  # отчёт для поддержки собран
+    micLevelChanged = Signal()                # уровень микрофона в мастере
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -84,6 +86,18 @@ class AppState(QObject):
         self._out_device: int | None = None
         self._in_list: list[tuple[int, str]] = []
         self._out_list: list[tuple[int, str]] = []
+
+        # --- уровнемер мастера настройки ---
+        # Один InputStream на время шага: поток PortAudio пишет пик, а UI
+        # читает его по таймеру. Открывать устройство по кругу из фонового
+        # потока нельзя: PortAudio не терпит параллельного Pa_Initialize и
+        # вместе с UI замирал (воспроизведено на offscreen-прогоне).
+        self._mic_level = 0.0
+        self._mic_peak = 0.0
+        self._mic_stream = None
+        self._mic_timer = QTimer(self)
+        self._mic_timer.setInterval(120)
+        self._mic_timer.timeout.connect(self._on_mic_tick)
 
         # --- аудио ---
         self.bridge = None           # MicBridge | None
@@ -155,6 +169,12 @@ class AppState(QObject):
         self._outgoing_on = bool(cfg.get("outgoing_on", True))
         # автоскачивание языковых пакетов — по умолчанию ВЫКЛЮЧЕНО
         self._auto_download = bool(cfg.get("auto_download", False))
+        # Мастер первого запуска: показывается один раз, факт прохождения
+        # живёт в ui_settings.json. AURALOOM_SKIP_SETUP=1 — для автотестов
+        # и сценариев, где профиль уже настроен снаружи.
+        self._setup_done = bool(cfg.get("setup_done", False))
+        self._setup_skip = os.environ.get(
+            "AURALOOM_SKIP_SETUP", "").strip().lower() in ("1", "true", "yes")
         # глобальная клавиша push-to-talk (меняется в Настройках)
         self._hotkey = str(cfg.get("hotkey", "alt+capslock") or "alt+capslock")
         # при старте всё уже включено: хоткеи, мост к кабелю, движок
@@ -168,13 +188,18 @@ class AppState(QObject):
         self._src_lang = str(cfg.get("src_lang", "ru"))
         self._target_lang = str(cfg.get("target_lang", "es"))
         self._peer_lang = str(cfg.get("peer_lang", "auto"))
+        # Язык, на который переводится речь собеседника (входящий канал).
+        self._incoming_lang = str(cfg.get("incoming_lang", "ru") or "ru")
         # выбранная модель распознавания ('' — по умолчанию движка)
         self._asr_model = str(cfg.get("asr_model", "") or "")
         # TTS-движок сохраняется между запусками; сама модель не
         # загружается при старте — только вместе с кнопкой «Запустить».
-        tts_engine = str(cfg.get("tts_engine", "xtts") or "xtts")
-        self._tts_engine = tts_engine if tts_engine in (
-            "xtts", "qwen3-tts-0.6b", "qwen3-tts-1.7b") else "xtts"
+        # Apache-2.0 — дефолт релиза. Сохранённый XTTS допускается только
+        # при действующем принятии CPML; иначе молча откатываемся на Apache.
+        tts_engine = str(cfg.get("tts_engine", lic.DEFAULT_ENGINE) or "")
+        if tts_engine not in lic.ALL_ENGINES:
+            tts_engine = lic.DEFAULT_ENGINE
+        self._tts_engine = lic.sanitize_engine(tts_engine)
         self._active_profile = sp.get_active_profile()
 
         # банк фраз нужен сразу — страницы QML читают его при загрузке
@@ -308,6 +333,137 @@ class AppState(QObject):
         return self._auto_start
 
     @Property(bool, notify=settingsChanged)
+    def setupNeeded(self) -> bool:
+        """Показать мастер первого запуска (один раз на профиль)."""
+        return (not self._setup_done) and (not self._setup_skip)
+
+    @Slot()
+    def finishSetup(self) -> None:
+        """Отметить мастер пройденным (кнопка «Готово» или «Пропустить»)."""
+        self._setup_done = True
+        self._save_settings()
+        self.settingsChanged.emit()
+        self.statusMessage.emit("первый запуск завершён — можно работать", "ok")
+
+    @Slot()
+    def reopenSetup(self) -> None:
+        """Открыть мастер настройки повторно (кнопка в «Настройках»).
+
+        Мастер — это не одноразовая формальность: после смены гарнитуры,
+        переустановки драйвера или обновления моделей те же проверки нужны
+        снова, без ручного редактирования ui_settings.json.
+        """
+        self._setup_done = False
+        self._save_settings()
+        self.settingsChanged.emit()
+        self.statusMessage.emit("мастер настройки открыт заново", "info")
+
+    # ------------------------------------------------------------------
+    # Проверки звука для мастера настройки
+    # ------------------------------------------------------------------
+    @Property(float, notify=micLevelChanged)
+    def micLevel(self) -> float:
+        """Пик сигнала с выбранного микрофона, 0..1 (для полоски уровня)."""
+        return self._mic_level
+
+    @Property(bool, notify=micLevelChanged)
+    def micLive(self) -> bool:
+        """Открыт ли сейчас вход для полоски уровня."""
+        return self._mic_stream is not None
+
+    @Slot()
+    def startMicMeter(self) -> None:
+        """Открыть микрофон для полоски уровня (шаг 1 мастера).
+
+        Открытие — только из главного потока (вызов из QML), дальше пик
+        читает фоновый аудиоколлбэк, а UI обновляет QTimer. Так PortAudio
+        не дёргается из двух потоков одновременно.
+        """
+        # Отключается для автотестов и QA-прогонов без звуковой карты.
+        if os.environ.get("AURALOOM_NO_MIC_METER", "").strip().lower() in (
+                "1", "true", "yes"):
+            return
+        if self._mic_stream is not None:
+            return
+        idx = self._in_device
+        try:
+            import sounddevice as sd
+            rate = audiodev.best_rate(idx, "input")
+            if rate <= 0:
+                rate = 16000
+
+            def callback(indata, frames, time_info, status) -> None:
+                try:
+                    peak = float(abs(indata).max())
+                except Exception:
+                    return
+                # Быстрая атака, медленный спад — полоска не дёргается.
+                self._mic_peak = max(peak, self._mic_peak * 0.7)
+
+            stream = sd.InputStream(device=idx, channels=1, samplerate=rate,
+                                    dtype="float32", callback=callback)
+            stream.start()
+            self._mic_stream = stream
+            self._mic_timer.start()
+            self.statusMessage.emit("микрофон открыт для проверки", "ok")
+        except Exception as exc:  # noqa: BLE001
+            self._mic_stream = None
+            self.statusMessage.emit(
+                f"микрофон недоступен: {exc}", "warn")
+        self.micLevelChanged.emit()
+
+    def _on_mic_tick(self) -> None:
+        """Обновить полоску уровня (главный поток, по таймеру)."""
+        peak = self._mic_peak
+        self._mic_peak *= 0.85
+        self._mic_level = max(0.0, min(1.0, peak * 4.0))
+        self.micLevelChanged.emit()
+
+    @Slot()
+    def stopMicMeter(self) -> None:
+        """Закрыть микрофон (мастер ушёл с шага 1 или закрылся)."""
+        self._mic_timer.stop()
+        stream, self._mic_stream = self._mic_stream, None
+        if stream is not None:
+            try:
+                stream.stop()
+                stream.close()
+            except Exception:
+                pass
+        self._mic_peak = 0.0
+        self._mic_level = 0.0
+        self.micLevelChanged.emit()
+
+    @Slot(int)
+    def testTone(self, device: int) -> None:
+        """Короткий сигнал 440 Гц в выбранное устройство.
+
+        Нужен, чтобы проверить кабель и наушники на слух, а не по названию
+        устройства: «VB-CABLE стоит» ещё не значит «звук доходит».
+        """
+        dev = device if device is not None and device >= 0 else None
+        threading.Thread(target=self._play_tone, args=(dev,),
+                         daemon=True).start()
+
+    def _play_tone(self, device) -> None:
+        try:
+            import numpy as np
+            import sounddevice as sd
+            rate = 48000
+            seconds = 0.6
+            t = np.linspace(0.0, seconds, int(rate * seconds), endpoint=False)
+            wave = (0.16 * np.sin(2.0 * np.pi * 440.0 * t)).astype("float32")
+            fade = max(1, int(rate * 0.02))
+            wave[:fade] *= np.linspace(0.0, 1.0, fade)
+            wave[-fade:] *= np.linspace(1.0, 0.0, fade)
+            sd.play(wave, rate, device=device)
+            sd.wait()
+            self.statusMessage.emit("тестовый сигнал проигран", "ok")
+        except Exception as exc:  # noqa: BLE001
+            self.statusMessage.emit(
+                f"не удалось проиграть сигнал: {exc}", "err")
+
+    @Property(bool, notify=settingsChanged)
     def fullscreen(self) -> bool:
         return self._fullscreen
 
@@ -401,6 +557,11 @@ class AppState(QObject):
         return self._peer_lang
 
     @Property(str, notify=settingsChanged)
+    def incomingLang(self) -> str:
+        """Язык, на который переводится входящая речь."""
+        return self._incoming_lang
+
+    @Property(str, notify=settingsChanged)
     def asrModel(self) -> str:
         return self._asr_model
 
@@ -409,19 +570,77 @@ class AppState(QObject):
         """Выбранный TTS-движок (сохраняется в ui_settings.json)."""
         return self._tts_engine
 
-    @Property("QVariantList", constant=True)
+    @Property(bool, notify=settingsChanged)
+    def cpmlAccepted(self) -> bool:
+        return lic.cpml_accepted()
+
+    @Property(bool, constant=True)
+    def steamRelease(self) -> bool:
+        return bool(lic.STEAM_RELEASE)
+
+    @Property(str, constant=True)
+    def cpmlLicenseUrl(self) -> str:
+        return lic.CPML_URL
+
+    @Property("QVariantList", notify=settingsChanged)
     def ttsEngineItems(self):
-        return [
-            {"label": "XTTS-v2", "value": "xtts"},
-            {"label": "Qwen3-TTS 0.6B", "value": "qwen3-tts-0.6b"},
-            {"label": "Qwen3-TTS 1.7B", "value": "qwen3-tts-1.7b"},
+        items = [
+            {"label": "ZONOS3-Mini (Apache-2.0)", "value": "zonos3-mini"},
+            {"label": "Qwen3-TTS 0.6B (Apache-2.0)", "value": "qwen3-tts-0.6b"},
+            {"label": "Qwen3-TTS 1.7B (Apache-2.0)", "value": "qwen3-tts-1.7b"},
+            {"label": "MOSS-TTS-Realtime (Apache-2.0)", "value": "moss-tts-realtime"},
         ]
+        # XTTS показываем только после явного принятия CPML: иначе его
+        # нельзя ни выбрать, ни скачать, ни загрузить.
+        if lic.cpml_accepted():
+            items.append({"label": "XTTS-v2 (CPML)", "value": "xtts"})
+        return items
+
+    @Slot()
+    def acceptCpml(self) -> None:
+        """Явное принятие CPML из карточки XTTS. Никакого автопринятия."""
+        try:
+            lic.accept_cpml()
+        except Exception as exc:  # noqa: BLE001
+            self.statusMessage.emit(
+                f"не удалось сохранить принятие CPML: {exc}", "err")
+            return
+        self.settingsChanged.emit()
+        self.statusMessage.emit(
+            "CPML принята. XTTS-v2 теперь можно скачать и включить.", "ok")
+
+    @Slot()
+    def revokeCpml(self) -> None:
+        """Отозвать согласие и вернуть Apache-движок."""
+        try:
+            lic.revoke_cpml()
+        except Exception as exc:  # noqa: BLE001
+            self.statusMessage.emit(f"не удалось отозвать CPML: {exc}", "err")
+            return
+        if self._tts_engine == lic.CPML_ENGINE:
+            self._tts_engine = lic.DEFAULT_ENGINE
+            self._save_settings()
+            eng = getattr(self, "_live_engine", None)
+            if eng is not None:
+                try:
+                    eng.setTtsEngine(self._tts_engine)
+                except Exception:
+                    pass
+        self.settingsChanged.emit()
+        self.statusMessage.emit(
+            "CPML отозвана: XTTS отключён, выбран Apache-движок.", "info")
 
     @Slot(str)
     def setTtsEngine(self, engine_id: str) -> None:
         """Переключить TTS на экране живого перевода в один клик."""
-        allowed = {"xtts", "qwen3-tts-0.6b", "qwen3-tts-1.7b"}
-        if engine_id not in allowed or engine_id == self._tts_engine:
+        if engine_id not in lic.ALL_ENGINES:
+            return
+        if not lic.engine_allowed(engine_id):
+            self.statusMessage.emit(
+                lic.blocked_reason(engine_id) or "движок запрещён лицензией",
+                "warn")
+            return
+        if engine_id == self._tts_engine:
             return
         self._tts_engine = engine_id
         self._save_settings()
@@ -444,6 +663,20 @@ class AppState(QObject):
             {"label": "Английский - en_US", "value": "en"},
             {"label": "Итальянский - it_IT", "value": "it"},
             {"label": "Old West - ow", "value": "ow"},
+        ]
+
+    @Property("QVariantList", constant=True)
+    def incomingLangItems(self):
+        # Отдельный список от targetLangItems: исходящий канал и входящий
+        # могут переводить на разные языки.
+        return [
+            {"label": "Русский (ru)", "value": "ru"},
+            {"label": "Немецкий (de)", "value": "de"},
+            {"label": "Английский (en)", "value": "en"},
+            {"label": "Испанский (es)", "value": "es"},
+            {"label": "Французский (fr)", "value": "fr"},
+            {"label": "Итальянский (it)", "value": "it"},
+            {"label": "Португальский (pt)", "value": "pt"},
         ]
 
     @Property("QVariantList", constant=True)
@@ -618,6 +851,23 @@ class AppState(QObject):
                 eng.setLang(code)
             except Exception:
                 pass
+        self._save_settings()
+        self.settingsChanged.emit()
+
+    @Slot(str)
+    def setIncomingLang(self, code: str) -> None:
+        """Язык входящего перевода: MT-цель и язык TTS в наушниках."""
+        allowed = {item["value"] for item in self.incomingLangItems}
+        code = (code or "ru").strip().lower()
+        if code not in allowed or code == self._incoming_lang:
+            return
+        self._incoming_lang = code
+        eng = getattr(self, "_live_engine", None)
+        if eng is not None:
+            try:
+                eng.setIncomingLang(code)
+            except Exception as exc:
+                self.statusMessage.emit(f"язык входящего перевода: {exc}", "err")
         self._save_settings()
         self.settingsChanged.emit()
 
@@ -1043,6 +1293,33 @@ class AppState(QObject):
         return "да" if sp.engine_python() and os.path.exists(sp.engine_python()) else "нет"
 
     @Slot(result=str)
+    def logDir(self) -> str:
+        """Куда движок пишет live_engine.log (для мастера и поддержки)."""
+        path = os.path.join(sp.workspace(), "logs")
+        try:
+            os.makedirs(path, exist_ok=True)
+        except Exception:
+            return sp.workspace()
+        return path
+
+    @Slot(result=int)
+    def freeDiskGb(self) -> int:
+        """Свободно на диске с workspace, ГБ (-1 — не удалось узнать)."""
+        try:
+            import shutil
+            return int(shutil.disk_usage(sp.workspace()).free // (1024 ** 3))
+        except Exception:
+            return -1
+
+    @Slot(result=str)
+    def suggestTts(self) -> str:
+        """Модель по железу: на слабой VRAM сразу предлагаем лёгкую."""
+        total = int(self._vram_total or 0)
+        if total and total < 6144:
+            return "qwen3-tts-0.6b"
+        return lic.DEFAULT_ENGINE
+
+    @Slot(result=str)
     def referencePath(self) -> str:
         # Активный профиль — его reference; иначе общий файл.
         return sp.active_reference()
@@ -1289,8 +1566,10 @@ class AppState(QObject):
                     "incoming_volume": self._incoming_volume,
                     "target_lang": self._target_lang,
                     "peer_lang": self._peer_lang,
+                    "incoming_lang": self._incoming_lang,
                     "asr_model": self._asr_model,
                     "tts_engine": self._tts_engine,
+                    "setup_done": self._setup_done,
                 }, fh, ensure_ascii=False, indent=2)
         except Exception:
             pass
@@ -1521,6 +1800,10 @@ class AppState(QObject):
         self._poll_timer.stop()
         self._status_timer.stop()
         self._vram_timer.stop()
+        try:
+            self.stopMicMeter()
+        except Exception:
+            pass
         try:
             self.hotkeys.unregister_all()
         except Exception:

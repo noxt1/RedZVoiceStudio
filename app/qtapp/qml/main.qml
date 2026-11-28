@@ -312,6 +312,16 @@ Window {
         transform: Translate { id: pageShift; y: 0 }
     }
 
+    // Мастер первого запуска: полностью перекрывает интерфейс, пока не
+    // пройден (setup_done в ui_settings.json). Загружается лениво, чтобы
+    // не тратить память после настройки.
+    Loader {
+        anchors.fill: parent
+        z: 200
+        active: appState.setupNeeded
+        source: "pages/SetupWizard.qml"
+    }
+
     // страница просит перейти в другой раздел («Все записи →»)
     Connections {
         target: pageLoader.item

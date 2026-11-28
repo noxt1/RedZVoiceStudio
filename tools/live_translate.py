@@ -64,6 +64,12 @@ except Exception:  # noqa: BLE001
 
 try:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import release_policy as policy
+except Exception:  # noqa: BLE001
+    policy = None
+
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import glossary as glos
 except Exception:  # noqa: BLE001
     glos = None
@@ -660,13 +666,21 @@ class Engine:
         self.asr_model = ""
         self.mt_tok = None
         self.mt = None
-        # Единый слой TTS (tools/tts_backends.py): XTTS-v2 или Qwen3-TTS.
+        # Единый слой TTS (tools/tts_backends.py): XTTS-v2, Qwen3-TTS,
+        # ZONOS3-Mini или MOSS-TTS-Realtime; смена — switch_tts().
         # `self.tts` — совместимый алиас на загруженную модель.
         self.tts = None
         self.tts_backend = None
-        self.tts_engine = os.environ.get("AURALOOM_TTS_ENGINE", "xtts")
+        requested_engine = os.environ.get(
+            "AURALOOM_TTS_ENGINE",
+            getattr(policy, "DEFAULT_ENGINE", "zonos3-mini"))
+        if policy is not None:
+            self.tts_engine = policy.sanitize_engine(
+                requested_engine, os.environ.get("AURALOOM_WORKSPACE"))
+        else:
+            self.tts_engine = requested_engine
         if self.tts_engine not in tts_backends.ENGINE_IDS:
-            self.tts_engine = "xtts"
+            self.tts_engine = getattr(policy, "DEFAULT_ENGINE", "zonos3-mini")
         self.tts_state = "STOPPED"
         self.tts_error = ""
         self.gpt_latent = None
@@ -680,6 +694,9 @@ class Engine:
         self.liveliness = 2
         # Язык перевода: es (по умолчанию), en, ow (олдвест), it, mg (мегрельский)
         self.lang = "es"
+        # Язык входящего перевода (речь собеседника). НЕ связан с self.lang:
+        # исходящий и входящий каналы могут переводить на разные языки.
+        self.incoming_lang = "ru"
         # Язык, на котором говорит пользователь (источник исходящего перевода).
         # Сейчас надёжно поддержан только русский: MT-веса ru->X уже есть, а
         # X->ru требует отдельной модели (появится после установки пакета).
@@ -802,7 +819,10 @@ class Engine:
                                                  daemon=True)
             self._peer_thread.start()
 
-        self._load_tts(reference)
+        # TTS — необязательная часть: без установленной модели движок
+        # продолжает распознавать и переводить (ASR/MT), а озвучка ждёт
+        # установки весов. Иначе отсутствие TTS-модели валило весь движок.
+        self._start_tts(reference)
 
     # ---------- выбор моделей ----------
     def models_info(self) -> dict:
@@ -833,12 +853,18 @@ class Engine:
         tts = []
         for engine_id in tts_backends.engine_ids():
             spec = tts_backends.engine_spec(engine_id)
+            blocked = ""
+            if policy is not None:
+                blocked = policy.blocked_reason(
+                    engine_id, os.environ.get("AURALOOM_WORKSPACE"))
             tts.append({
                 "id": engine_id,
                 "name": spec["title"],
                 "installed": tts_backends.model_installed(engine_id),
                 "active": engine_id == self.tts_engine,
                 "license": spec["license"],
+                "license_blocked": bool(blocked),
+                "blocked_reason": blocked,
                 "streaming": spec["streaming"],
             })
         return {
@@ -1124,6 +1150,12 @@ class Engine:
             row["installed"] = bool(mreg.installed(repo))
             row["disk_mb"] = mreg.disk_size_mb(repo) if row["installed"] else 0
             row["state"] = self._model_state(repo)
+            reason = ""
+            if policy is not None and item.get("type") == "tts":
+                reason = policy.blocked_reason(
+                    item["id"], os.environ.get("AURALOOM_WORKSPACE"))
+            row["license_blocked"] = bool(reason)
+            row["blocked_reason"] = reason
             out.append(row)
         return out
 
@@ -1141,9 +1173,11 @@ class Engine:
         if repo == self.asr_model and self.asr is not None:
             raise RuntimeError("модель распознавания используется — сначала "
                                "переключите или остановите движок")
+        tts_spec = tts_backends.engine_spec(self.tts_engine)
+        active_repos = [tts_spec["repo"]] + list(
+            tts_spec.get("extra_repos") or [])
         if (self.tts_backend is not None and self.tts_backend.loaded
-                and repo == tts_backends.engine_spec(
-                    self.tts_engine)["repo"]):
+                and repo in active_repos):
             raise RuntimeError("TTS-движок сейчас загружен — переключите его "
                                "или остановите модели")
         extra: list[str] = []
@@ -1177,6 +1211,19 @@ class Engine:
         диске, повторно не качается (используем существующий кэш).
         """
         request = request or ",".join(repos)
+        # XTTS-веса нельзя даже начинать качать без отдельного принятия CPML.
+        xtts_repo = ""
+        if tts_backends is not None:
+            xtts_repo = tts_backends.engine_spec("xtts")["repo"]
+        if xtts_repo in repos and policy is not None and not policy.cpml_accepted(
+                os.environ.get("AURALOOM_WORKSPACE")):
+            message = policy.blocked_reason(
+                "xtts", os.environ.get("AURALOOM_WORKSPACE"))
+            log(f"[engine] загрузка XTTS заблокирована: {message}")
+            emit({"event": "download", "request": request, "id": xtts_repo,
+                  "state": "ERROR", "percent": 0, "label": label,
+                  "message": message})
+            return False
         for repo in repos:
             if mreg and mreg.installed(repo):
                 emit({"event": "download", "request": request, "id": repo,
@@ -1371,14 +1418,14 @@ class Engine:
               "percent": 0, "removed": removed, "freed_mb": round(freed, 1)})
         return {"removed": removed, "freed_mb": round(freed, 1)}
 
-    def download_package(self, src: str) -> bool:
-        """Скачать всё, что нужно для перевода src->ru (автозагрузка)."""
+    def download_package(self, src: str, dst: str = "ru") -> bool:
+        """Скачать всё, что нужно для перевода src->dst (автозагрузка)."""
         if mreg is None:
             return False
-        repos = mreg.route(src, "ru") or []
+        repos = mreg.route(src, dst) or []
         if not repos:
             return False
-        pair = f"{src}->ru"
+        pair = f"{src}->{dst}"
         emit({"event": "package", "pair": pair, "state": "downloading",
               "models": repos})
         log(f"[engine] загрузка пакета {pair}: {repos}")
@@ -1388,18 +1435,24 @@ class Engine:
               "state": "installed" if ok else "error"})
         return ok
 
-    def reverse_available(self, src: str) -> bool:
-        """Есть ли чем перевести чужую речь на русский (модели на диске)."""
-        if src in ("", "auto", "ru"):
+    def route_available(self, src: str, dst: str = "ru") -> bool:
+        """Есть ли чем перевести чужую речь src -> dst (модели на диске)."""
+        if src in ("", "auto") or src == dst:
             return True
         if mreg is None:
+            if dst != "ru":
+                return False
             chain = _reverse_mt_names(src)
             return bool(chain) and all(_model_installed(_chain_name(i))
                                        for i in chain)
-        repos = mreg.route(src, "ru")
+        repos = mreg.route(src, dst)
         if not repos:
             return False
         return all(mreg.installed(r) for r in repos)
+
+    def reverse_available(self, src: str) -> bool:
+        """Совместимость: есть ли чем перевести чужую речь на русский."""
+        return self.route_available(src, "ru")
 
     # ---------- языки ----------
     def set_lang(self, code: str) -> str:
@@ -1532,12 +1585,11 @@ class Engine:
         """
         return self._load_chain(f"chain:{code}", _mt_names(code))
 
-    def _mt_reverse(self, src: str, dst: str = "ru") -> list[tuple]:
-        """Модели перевода язык -> язык пользователя (для чужих игроков).
+    def _mt_between(self, src: str, dst: str = "ru") -> list[tuple]:
+        """Модели перевода src -> dst (для входящей речи).
 
         Маршрут берётся из реестра: прямая пара, а если её нет — через
-        английский. Раньше английский подставлялся как замена перевода —
-        теперь это только язык-посредник.
+        английский. dst — язык входящего перевода, не обязательно русский.
         """
         if mreg is None:
             names = _reverse_mt_names(src)
@@ -1546,6 +1598,10 @@ class Engine:
         if not names:
             return []
         return self._load_chain(f"rev:{src}:{dst}", names)
+
+    # Совместимость со старыми вызовами: раньше входящий всегда шёл на ru.
+    def _mt_reverse(self, src: str, dst: str = "ru") -> list[tuple]:
+        return self._mt_between(src, dst)
 
     def _load_chain(self, key: str, names: list) -> list[tuple]:
         """Загрузить (и закэшировать) цепочку моделей перевода.
@@ -1618,6 +1674,35 @@ class Engine:
         return chain
 
 
+    def _start_tts(self, reference: str) -> None:
+        """Поднять TTS, не роняя движок, если модели нет или она не встала.
+
+        ASR и перевод к озвучке не привязаны: пользователь может работать
+        без TTS (читать перевод), а модель доустановить позже. Поэтому
+        отсутствие весов — это состояние MODEL_MISSING, а не исключение
+        из `load()`.
+        """
+        if tts_backends is None:
+            self._emit_tts_state("ERROR", "модуль tts_backends недоступен")
+            return
+        spec = tts_backends.engine_spec(self.tts_engine)
+        if not tts_backends.model_installed(self.tts_engine):
+            message = (f"модель {spec['title']} не установлена — "
+                       "распознавание и перевод работают, озвучка выключена "
+                       "до установки (страница «Модели»)")
+            log(f"[engine] {message}")
+            self._emit_tts_state("MODEL_MISSING", message)
+            return
+        try:
+            self._load_tts(reference)
+        except Exception as exc:  # noqa: BLE001
+            message = f"{type(exc).__name__}: {exc}"
+            log(f"[engine] TTS не загружен, движок работает без озвучки: "
+                f"{message}")
+            self.tts_backend = None
+            self.tts = None
+            self._emit_tts_state("ERROR", message)
+
     def _load_tts(self, reference: str) -> None:
         """Загрузить выбранный TTS-движок через общий слой."""
         self._load_tts_backend(self.tts_engine, reference)
@@ -1625,7 +1710,8 @@ class Engine:
     def _emit_tts_state(self, state: str, error: str = "") -> None:
         self.tts_state = state
         self.tts_error = error
-        spec = tts_backends.engine_spec(self.tts_engine)
+        spec = tts_backends.engine_spec(self.tts_engine) \
+            if tts_backends is not None else {"title": self.tts_engine}
         emit({"event": "tts_state", "engine": self.tts_engine,
               "title": spec["title"], "state": state, "error": error})
 
@@ -1637,6 +1723,10 @@ class Engine:
         """
         if tts_backends is None:
             raise RuntimeError("модуль tts_backends недоступен")
+        if policy is not None and not policy.engine_allowed(
+                engine_id, os.environ.get("AURALOOM_WORKSPACE")):
+            raise PermissionError(policy.blocked_reason(
+                engine_id, os.environ.get("AURALOOM_WORKSPACE")))
         spec = tts_backends.engine_spec(engine_id)
         reference = (reference or self.reference or "").strip()
         if not reference or not os.path.isfile(reference):
@@ -1684,16 +1774,37 @@ class Engine:
 
     def switch_tts(self, engine_id: str) -> bool:
         """Переключить TTS в один шаг: проверить, выгрузить, загрузить."""
-        engine_id = (engine_id or "xtts").strip()
+        engine_id = (engine_id or getattr(
+            policy, "DEFAULT_ENGINE", "zonos3-mini")).strip()
         if tts_backends is None or engine_id not in tts_backends.ENGINE_IDS:
             self._emit_tts_state("ERROR", f"неизвестный TTS-движок: {engine_id}")
+            return False
+        if policy is not None and not policy.engine_allowed(
+                engine_id, os.environ.get("AURALOOM_WORKSPACE")):
+            message = policy.blocked_reason(
+                engine_id, os.environ.get("AURALOOM_WORKSPACE"))
+            self._emit_tts_state("ERROR", message)
             return False
         spec = tts_backends.engine_spec(engine_id)
         if not tts_backends.model_installed(engine_id):
             message = (f"модель {spec['title']} не установлена — установите её "
                        "на странице «Модели»")
             log(f"[engine] {message}")
-            self._emit_tts_state("ERROR", message)
+            # Старый голос не должен оставаться в эфире под именем нового:
+            # выбранный движок без весов = озвучка выключена (MODEL_MISSING).
+            with self.lock:
+                if self.tts_backend is not None:
+                    try:
+                        self.tts_backend.unload()
+                    except Exception as exc:  # noqa: BLE001
+                        log(f"[engine] выгрузка TTS: {type(exc).__name__}: {exc}")
+                self.tts_backend = None
+                self.tts = None
+                self.gpt_latent = None
+                self.spk_emb = None
+            self._bump_gen(f"нет модели {spec['title']}")
+            self.tts_engine = engine_id
+            self._emit_tts_state("MODEL_MISSING", message)
             return False
         if (engine_id == self.tts_engine and self.tts_backend is not None
                 and self.tts_backend.loaded):
@@ -1882,72 +1993,82 @@ class Engine:
             log(f"[mt] ru->{self.lang}: {ru.strip()!r} -> {text!r}")
         return text
 
-    def translate_to_ru(self, text: str, src: str) -> str:
-        """Перевести чужую речь на русский (перехват игроков).
+    def translate_text_to(self, text: str, src: str, dst: str) -> str:
+        """Перевести чужую речь src -> dst (входящий канал).
 
-        Если для языка есть прямая модель (es/en/it) — используем её.
-        Иначе — запасной путь через английский (см. _translate_via_english),
-        который требует исходного аудио: Whisper сам переводит речь
-        на английский (task="translate"), дальше eng->ru одной моделью.
+        dst задаётся настройкой incoming_lang, а не жёстким «ru».
+        Маршрут — прямая пара или через английский из реестра моделей.
         """
-        if not text.strip() or src in ("", "auto", "ru"):
+        src = (src or "").strip().lower()
+        dst = (dst or "ru").strip().lower()
+        if not text.strip() or src in ("", "auto") or src == dst:
             return text
-        key = ("rev", src, text.strip())
+        key = ("rev", src, dst, text.strip())
         hit = self._cache_get(key)
         if hit is not None:
             return hit
-        chain = self._mt_reverse(src)
+        chain = self._mt_between(src, dst)
         if not chain:
             return ""
         try:
-            # Глоссарий здесь НЕ применяется. Он подставляет русский термин
-            # как есть, а opus-mt ставит вокруг метки нужный падеж — в итоге
-            # получалось «увидел Артур Морган» и «сексом с осёл» вместо
-            # «с ослом». Замер (es->ru, beam 4): с защитой — «увидел Марса,
-            # занимавшегося сексом с осёл», без неё — «…с ослом»;
-            # «увидел Артур Морган» -> «увидел Артура Моргана».
+            # Глоссарий здесь НЕ применяется: для входящего перевода он
+            # подставлял русские термины в немецкий/английский текст.
             out = self._run_chain(text, chain, beam=MT_BEAMS_REVERSE,
-                                  dst="ru", use_glossary=False)
+                                  dst=dst, use_glossary=False)
         except Exception as exc:  # noqa: BLE001
-            log(f"[engine] перевод {src}->ru не удался: "
+            log(f"[engine] перевод {src}->{dst} не удался: "
                 f"{type(exc).__name__}: {exc}")
             return ""
         self._cache_put(key, out)
         if MT_LOG_TEXT:
-            log(f"[mt] {src}->ru: {text.strip()!r} -> {out!r}")
+            log(f"[mt] {src}->{dst}: {text.strip()!r} -> {out!r}")
         return out
 
-    def _translate_peer_to_ru(self, text: str, src: str,
-                              pcm_bytes: bytes, sr: int) -> str:
-        """Полный перевод чужой речи на русский (с запасным путём).
+    def translate_to_ru(self, text: str, src: str) -> str:
+        """Совместимость: входящий перевод на русский."""
+        return self.translate_text_to(text, src, "ru")
+
+    def _translate_peer(self, text: str, src: str, target: str,
+                        pcm_bytes: bytes, sr: int) -> str:
+        """Полный перевод чужой речи на target (с запасным путём).
 
         Возвращает перевод или исходный текст, если перевести не удалось.
         """
+        target = (target or "ru").strip().lower()
         if not text.strip():
             return text
-        if src == "ru":
+        if src == target:
             return text
-        ru = self.translate_to_ru(text, src)
-        if ru:
-            return ru
-        if mreg is not None and (mreg.route(src, "ru") or []):
+        out = self.translate_text_to(text, src, target)
+        if out:
+            return out
+        if mreg is not None and (mreg.route(src, target) or []):
             # маршрут есть, но модели не установлены — английским не подменяем
             return ""
         # Прямой модели нет — переводим аудио на английский через Whisper
         en = self._transcribe_as_english(pcm_bytes, sr)
         if not en:
-            log(f"[engine] перевод {src}->ru: нет модели и не удалось "
+            log(f"[engine] перевод {src}->{target}: нет модели и не удалось "
                 f"перевести на английский")
             return text
-        chain = self._load_chain("rev:en", _reverse_mt_names("en"))
+        if target == "en":
+            return en
+        chain = self._mt_between("en", target) if mreg is not None else (
+            self._load_chain("rev:en", _reverse_mt_names("en"))
+            if target == "ru" else [])
         if not chain:
             return en
         try:
             return self._run_chain(en, chain, beam=MT_BEAMS_REVERSE,
-                                   dst="ru", use_glossary=False)
+                                   dst=target, use_glossary=False)
         except Exception as exc:  # noqa: BLE001
-            log(f"[engine] en->ru не удался: {exc}")
+            log(f"[engine] en->{target} не удался: {exc}")
             return en
+
+    def _translate_peer_to_ru(self, text: str, src: str,
+                              pcm_bytes: bytes, sr: int) -> str:
+        """Совместимость: полный перевод чужой речи на русский."""
+        return self._translate_peer(text, src, "ru", pcm_bytes, sr)
 
     def _transcribe_as_english(self, pcm_bytes: bytes, sr: int) -> str:
         """Распознать речь с переводом на английский (Whisper task=translate)."""
@@ -2078,6 +2199,22 @@ class Engine:
               "auto": code == "auto", "prob": 0.0,
               "confirmed": self.peer_lang_confirmed})
         return self.peer_lang
+
+    def set_incoming_lang(self, code: str) -> str:
+        """Язык, на который переводится и озвучивается входящая речь."""
+        code = (code or "ru").lower().strip() or "ru"
+        allowed = set(mreg.LANG_TITLES) if mreg is not None else {
+            "ru", "en", "es", "de", "fr", "it", "pt", "pl", "tr", "uk"}
+        if code not in allowed:
+            log(f"[engine] язык входящего перевода {code!r} не поддержан")
+            return self.incoming_lang
+        if code == self.incoming_lang:
+            return self.incoming_lang
+        self.incoming_lang = code
+        self._last_translated = ""
+        self._bump_gen(f"язык входящего перевода {code}")
+        log(f"[engine] язык входящего перевода: {code}")
+        return self.incoming_lang
 
     def push_peer_pcm(self, pcm_bytes: bytes, sr: int = SR_ASR,
                       partial: bool = False, last: bool = True,
@@ -2214,22 +2351,24 @@ class Engine:
                     log("[engine] та же фраза уже переведена — пропускаю")
                     continue
                 self._last_translated = key
-                if not self.reverse_available(lang):
+                target = self.incoming_lang or "ru"
+                if not self.route_available(lang, target):
                     # Если пользователь разрешил автоскачивание — скачиваем
                     # пакет и продолжаем с ЭТОЙ ЖЕ фразой (не теряем её).
-                    if self.auto_download and self.download_package(lang):
-                        log(f"[engine] пакет {lang}->ru готов, продолжаю фразу")
+                    if self.auto_download and self.download_package(lang, target):
+                        log(f"[engine] пакет {lang}->{target} готов, продолжаю фразу")
                     else:
-                        self._peer_skip("no_mt", f"{lang}->ru")
+                        self._peer_skip("no_mt", f"{lang}->{target}")
                         # Не подменяем перевод английским текстом: лучше явно
                         # сказать, что для направления нет модели.
-                        log(f"[engine] перехват {lang}->ru: нет модели перевода")
+                        log(f"[engine] перехват {lang}->{target}: нет модели перевода")
                         emit({"event": "peer_text", "src": text, "ru": "",
-                              "lang": lang, "missing_mt": f"{lang}->ru",
+                              "lang": lang, "target": target,
+                              "missing_mt": f"{lang}->{target}",
                               "can_download": not self.auto_download})
                         continue
                 t_mt = time.time()
-                ru = self._translate_peer_to_ru(text, lang, pcm, sr)
+                ru = self._translate_peer(text, lang, target, pcm, sr)
                 mt_ms = int((time.time() - t_mt) * 1000)
                 if gen != self.gen:
                     self.cancelled += 1
@@ -2240,7 +2379,7 @@ class Engine:
                 # Озвучку закажет GUI; к этому моменту известны ASR/MT —
                 # сохраняем их, чтобы строка «фраза целиком» содержала все этапы.
                 self._pending_timings.append({
-                    "ru": ru, "lang": lang,
+                    "translation": ru, "lang": lang, "target": target,
                     "arrival": arrival,
                     "wait_ms": max(0, int((t0 - arrival) * 1000)),
                     "asr_ms": asr_ms, "mt_ms": mt_ms,
@@ -2248,6 +2387,7 @@ class Engine:
                 if len(self._pending_timings) > 8:
                     self._pending_timings.pop(0)
                 emit({"event": "peer_text", "src": text, "ru": ru,
+                      "translation": ru, "target": target,
                       "lang": lang, "asr_ms": asr_ms, "mt_ms": mt_ms,
                       "total_ms": int((time.time() - t0) * 1000),
                       "queue": self._peer_q.qsize(),
@@ -2557,7 +2697,7 @@ class Engine:
         if not self._pending_timings:
             return {}
         info = self._pending_timings[0]
-        if (info.get("ru") or "").strip() != (text or "").strip():
+        if (info.get("translation") or "").strip() != (text or "").strip():
             return {}
         self._pending_timings.pop(0)
         return info
@@ -2744,8 +2884,9 @@ class Engine:
               "ms": int((time.time() - t0) * 1000)})
 
     def speak_incoming(self, text: str, seq: int = 0,
-                       voice_profile: str | None = None) -> None:
-        """Синтезировать русский текст (входящий перевод) через XTTS.
+                       voice_profile: str | None = None,
+                       lang: str | None = None) -> None:
+        """Синтезировать входящий перевод на языке incoming_lang.
 
         Выдаёт чанки через incoming_chunk события — GUI направляет их
         в наушники (отдельный bus), а не в виртуальный микрофон.
@@ -2762,15 +2903,20 @@ class Engine:
         # поток, фраза N+1 запускалась, пока N ещё звучала, и GUI
         # выбрасывал её оставшиеся чанки как «устаревшие» — в истории
         # текст есть, а озвучки нет.
+        lang = (lang or self.incoming_lang or "ru").lower().strip()
         with self._incoming_jobs_lock:
             if len(self._incoming_jobs) >= 3:
                 # Отстали больше чем на три фразы — склеиваем последние
-                # две: ничего не теряем и меньше отстаём.
-                prev_text, prev_seq, prev_prof = self._incoming_jobs.pop()
-                text = prev_text + " " + text.strip()
-                seq = prev_seq
-                voice_profile = prev_prof or voice_profile
-            self._incoming_jobs.append((text, seq, voice_profile))
+                # две, но только если они на одном языке.
+                prev_text, prev_seq, prev_prof, prev_lang = self._incoming_jobs.pop()
+                if prev_lang == lang:
+                    text = prev_text + " " + text.strip()
+                    seq = prev_seq
+                    voice_profile = prev_prof or voice_profile
+                else:
+                    self._incoming_jobs.insert(0, (prev_text, prev_seq,
+                                                   prev_prof, prev_lang))
+            self._incoming_jobs.append((text, seq, voice_profile, lang))
             if self._incoming_worker_on:
                 return
             self._incoming_worker_on = True
@@ -2783,19 +2929,20 @@ class Engine:
                 if not self._incoming_jobs:
                     self._incoming_worker_on = False
                     return
-                text, seq, voice_profile = self._incoming_jobs.pop(0)
+                text, seq, voice_profile, lang = self._incoming_jobs.pop(0)
             try:
-                self._synthesize_incoming(text, seq, voice_profile)
+                self._synthesize_incoming(text, seq, voice_profile, lang)
             except Exception as exc:  # noqa: BLE001
                 log(f"[engine] входящая озвучка: {type(exc).__name__}: {exc}")
                 emit({"event": "incoming_done", "seq": seq, "ms": 0})
 
     def _synthesize_incoming(self, text: str, seq: int,
-                             voice_profile: str | None = None) -> None:
-        """Выполнить синтез русского текста для входящего перевода.
+                             voice_profile: str | None = None,
+                             lang: str = "ru") -> None:
+        """Выполнить синтез текста входящего перевода на языке lang.
 
-        Использует тот же экземпляр XTTS, что и исходящий перевод,
-        но с языком 'ru'. Голосовой профиль пользователя (если задан)
+        Использует тот же экземпляр XTTS, что и исходящий перевод.
+        Голосовой профиль пользователя (если задан)
         игнорируется на этом этапе — используется клонированный голос
         пользователя (self.spk_emb / self.gpt_latent).
 
@@ -2838,7 +2985,7 @@ class Engine:
             # Входящая озвучка — низкий приоритет: если пользователь начал
             # говорить, исходящий синтез пройдёт раньше следующей фразы.
             with self.lock.hold(_TtsGate.PRIO_IN):
-                for part in self._tts_stream(spoken, "ru", params):
+                for part in self._tts_stream(spoken, lang, params):
                     if gen != self.gen:
                         # язык/режим сменились — старый перевод не озвучиваем
                         self.cancelled += 1
@@ -2880,9 +3027,17 @@ def main() -> None:
 
     # Свой лог: в EXE консоли нет, а stderr может не доехать
     try:
-        logs = os.path.join(os.path.dirname(reference), "logs")
-        os.makedirs(logs, exist_ok=True)
-        LOG_FILE = os.path.join(logs, "live_engine.log")
+        # Приоритет: каталог от GUI (AURALOOM_LOG_DIR) → папка reference →
+        # папка самого движка. Раньше при пустом reference оставался "" и
+        # лог уезжал в cwd процесса (в сборке — рядом с tools/).
+        log_dir = os.environ.get("AURALOOM_LOG_DIR", "").strip()
+        if not log_dir:
+            base = os.path.dirname(reference) if reference else ""
+            if not base:
+                base = os.path.dirname(os.path.abspath(__file__))
+            log_dir = os.path.join(base, "logs")
+        os.makedirs(log_dir, exist_ok=True)
+        LOG_FILE = os.path.join(log_dir, "live_engine.log")
         with open(LOG_FILE, "w", encoding="utf-8") as fh:
             fh.write(f"=== запуск движка {time.strftime('%H:%M:%S')} ===\n")
             fh.write(f"reference={reference}\n")
@@ -2943,6 +3098,10 @@ def main() -> None:
                 # язык чужой речи: auto или конкретный
                 code = engine.set_peer_lang(msg.get("code", "auto"))
                 emit({"event": "peer_lang", "code": code})
+            elif cmd == "incoming_lang":
+                # язык, на который переводится и озвучивается входящая речь
+                code = engine.set_incoming_lang(msg.get("code", "ru"))
+                emit({"event": "incoming_lang", "code": code})
             elif cmd == "set_auto_download":
                 # автоскачивание пакетов (по умолчанию выключено)
                 engine.auto_download = bool(msg.get("on", False))
@@ -3031,7 +3190,10 @@ def main() -> None:
                 # Переключение TTS в один клик: тяжёлое — в отдельном
                 # потоке, чтобы IPC не блокировался на 10–20 с.
                 threading.Thread(target=engine.switch_tts,
-                                 args=(msg.get("id", "xtts"),),
+                                 args=(msg.get(
+                                     "id",
+                                     getattr(policy, "DEFAULT_ENGINE",
+                                             "zonos3-mini")),),
                                  daemon=True).start()
             elif cmd == "tts_status":
                 emit({"event": "tts_state", "engine": engine.tts_engine,
@@ -3085,9 +3247,10 @@ def main() -> None:
                 # перевод эмоцию смягчает («ублюдки» -> «¿Qué tal mi juego?»)
                 engine.speak(es, msg.get("seq", 0), ru)
             elif cmd == "incoming_speak":
-                # Входящий перевод: синтез русского текста в наушники.
+                # Входящий перевод: синтез на выбранном языке в наушники.
                 engine.speak_incoming(msg.get("text", ""), msg.get("seq", 0),
-                                      msg.get("voice_profile"))
+                                      msg.get("voice_profile"),
+                                      msg.get("lang"))
             elif cmd == "quit":
                 break
             elif cmd == "unload":

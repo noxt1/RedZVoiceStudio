@@ -50,7 +50,7 @@ FiveM), три функции в одном продукте:
 | Коммит документации | `d560aa3` — `docs: document TTS engines, beta installer and Piper removal` |
 | Версия сборки | `app/branding.py` → `APP_VERSION = "2026.11.24"` |
 | Remote | `origin` = GitHub `noxt1/RedZVoiceStudio` (имя репозитория ещё содержит старый бренд — см. раздел O) |
-| Рабочая копия | чистая; TTS и документация закоммичены двумя коммитами |
+| Рабочая копия | чистая; TTS, политика лицензий, мастер первого запуска и CI-гейт закоммичены |
 | Тесты | `python -m unittest discover -s tests -q` → **249 тестов, OK** |
 | Компиляция | `python -m compileall app tools tests` → exit 0 |
 | Сборка EXE | `python -m PyInstaller --clean --noconfirm app/auraloom.spec` → `dist/Auraloom.exe` (199 371 974 Б) |
@@ -66,6 +66,25 @@ FiveM), три функции в одном продукте:
 - Модели **никогда** не загружаются автоматически без действия пользователя,
   кроме явно включённой настройки «Автозагрузка моделей» (по умолчанию
   выключена).
+
+### Состояние на 2026-11-28
+
+- Лицензионная политика централизована: `tools/release_policy.py`.
+  Apache-2.0 движки доступны сразу, XTTS — только после принятия CPML;
+  Steam-профиль — `AURALOOM_RELEASE=steam` или `app/steam_release.flag`.
+- Отсутствие TTS-весов — состояние `MODEL_MISSING`, а не ошибка запуска:
+  распознавание и перевод работают.
+- Первый запуск ведёт мастер из 5 шагов (`pages/SetupWizard.qml`):
+  микрофон с живым уровнем, кабель/наушники с тестовым сигналом, VRAM и
+  место на диске, выбор и загрузка Apache-модели с прогрессом и отменой,
+  проверка READY. Мастер можно открыть заново из настроек (`reopenSetup`).
+- Релизный гейт: `tools/ci_release_gate.py` + `.github/workflows/release-gate.yml`,
+  тесты `tests/test_release_gate.py`.
+- Логи движка — `workspace/logs` (`AURALOOM_LOG_DIR`), в том числе при пустом
+  `reference.wav`.
+- Открытый блокер: в Steam-бандле нет движка и установщика — на чистой машине
+  приложение открывается, но переводить нечем. Нужны либо `engine/` в депоте,
+  либо шаг установки движка в мастере.
 
 ---
 
@@ -245,7 +264,8 @@ FiveM), три функции в одном продукте:
 | Перевод ES→RU | `Helsinki-NLP/opus-mt-es-ru` | ~594 МБ, проверен сквозным прогоном |
 | Перевод EN→RU | `Helsinki-NLP/opus-mt-en-ru` | установлен |
 | Перевод IT→RU | `Helsinki-NLP/opus-mt-it-en` + `en-ru` | цепочка через английский |
-| Синтез (по умолчанию) | XTTS-v2 (coqui-tts) | клон голоса, CPML — не для коммерции |
+| Синтез (по умолчанию) | ZONOS3-Mini | Apache-2.0, 43 языка; XTTS — только после принятия CPML |
+| Синтез (опция) | XTTS-v2 (coqui-tts) | клон голоса, CPML — не для коммерции |
 | Синтез (альтернатива) | Qwen3-TTS 0.6B Base | `Qwen/Qwen3-TTS-12Hz-0.6B-Base`, Apache-2.0 |
 | Синтез (альтернатива) | Qwen3-TTS 1.7B Base | `Qwen/Qwen3-TTS-12Hz-1.7B-Base`, Apache-2.0 |
 

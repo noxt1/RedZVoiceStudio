@@ -54,8 +54,11 @@ Item {
     MouseArea {
         anchors.fill: parent
         onClicked: {
-            root.checked = !root.checked
-            root.toggled(root.checked)
+            // Контрол управляемый: не меняем `checked` локально, иначе
+            // присваивание разрывает биндинг на appState.*, и после
+            // неудачного старта моста переключатель врёт до переоткрытия
+            // страницы. Состояние приходит обратно через notify-сигнал.
+            root.toggled(!root.checked)
         }
     }
 }

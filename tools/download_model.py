@@ -11,7 +11,10 @@ HuggingFace сам проверяет контрольные суммы файл
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+
+import release_policy
 
 
 def main() -> int:
@@ -19,6 +22,11 @@ def main() -> int:
     ap.add_argument("--repo", required=True)
     ap.add_argument("--revision", default="main")
     args = ap.parse_args()
+    if "XTTS-v2" in args.repo and not release_policy.cpml_accepted(
+            os.environ.get("AURALOOM_WORKSPACE")):
+        print("XTTS-v2: сначала примите CPML в Auraloom → «Модели»",
+              file=sys.stderr)
+        return 3
     try:
         from huggingface_hub import snapshot_download
     except Exception as exc:  # noqa: BLE001

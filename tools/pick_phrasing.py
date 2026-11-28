@@ -18,7 +18,10 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.path.insert(0, ROOT)
-os.environ.setdefault("COQUI_TOS_AGREED", "1")
+import release_policy  # noqa: E402
+if not release_policy.cpml_accepted():
+    raise SystemExit("XTTS требует принятия CPML в Auraloom → «Модели».")
+os.environ["COQUI_TOS_AGREED"] = "1"
 
 from xtts_clone import norm, patch_torchaudio, similarity  # noqa: E402
 

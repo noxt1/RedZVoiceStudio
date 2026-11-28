@@ -17,7 +17,10 @@ import sys
 import time
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
-os.environ.setdefault("COQUI_TOS_AGREED", "1")
+import release_policy  # noqa: E402
+if not release_policy.cpml_accepted():
+    raise SystemExit("XTTS требует принятия CPML в Auraloom → «Модели».")
+os.environ["COQUI_TOS_AGREED"] = "1"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, "tools")

@@ -4,7 +4,7 @@ import Auraloom 1.0
 /// Страница «Перевод»: живой перевод в обе стороны.
 ///
 /// Исходящее: русская речь (PTT / непрерывно) -> язык вывода -> кабель.
-/// Входящее: речь собеседника (loopback) -> русский -> наушники.
+/// Входящее: речь собеседника (loopback) -> incomingLang -> наушники.
 Item {
     id: page
     anchors.fill: parent
@@ -60,6 +60,13 @@ Item {
         var items = appState.peerLangItems
         for (var i = 0; i < items.length; i++)
             if (items[i].value === appState.peerLang) return i
+        return 0
+    }
+
+    function incomingIndex() {
+        var items = appState.incomingLangItems
+        for (var i = 0; i < items.length; i++)
+            if (items[i].value === appState.incomingLang) return i
         return 0
     }
 
@@ -179,7 +186,8 @@ Item {
                         text: liveEngine.ttsStatusText
                         color: liveEngine.ttsState === "ERROR" ? Theme.danger
                                : (liveEngine.ttsState === "READY" ? Theme.success
-                                                                   : Theme.textMuted)
+                               : (liveEngine.ttsState === "MODEL_MISSING" ? Theme.warning
+                                                                          : Theme.textMuted))
                         font.family: Theme.fontFamilyText
                         font.pixelSize: Theme.fontTinyPx
                         elide: Text.ElideRight
@@ -310,7 +318,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         AppSwitch {
-                            checked: false
+                            checked: liveEngine.continuousOn
                             onToggled: (on) => liveEngine.setContinuous(on)
                         }
                         Item { width: 1; height: 1 }
@@ -550,7 +558,9 @@ Item {
                             font.letterSpacing: 1.2
                         }
                         Text {
-                            text: "Речь собеседника → русский → наушники"
+                            text: "Речь собеседника → "
+                                  + appState.incomingLangItems[page.incomingIndex()].label
+                                  + " → наушники"
                             color: Theme.textMuted
                             font.family: Theme.fontFamilyText
                             font.pixelSize: Theme.fontTinyPx
@@ -570,6 +580,16 @@ Item {
                             currentText: appState.peerLangItems[page.peerIndex()].label
                             onActivated: (i) => appState.setPeerLang(
                                 appState.peerLangItems[i].value)
+                        }
+
+                        AppCombo {
+                            label: "Переводить речь собеседника на"
+                            width: parent.width
+                            model: appState.incomingLangItems
+                            currentIndex: page.incomingIndex()
+                            currentText: appState.incomingLangItems[page.incomingIndex()].label
+                            onActivated: (i) => appState.setIncomingLang(
+                                appState.incomingLangItems[i].value)
                         }
 
                         AppSlider {

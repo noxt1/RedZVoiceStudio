@@ -986,7 +986,7 @@ Item {
                             model: [
                                 { "name": "ASR", "value": "faster-whisper turbo", "icon": "icons/wave.svg" },
                                 { "name": "MT",  "value": "opus-mt",              "icon": "icons/translate.svg" },
-                                { "name": "TTS", "value": "XTTS-v2",              "icon": "icons/volume.svg" }
+                                { "name": "TTS", "value": "ZONOS3-Mini",         "icon": "icons/volume.svg" }
                             ]
 
                             delegate: Row {

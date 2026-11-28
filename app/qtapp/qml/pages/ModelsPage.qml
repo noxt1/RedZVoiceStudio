@@ -345,7 +345,7 @@ Item {
 
                         delegate: Card {
                             width: listColumn.width
-                            height: 138
+                            height: modelData.license_blocked === true ? 170 : 138
                             padding: 16
 
                             Row {
@@ -458,6 +458,31 @@ Item {
                                         font.family: Theme.fontFamilyMono
                                         font.pixelSize: 10
                                     }
+
+                                    Text {
+                                        width: parent.width
+                                        visible: modelData.license_blocked === true
+                                                 && !appState.cpmlAccepted
+                                        text: (modelData.blocked_reason || "Требуется принятие CPML")
+                                              + " Нажмите «Принять CPML» — это отдельное согласие."
+                                        wrapMode: Text.WordWrap
+                                        color: Theme.warning
+                                        font.family: Theme.fontFamilyText
+                                        font.pixelSize: 10
+                                    }
+
+                                    Text {
+                                        width: parent.width
+                                        visible: modelData.license_blocked === true
+                                                 && !appState.cpmlAccepted
+                                        text: "<a href=\"" + appState.cpmlLicenseUrl
+                                              + "\">Открыть текст Coqui CPML</a>"
+                                        onLinkActivated: (link) => Qt.openUrlExternally(link)
+                                        textFormat: Text.RichText
+                                        color: Theme.accentCyan
+                                        font.family: Theme.fontFamilyText
+                                        font.pixelSize: 10
+                                    }
                                 }
 
                                 // действия
@@ -469,7 +494,18 @@ Item {
                                     AppButton {
                                         width: parent.width
                                         controlHeight: 32
+                                        visible: modelData.license_blocked === true
+                                                 && !appState.cpmlAccepted
+                                        text: "Принять CPML"
+                                        iconSource: "icons/check.svg"
+                                        onClicked: appState.acceptCpml()
+                                    }
+                                    AppButton {
+                                        width: parent.width
+                                        controlHeight: 32
                                         visible: !modelData.installed && !page.downloadOf(modelData.id)
+                                                 && (modelData.license_blocked !== true
+                                                     || appState.cpmlAccepted)
                                         text: "Скачать"
                                         iconSource: "icons/arrow-down.svg"
                                         onClicked: liveEngine.downloadModel(modelData.id)

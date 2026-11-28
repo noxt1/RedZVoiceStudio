@@ -27,6 +27,11 @@ try:
 except Exception:  # noqa: BLE001
     tts_backends = None
 
+try:
+    import release_policy as policy
+except Exception:  # noqa: BLE001
+    policy = None
+
 # ---------------------------------------------------------------------------
 # Языки
 # ---------------------------------------------------------------------------
@@ -102,6 +107,10 @@ TTS_REPO_SIZE_MB = {
     "Qwen/Qwen3-TTS-12Hz-0.6B-Base": 1200,
     "Qwen/Qwen3-TTS-12Hz-1.7B-Base": 3400,
     "Qwen/Qwen3-TTS-Tokenizer-12Hz": 650,
+    # Один safetensors: LM + кодек + спикер-энкодер (проверено по HF API).
+    "Zyphra/ZONOS3-Mini-hf": 2300,
+    "OpenMOSS-Team/MOSS-TTS-Realtime": 4500,
+    "OpenMOSS-Team/MOSS-Audio-Tokenizer": 6800,
 }
 
 
@@ -193,7 +202,7 @@ def _tts_models() -> list[dict]:
                 "name": spec["title"],
                 "repo": spec["repo"],
                 "extra_repos": list(spec.get("extra_repos") or []),
-                "developer": "Coqui" if spec["kind"] == "xtts" else "Qwen",
+                "developer": spec.get("vendor") or spec["kind"],
                 "source": "huggingface.co",
                 "description": spec.get("note", ""),
                 "languages": sorted(spec["languages"]),
@@ -326,14 +335,19 @@ def language_pack(code: str, user_lang: str = "ru") -> dict:
     repos = _unique(to_user + from_user)
 
     asr = ASR_MODELS[0]["repo"]
-    tts = TTS_MODELS[0]["repo"]
+    # Пакет не должен тянуть XTTS: его веса требуют отдельного принятия
+    # CPML. Для общего TTS берём Apache-дефолт релиза.
+    default_id = getattr(policy, "DEFAULT_ENGINE", "zonos3-mini")
+    tts_spec = tts_backends.engine_spec(default_id) if tts_backends else {}
+    tts = tts_spec.get("repo", "Zyphra/ZONOS3-Mini-hf")
+    tts_langs = set(tts_spec.get("languages") or XTTS_LANGS)
     tts_code = XTTS_LANG_CODES.get(code, code)
 
     return {
         "code": code,
         "title": title,
         "asr_supported": code in WHISPER_LANGS,
-        "tts_supported": code in XTTS_LANGS,
+        "tts_supported": code in tts_langs,
         "tts_language": tts_code,
         "to_user": {"lang": user_lang, "models": to_user,
                     "kind": route_kind(code, user_lang)},

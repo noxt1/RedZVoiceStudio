@@ -25,6 +25,7 @@ from PySide6.QtCore import QObject, Signal, Slot, Property, QTimer
 import studio_paths as sp
 import studio_core as core
 import live_client as lc
+import licensing as lic
 
 SR_REC = 44100
 BLOCK_SEC = 0.05
@@ -87,7 +88,9 @@ class LiveEngine(QObject):
     translationFinished = Signal()
     capturedAudio = Signal(float)            # длительность захваченного аудио, сек
     captureChanged = Signal(bool)            # захват речи игроков вкл/выкл
+    continuousChanged = Signal(bool)         # непрерывный режим вкл/выкл
     incomingChanged = Signal()               # входящая озвучка: вкл/выкл/громкость
+    incomingLangChanged = Signal()           # язык входящего перевода
     outgoingChanged = Signal()               # исходящий перевод вкл/выкл
     lastPhraseChanged = Signal()             # последняя реплика (оригинал+перевод)
     incomingActiveChanged = Signal(bool)     # сейчас играет входящий перевод
@@ -179,9 +182,10 @@ class LiveEngine(QObject):
         # даже если последний кусок предыдущей потерялся в дороге.
         self._peer_phrase = 0
 
-        # --- входящий перевод: RU-озвучка в наушники ---
+        # --- входящий перевод: озвучка на выбранном языке в наушники ---
         self._incoming = None
         self._incoming_on = False
+        self._incoming_lang = "ru"
         self._incoming_volume = 1.0
         self._incoming_active = False
         self._incoming_seq = 0
@@ -203,10 +207,13 @@ class LiveEngine(QObject):
         self._asr_model = ""
         self._tts_models: list[dict] = []
         self._tts_model = ""
-        self._tts_engine = "xtts"
+        self._tts_engine = lic.DEFAULT_ENGINE
         self._tts_state = "STOPPED"
         self._tts_error = ""
         self._mt_info: list[dict] = []
+        # Мастер первого запуска: что скачать, когда движок поднимется.
+        # Моделей на диске ещё нет, поэтому команду нельзя отправить до boot.
+        self._setup_pending: tuple[str, str] | None = None
 
         # --- индикатор уровня (ставится извне) ---
         self.recorder = None
@@ -233,6 +240,7 @@ class LiveEngine(QObject):
         self._catalog_status: str = ""
         self._packs: list = []
         self._downloads: dict = {}
+        self._download_error = ""
         self._models_loaded = False
         self._peer_confirmed = ""
         self._peer_prob = 0.0
@@ -318,6 +326,11 @@ class LiveEngine(QObject):
         """Включён ли исходящий перевод (речь пользователя -> собеседник)."""
         return self._outgoing_on
 
+    @Property(bool, notify=continuousChanged)
+    def continuousOn(self) -> bool:
+        """Идёт ли непрерывный захват микрофона (не PTT)."""
+        return self._cont_on
+
     @Property(bool, notify=autoDownloadChanged)
     def autoDownload(self) -> bool:
         """Разрешено ли движку скачивать недостающие пакеты."""
@@ -342,6 +355,35 @@ class LiveEngine(QObject):
     def downloads(self):
         """Текущие загрузки: id модели -> {state, percent, label, message}."""
         return self._downloads
+
+    @Property(int, notify=downloadsChanged)
+    def downloadPercent(self) -> int:
+        """Средний прогресс активных загрузок, % (0 — ничего не качается)."""
+        values = [int(d.get("percent", 0) or 0)
+                  for d in self._downloads.values() if isinstance(d, dict)]
+        return int(sum(values) / len(values)) if values else 0
+
+    @Property(str, notify=downloadsChanged)
+    def downloadText(self) -> str:
+        """Человеческая строка о ходе загрузки для мастера настройки."""
+        parts = []
+        for item in list(self._downloads.values())[:3]:
+            if not isinstance(item, dict):
+                continue
+            name = item.get("label") or item.get("id") or "модель"
+            percent = int(item.get("percent", 0) or 0)
+            mb = float(item.get("mb", 0) or 0)
+            expected = float(item.get("expected_mb", 0) or 0)
+            line = f"{name}: {percent}%"
+            if expected:
+                line += f" ({mb:.0f} из {expected:.0f} МБ)"
+            parts.append(line)
+        return " · ".join(parts)
+
+    @Property(str, notify=downloadsChanged)
+    def downloadError(self) -> str:
+        """Последняя ошибка загрузки — мастер показывает её и даёт повторить."""
+        return self._download_error
 
     @Property(bool, notify=modelsLoadedChanged)
     def modelsLoaded(self) -> bool:
@@ -430,12 +472,25 @@ class LiveEngine(QObject):
     @Slot(str)
     def downloadModel(self, model_id: str) -> None:
         if model_id:
+            self._download_error = ""
+            self.downloadsChanged.emit()
             self._send_cmd({"cmd": "model_download", "id": model_id,
                             "request": model_id})
 
     @Slot(str)
     def cancelDownload(self, request: str) -> None:
         self._send_cmd({"cmd": "model_cancel", "request": request})
+
+    @Slot(str, str)
+    def cancelSetupDownload(self, tts_id: str, lang: str) -> None:
+        """Отменить загрузку, начатую мастером (языковой пакет + движок)."""
+        self._setup_pending = None
+        lang = (lang or "es").strip() or "es"
+        self.cancelDownload("pack:" + lang)
+        tts_id = (tts_id or lic.DEFAULT_ENGINE).strip()
+        if tts_id and tts_id != lic.DEFAULT_ENGINE:
+            self.cancelDownload(tts_id)
+        self.logLine.emit("мастер: загрузка отменена")
 
     @Slot(str)
     def removeModel(self, model_id: str) -> None:
@@ -455,6 +510,40 @@ class LiveEngine(QObject):
     def loadModels(self) -> None:
         self._send_cmd({"cmd": "models_load"})
 
+    @Slot(str, str)
+    def setupDownload(self, tts_id: str, lang: str) -> None:
+        """Скачать всё нужное для первого запуска (мастер настройки).
+
+        Моделей на диске ещё нет, поэтому команда отправляется только после
+        boot движка: до этого stdin-канал ещё не готов. Языковой пакет тянет
+        ASR и модели перевода, выбранный Apache-движок — отдельно, если это
+        не дефолтный ZONOS3.
+        """
+        tts_id = (tts_id or lic.DEFAULT_ENGINE).strip()
+        if not lic.engine_allowed(tts_id):
+            tts_id = lic.DEFAULT_ENGINE
+        self._setup_pending = (tts_id, (lang or "es").strip() or "es")
+        if self._translator is not None and self._translator.ready:
+            self._flush_setup_download()
+        else:
+            self.start()
+
+    def _flush_setup_download(self) -> None:
+        """Отправить отложенную загрузку мастера (после boot)."""
+        pending, self._setup_pending = self._setup_pending, None
+        if not pending or self._translator is None:
+            return
+        tts_id, lang = pending
+        self._download_error = ""
+        self.downloadsChanged.emit()
+        self._tts_engine = tts_id
+        self.ttsChanged.emit()
+        self.installPack(lang)
+        if tts_id != lic.DEFAULT_ENGINE:
+            self.downloadModel(tts_id)
+        self.logLine.emit(
+            f"мастер: скачиваю модели языка {lang} и озвучку {tts_id}…")
+
     @Slot()
     def unloadModels(self) -> None:
         self._send_cmd({"cmd": "models_unload"})
@@ -462,6 +551,8 @@ class LiveEngine(QObject):
     @Slot(str)
     def installPack(self, code: str) -> None:
         if code:
+            self._download_error = ""
+            self.downloadsChanged.emit()
             self._send_cmd({"cmd": "pack_install", "code": code,
                             "request": "pack:" + code})
 
@@ -521,6 +612,11 @@ class LiveEngine(QObject):
     def incomingVolume(self) -> int:
         return int(round(self._incoming_volume * 100.0))
 
+    @Property(str, notify=incomingLangChanged)
+    def incomingLang(self) -> str:
+        """Язык, на который переводится и озвучивается входящая речь."""
+        return self._incoming_lang
+
     @Property(bool, notify=incomingActiveChanged)
     def incomingActive(self) -> bool:
         """Сейчас синтез/воспроизведение входящего перевода."""
@@ -573,6 +669,8 @@ class LiveEngine(QObject):
             return name + ": загрузка…"
         if self._tts_state == "WARMING":
             return name + ": прогрев…"
+        if self._tts_state == "MODEL_MISSING":
+            return name + ": модель не установлена (озвучка выключена)"
         if self._tts_state == "ERROR":
             return name + ": " + (self._tts_error or "ошибка")
         return name + ": не загружен"
@@ -581,7 +679,12 @@ class LiveEngine(QObject):
     def setTtsEngine(self, engine_id: str) -> None:
         """Переключить TTS в один клик (без страницы «Модели»)."""
         engine_id = (engine_id or "").strip()
-        if not engine_id or engine_id == self._tts_engine and \
+        if engine_id not in lic.ALL_ENGINES:
+            return
+        if not lic.engine_allowed(engine_id):
+            self._set_state("ERROR", lic.blocked_reason(engine_id))
+            return
+        if engine_id == self._tts_engine and \
                 self._tts_state in ("READY", "LOADING", "WARMING"):
             return
         self._tts_engine = engine_id
@@ -639,6 +742,8 @@ class LiveEngine(QObject):
         try:
             self._lang_code = getattr(state_obj, "targetLang", self._lang_code)
             self._peer_lang = getattr(state_obj, "peerLang", self._peer_lang)
+            self._incoming_lang = str(
+                getattr(state_obj, "incomingLang", self._incoming_lang) or "ru")
             self._incoming_volume = max(
                 0.0, min(1.5, float(getattr(state_obj, "incomingVolume", 100)) / 100.0))
             # только флаг: захват стартует по явному включению из UI
@@ -649,8 +754,9 @@ class LiveEngine(QObject):
             self._auto_download = bool(getattr(state_obj, "autoDownload", False))
             self._mode = str(getattr(state_obj, "mode", self._mode))
             self._src_lang = str(getattr(state_obj, "srcLang", "ru") or "ru")
-            self._tts_engine = str(getattr(state_obj, "ttsEngine",
-                                         self._tts_engine) or "xtts")
+            self._tts_engine = lic.sanitize_engine(
+                str(getattr(state_obj, "ttsEngine", self._tts_engine)
+                    or lic.DEFAULT_ENGINE))
         except Exception:
             pass
         # Подтягиваем reference активного профиля, если он уже выбран.
@@ -690,14 +796,13 @@ class LiveEngine(QObject):
             ref = sp.active_reference()
             if not os.path.exists(ref):
                 fallback = sp.output_paths()["reference"]
-                if os.path.exists(fallback):
-                    ref = fallback
-                else:
-                    self._set_state(
-                        "ERROR",
-                        "нет образца голоса: запиши дубли на вкладке «Голоса» "
-                        "и нажми «Собрать из всех»")
-                    return
+                ref = fallback if os.path.exists(fallback) else ""
+                if not ref:
+                    # Первый запуск: голос ещё не записан. Движок поднимается
+                    # без TTS (ASR/MT), иначе нельзя даже скачать модели
+                    # через мастер настройки. Озвучка включится после записи.
+                    self.logLine.emit(
+                        "образец голоса не записан: движок стартует без озвучки")
             self._translator = lc.LiveTranslator(
                 sp.engine_python(), script, ref,
                 on_event=self._on_event, on_text=self._on_text)
@@ -826,6 +931,25 @@ class LiveEngine(QObject):
         self.modelsChanged.emit()
 
     @Slot(str)
+    def setIncomingLang(self, code: str) -> None:
+        """Сменить язык входящего перевода (MT-цель и язык TTS)."""
+        code = (code or "ru").strip().lower() or "ru"
+        if code == self._incoming_lang:
+            return
+        self._incoming_lang = code
+        # Старая озвучка на прежнем языке не должна доигрываться.
+        self._clear_incoming()
+        tr = self._translator
+        if tr is not None and getattr(tr, "ready", False):
+            try:
+                tr.set_incoming_lang(code)
+            except Exception:
+                pass
+        self.incomingLangChanged.emit()
+        self.incomingChanged.emit()
+        self.logLine.emit(f"язык входящего перевода: {code}")
+
+    @Slot(str)
     def setPeerLang(self, code: str) -> None:
         # generation guard на стороне UI: старый перевод не должен
         # доигрываться после смены языка собеседника
@@ -838,7 +962,7 @@ class LiveEngine(QObject):
         self.peerLangChanged.emit()
 
     # ==================================================================
-    # ВХОДЯЩИЙ ПЕРЕВОД (речь собеседника -> RU -> наушники)
+    # ВХОДЯЩИЙ ПЕРЕВОД (речь собеседника -> incoming_lang -> наушники)
     # ==================================================================
     @Slot(bool)
     def setIncomingEnabled(self, on: bool) -> None:
@@ -1037,12 +1161,14 @@ class LiveEngine(QObject):
         self._cont_silence = 0.0
         self._cont_has_speech = False
         self._noise = ABS_SPEECH * 0.5
+        self.continuousChanged.emit(True)
         self._open_input(self._cont_callback)
         self._level_timer.start()
         self.logLine.emit("непрерывный режим включён")
 
     def _stop_cont(self) -> None:
         self._cont_on = False
+        self.continuousChanged.emit(False)
         self._close_input()
         self._flush_segment()
         self._level_timer.stop()
@@ -1794,7 +1920,7 @@ class LiveEngine(QObject):
         seq = self._incoming_seq
         self._set_incoming_active(True)
         try:
-            ok = tr.incoming_speak(text, seq)
+            ok = tr.incoming_speak(text, seq, lang=self._incoming_lang)
         except Exception as exc:
             self.errorMessage.emit(f"входящая озвучка не запустилась: {exc}")
             self._set_incoming_active(False)
@@ -1944,7 +2070,8 @@ class LiveEngine(QObject):
         # отбрасывались как «устаревшие» (номер меньше текущего).
         self._incoming_seq += 1
         try:
-            ok = tr.incoming_speak(text, self._incoming_seq)
+            ok = tr.incoming_speak(text, self._incoming_seq,
+                                   lang=self._incoming_lang)
         except Exception as exc:
             self.errorMessage.emit(f"повтор не удался: {exc}")
             return
@@ -1975,6 +2102,8 @@ class LiveEngine(QObject):
                     f"{proto}, ожидается {lc.PROTOCOL_VERSION}) — "
                     "остановите и запустите движок заново")
             self.metricsChanged.emit()
+            if self._setup_pending:
+                self._flush_setup_download()
         elif kind == "peer_skip":
             counts = data.get("counts") or {}
             try:
@@ -2076,6 +2205,11 @@ class LiveEngine(QObject):
             if self._tts_state == "ERROR":
                 self.errorMessage.emit(
                     f"TTS {title}: {self._tts_error or 'не загрузился'}")
+            elif self._tts_state == "MODEL_MISSING":
+                # Не ошибка запуска: движок жив, озвучка ждёт установки.
+                self.logLine.emit(
+                    f"TTS {title}: модель не установлена — озвучка выключена, "
+                    "распознавание и перевод работают")
             else:
                 self.logLine.emit(f"TTS {title}: {self._tts_state}")
         elif kind == "tts_ready":
@@ -2223,8 +2357,9 @@ class LiveEngine(QObject):
                 self._set_state("READY")
                 self._push_settings()
                 # Выбранный между запусками движок грузим явно (модели
-                # сами при старте не загружаются).
-                if self._tts_engine and self._tts_engine != "xtts":
+                # сами при старте не загружаются). Это касается и XTTS:
+                # он уже прошёл лицензионную проверку в setTtsEngine.
+                if self._tts_engine:
                     self.setTtsEngine(self._tts_engine)
                 # Профиль мог быть выбран, пока движок грузился: argv
                 # процесса уже не поменять, поэтому после ready явно
@@ -2258,6 +2393,7 @@ class LiveEngine(QObject):
         self._translator.set_auto_download(self._auto_download)
         self._translator.set_src_lang(self._src_lang)
         self._translator.set_peer_lang(self._peer_lang)
+        self._translator.set_incoming_lang(self._incoming_lang)
         self._translator.set_liveliness(self._liveliness)
         if self._asr_model:
             self._translator.set_asr_model(self._asr_model)
@@ -2290,8 +2426,10 @@ class LiveEngine(QObject):
                 self.requestCatalog()
                 self.requestPacks()
             elif state == "ERROR":
-                self.errorMessage.emit(
-                    f"загрузка {model_id}: {self._downloads[model_id]['message']}")
+                self._download_error = (
+                    f"загрузка {model_id}: "
+                    f"{self._downloads[model_id]['message']}")
+                self.errorMessage.emit(self._download_error)
             else:
                 self.logLine.emit(f"загрузка {model_id} отменена")
             self._downloads.pop(model_id, None)

@@ -12,6 +12,8 @@ from __future__ import annotations
 import os
 import sys
 
+import release_policy
+
 REPO = "tts-hub/XTTS-v2"
 FILES = [
     "config.json",
@@ -25,6 +27,9 @@ FILES = [
 
 
 def main() -> int:
+    if not release_policy.cpml_accepted():
+        print("XTTS-v2: сначала примите CPML в Auraloom → «Модели»")
+        return 3
     try:
         from huggingface_hub import hf_hub_download
     except Exception as exc:

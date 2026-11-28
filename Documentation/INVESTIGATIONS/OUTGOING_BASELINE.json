@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "created_at": "2026-11-27T06:29:41+0300",
+  "git_rev": "a1625ad",
+  "engine_python": "C:\\Users\\cyril\\AppData\\Local\\Auraloom\\engine\\Scripts\\python.exe",
+  "tts_engine": "xtts",
+  "settings_tts_engine": "xtts",
+  "mode": "quality",
+  "src_lang": "ru",
+  "target_lang": "es",
+  "fixture": {
+    "path": "tools/fixtures/outgoing_ru.wav",
+    "sha256": "cc5baa4d1dfa884ec756dee39cf4622833b8134aae040ba9bc4dfbd71a5d0b84",
+    "sample_rate": 16000,
+    "seconds": 3.712
+  },
+  "runs": [
+    {
+      "run": 1,
+      "warmup": false,
+      "to_text_ms": 186.6,
+      "to_chunk_ms": 362.3,
+      "to_done_ms": 560.4
+    },
+    {
+      "run": 2,
+      "warmup": false,
+      "to_text_ms": 197.5,
+      "to_chunk_ms": 373.0,
+      "to_done_ms": 641.9
+    },
+    {
+      "run": 3,
+      "warmup": false,
+      "to_text_ms": 197.5,
+      "to_chunk_ms": 381.7,
+      "to_done_ms": 558.7
+    }
+  ],
+  "summary": {
+    "to_text_ms": {
+      "median": 197.5,
+      "min": 186.6,
+      "max": 197.5,
+      "n": 3
+    },
+    "to_chunk_ms": {
+      "median": 373.0,
+      "min": 362.3,
+      "max": 381.7,
+      "n": 3
+    },
+    "to_done_ms": {
+      "median": 560.4,
+      "min": 558.7,
+      "max": 641.9,
+      "n": 3
+    }
+  },
+  "note": "PCM подан на границе IPC; захват микрофона измеряется отдельно tools/bench_live.py. Прогрев исключён."
+}

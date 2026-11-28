@@ -609,7 +609,7 @@ Item {
                             Row {
                                 width: parent.width
                                 spacing: 8
-                                Text { text: "Движок XTTS"; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                                Text { text: "Движок TTS"; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
                                 Item { width: 1; height: 1 }
                                 StatusPill { text: appState.engineInstalled() === "да" ? "установлен" : "нет"; pillState: appState.engineInstalled() === "да" ? "ready" : "warn"; pillHeight: 22; anchors.verticalCenter: parent.verticalCenter }
                             }
@@ -620,6 +620,24 @@ Item {
                                 font.family: Theme.fontFamilyMono
                                 font.pixelSize: 11
                                 lineHeight: 1.3
+                            }
+
+                            AppButton {
+                                width: parent.width
+                                text: "Пройти мастер настройки заново"
+                                iconSource: "icons/refresh.svg"
+                                flat: true
+                                onClicked: appState.reopenSetup()
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: "Микрофон, кабель и наушники, видеокарта, модели и проверка READY — "
+                                      + "те же шаги, что при первом запуске. Настройки не сбрасываются."
+                                wrapMode: Text.WordWrap
+                                color: Theme.textMuted
+                                font.family: Theme.fontFamilyText
+                                font.pixelSize: 11
                             }
 
                             Rectangle { width: parent.width; height: 1; color: Theme.border }

@@ -24,6 +24,8 @@ import time
 
 import numpy as np
 
+import studio_paths as sp
+
 SR_ASR = 16000
 SR_TTS = 24000
 
@@ -87,7 +89,18 @@ class LiveTranslator:
             env = os.environ.copy()
             env["PYTHONIOENCODING"] = "utf-8"
             env["PYTHONUTF8"] = "1"
-            env["COQUI_TOS_AGREED"] = "1"
+            # CPML принимается только пользователем через UI. Здесь нельзя
+            # выставлять COQUI_TOS_AGREED: это было бы автопринятием.
+            env["AURALOOM_WORKSPACE"] = sp.workspace()
+            # Лог движка — в workspace/logs. Без этого он писался относительно
+            # cwd процесса (в сборке — рядом с tools/), и поддержка не могла
+            # найти live_engine.log по известному пути.
+            try:
+                log_dir = os.path.join(sp.workspace(), "logs")
+                os.makedirs(log_dir, exist_ok=True)
+                env["AURALOOM_LOG_DIR"] = log_dir
+            except Exception:
+                pass
             env["PYTHONUNBUFFERED"] = "1"
             env = sp.engine_env(env)
             # PyInstaller (onefile) прокидывает в окружение потомка свои
@@ -274,7 +287,7 @@ class LiveTranslator:
                           "model_selected", "packs", "pack", "pack_verify",
                           "peer_lang", "peer_lang_detected", "unloaded",
                           "mode", "peer_partial", "metrics", "stats",
-                          "reference"):
+                          "reference", "tts_state", "tts_ready"):
                 # управление моделями и языковые пакеты
                 self.on_event(kind, msg)
             elif kind == "src_lang":
@@ -346,6 +359,16 @@ class LiveTranslator:
         self._send({"cmd": "set_asr", "name": str(name)})
         return True
 
+    def set_incoming_lang(self, code: str) -> bool:
+        """Язык, на который переводится и озвучивается входящая речь."""
+        if not self.ready:
+            return False
+        try:
+            self._send({"cmd": "incoming_lang", "code": str(code or "ru")})
+            return True
+        except Exception:
+            return False
+
     def set_peer_lang(self, code: str) -> bool:
         """Язык чужой речи: auto или конкретный (es/en/it/ru)."""
         if not self.ready:
@@ -403,17 +426,18 @@ class LiveTranslator:
             return False
 
     def incoming_speak(self, text: str, seq: int = 0,
-                       voice_profile: str | None = None) -> bool:
-        """Запросить синтез русского текста для входящего перевода.
+                       voice_profile: str | None = None,
+                       lang: str = "ru") -> bool:
+        """Запросить синтез входящего перевода на выбранном языке.
 
-        Движок синтезирует текст через XTTS (язык 'ru') и отдаёт чанки
-        через incoming_chunk события. GUI направляет их в наушники.
+        Движок синтезирует текст и отдаёт чанки через incoming_chunk;
+        GUI направляет их в наушники.
         """
         if not self.ready:
             return False
         try:
             self._send({"cmd": "incoming_speak", "text": str(text),
-                        "seq": int(seq),
+                        "seq": int(seq), "lang": str(lang or "ru"),
                         "voice_profile": str(voice_profile)
                         if voice_profile is not None else None})
             return True
