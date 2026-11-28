@@ -29,7 +29,8 @@ STEAM_RELEASE = os.environ.get("AURALOOM_RELEASE", "").strip().lower() == "steam
 print(">>> RELEASE =", "steam" if STEAM_RELEASE else "standard")
 
 # Выходная папка для релиза Manual QA
-qa_dist = os.path.join(ROOT, "release", "ManualQA")
+qa_dist = os.path.normpath(os.path.join(
+    ROOT, "..", "04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ", "ManualQA"))
 print(">>> QA DIST =", qa_dist)
 
 datas = []

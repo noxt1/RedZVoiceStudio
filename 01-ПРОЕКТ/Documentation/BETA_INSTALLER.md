@@ -6,7 +6,7 @@ Steam-депот собирается двумя шагами; движок об
 машине приложение открывается, но переводить нечем.
 
 ```bat
-python -m PyInstaller --clean --noconfirm --distpath release/Steam ^
+python -m PyInstaller --clean --noconfirm --distpath ..\03-ТЕСТОВЫЙ-EXE ^
     app\auraloom_steam.spec
 python tools\steam_package.py            :: копирует движок в бандл
 python tools\steam_package.py --verify   :: проверяет, что движок запускается

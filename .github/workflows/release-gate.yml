@@ -14,6 +14,9 @@ jobs:
   policy-gate:
     name: policy + unit tests
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: 01-ПРОЕКТ
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,6 +34,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     needs: policy-gate
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: 01-ПРОЕКТ
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -43,6 +49,6 @@ jobs:
       - name: Build Steam ONEDIR
         run: >-
           python -m PyInstaller --clean --noconfirm
-          --distpath release/Steam app/auraloom_steam.spec
+          --distpath ../03-ТЕСТОВЫЙ-EXE app/auraloom_steam.spec
       - name: Gate the built bundle
-        run: python tools/ci_release_gate.py --bundle release/Steam/Auraloom
+        run: python tools/ci_release_gate.py --bundle ../03-ТЕСТОВЫЙ-EXE/Auraloom

@@ -141,7 +141,7 @@ torchserve/
 # Аудиозаписи пользователей и транскрипции
 *.wav
 # Фикстура воспроизводимого baseline (синтетическая речь, не личная запись)
-!tools/fixtures/*.wav
+!**/tools/fixtures/*.wav
 *.mp3
 *.ogg
 *.flac
@@ -165,3 +165,8 @@ research/*_backup*
 shots/
 screenshot_*.png
 tts_ref/
+
+# Каталоги проекта (см. README.md в корне)
+02-АРХИВ/
+03-ТЕСТОВЫЙ-EXE/
+04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/

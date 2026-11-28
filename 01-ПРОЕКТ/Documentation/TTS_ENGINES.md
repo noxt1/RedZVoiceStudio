@@ -179,7 +179,7 @@ speak                   chunk 106 500 байт, done 0.69 с
 
 - Стандартная сборка: Apache-2.0 движки доступны сразу, XTTS — опция
   после принятия CPML.
-- Steam-сборка: `pyinstaller --clean --noconfirm --distpath release/Steam app/auraloom_steam.spec`.
+- Steam-сборка: `pyinstaller --clean --noconfirm --distpath ../03-ТЕСТОВЫЙ-EXE app/auraloom_steam.spec`.
   Spec кладёт в бандл `steam_release.flag`; runtime-политика видит его и
   использует Apache-дефолт. XTTS не входит в дистрибутив и не скачивается
   при старте.
@@ -227,7 +227,7 @@ speak                   chunk 106 500 байт, done 0.69 с
 Запуск:
 
 ```
-python tools/ci_release_gate.py                     # бандл release/Steam/Auraloom
+python tools/ci_release_gate.py                     # бандл ../03-ТЕСТОВЫЙ-EXE/Auraloom
 python tools/ci_release_gate.py --policy-only       # без сборки
 python tools/ci_release_gate.py --bundle <папка> --json
 ```

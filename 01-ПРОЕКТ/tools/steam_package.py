@@ -20,7 +20,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_BUNDLE = os.path.join(ROOT, "release", "Steam", "Auraloom")
+DEFAULT_BUNDLE = os.path.normpath(os.path.join(
+    ROOT, "..", "03-ТЕСТОВЫЙ-EXE", "Auraloom"))
 
 
 def local_engine() -> str:
@@ -130,7 +131,7 @@ def check_bundle(bundle: str) -> bool:
     exe = os.path.join(bundle, "Auraloom.exe")
     if not os.path.isfile(exe):
         print(f"ОШИБКА: нет {exe} — сначала соберите бандл "
-              "(pyinstaller --distpath release/Steam app/auraloom_steam.spec)")
+              "(pyinstaller --distpath ../03-ТЕСТОВЫЙ-EXE app/auraloom_steam.spec)")
         return False
     return True
 

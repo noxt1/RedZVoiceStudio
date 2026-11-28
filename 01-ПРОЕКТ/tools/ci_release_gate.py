@@ -17,7 +17,7 @@
 
 Запуск:
     python tools/ci_release_gate.py                       # бандл по умолчанию
-    python tools/ci_release_gate.py --bundle release/Steam/Auraloom
+    python tools/ci_release_gate.py --bundle ../03-ТЕСТОВЫЙ-EXE/Auraloom
     python tools/ci_release_gate.py --policy-only         # без сборки
     python tools/ci_release_gate.py --json
 
@@ -33,6 +33,8 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_BUNDLE = os.path.normpath(os.path.join(
+    ROOT, "..", "03-ТЕСТОВЫЙ-EXE", "Auraloom"))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import release_policy as policy  # noqa: E402
@@ -246,8 +248,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="CI-гейт релизной схемы Auraloom (Steam)")
     parser.add_argument(
-        "--bundle", default=os.path.join(ROOT, "release", "Steam", "Auraloom"),
-        help="папка ONEDIR-сборки (по умолчанию release/Steam/Auraloom)")
+        "--bundle", default=DEFAULT_BUNDLE,
+        help="папка ONEDIR-сборки (по умолчанию ../03-ТЕСТОВЫЙ-EXE/Auraloom)")
     parser.add_argument(
         "--policy-only", action="store_true",
         help="только лицензионные проверки, без осмотра бандла")
