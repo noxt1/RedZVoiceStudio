@@ -691,7 +691,8 @@ class LiveEngine(QObject):
         if self._tts_state == "WARMING":
             return name + ": прогрев…"
         if self._tts_state == "MODEL_MISSING":
-            return name + ": модель не установлена (озвучка выключена)"
+            return name + ": " + (self._tts_error
+                                  or "модель не установлена (озвучка выключена)")
         if self._tts_state == "ERROR":
             return name + ": " + (self._tts_error or "ошибка")
         return name + ": не загружен"

@@ -1,5 +1,43 @@
 # Бета-установщик Auraloom
 
+## Steam-бандл: движок лежит рядом с Auraloom.exe
+
+Steam-депот собирается двумя шагами; движок обязателен — без него на чистой
+машине приложение открывается, но переводить нечем.
+
+```bat
+python -m PyInstaller --clean --noconfirm --distpath release/Steam ^
+    app\auraloom_steam.spec
+python tools\steam_package.py            :: копирует движок в бандл
+python tools\steam_package.py --verify   :: проверяет, что движок запускается
+```
+
+Что делает `tools/steam_package.py`:
+
+1. берёт движок из `%LOCALAPPDATA%\Auraloom\engine` (или `--engine-src`);
+2. если это venv (есть `pyvenv.cfg`), переносит сам интерпретатор в
+   `engine\python` и оставляет пакеты в `engine\Lib\site-packages` — venv с
+   абсолютным путём к `Python312` на чужой машине не запускается;
+3. проверяет `import torch` и печатает версию/CUDA; при ошибке — код 5.
+
+Раскладка бандла после запуска:
+
+```
+Auraloom.exe              приложение
+_internal/                PyInstaller ONEDIR + tools + steam_release.flag
+engine/python/python.exe  портативный Python 3.12.9
+engine/Lib/site-packages  torch 2.11.0+cu128, coqui-tts, faster-whisper, …
+```
+
+Приложение ищет движок сначала рядом с EXE (`sp.engine_dir()`), потом в
+`%LOCALAPPDATA%`; `sp.engine_env()` кладёт `engine\Lib\site-packages` в
+`PYTHONPATH`. Веса моделей в бандл не входят: их скачивает мастер первого
+запуска (или страница «Модели»).
+
+Проверено на этой машине: бандл 5.46 ГБ (56 031 файл движка), `import torch`
+→ `2.11.0+cu128 True`, чистый профиль (`LOCALAPPDATA` во временной папке)
+доходит до READY за ~16 с, `ci_release_gate.py` — PASS 4/4.
+
 Сборка 2026-11-24, ветка `docs/audit-2026-11-16`.
 
 ## Артефакт

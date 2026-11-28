@@ -192,16 +192,21 @@ def check_steam_marker(bundle: str) -> Check:
 
 
 def looks_like_xtts_weights(rel_path: str) -> bool:
-    """Файл похож на веса XTTS (а не на исходник про XTTS)."""
+    """Файл — это веса XTTS, а не код/демо с XTTS в имени.
+
+    Пакет Coqui TTS везёт примеры вроде demos/xtts_ft_demo/*.ipynb и
+    исходники с xtts в пути: это не веса, и бандл из-за них не блокируется.
+    """
     low = rel_path.replace("\\", "/").lower()
     base = low.rsplit("/", 1)[-1]
+    if "xtts" not in low:
+        return False
     if XTTS_CACHE_DIR in low:
         return True
-    if "xtts" not in low:
-        return base.endswith(WEIGHT_EXTENSIONS) and "xtts" in base
-    if base.endswith(WEIGHT_EXTENSIONS):
+    if any(seg.startswith("models--") and "xtts" in seg
+           for seg in low.split("/")):
         return True
-    return not base.endswith(ALLOWED_XTTS_SUFFIXES)
+    return base.endswith(WEIGHT_EXTENSIONS)
 
 
 def scan_bundle_for_xtts(bundle: str) -> tuple[list[str], int]:

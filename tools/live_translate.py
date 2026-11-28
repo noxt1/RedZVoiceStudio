@@ -1699,6 +1699,11 @@ class Engine:
             self._emit_tts_state("ERROR", "модуль tts_backends недоступен")
             return
         spec = tts_backends.engine_spec(self.tts_engine)
+        if not (reference and os.path.isfile(reference)):
+            message = "озвучка включится после записи голоса (вкладка «Голос»)"
+            log(f"[engine] {message}")
+            self._emit_tts_state("MODEL_MISSING", message)
+            return
         if not tts_backends.model_installed(self.tts_engine):
             message = (f"модель {spec['title']} не установлена — "
                        "распознавание и перевод работают, озвучка выключена "
@@ -1823,6 +1828,13 @@ class Engine:
                 and self.tts_backend.loaded):
             self._emit_tts_state("READY")
             return True
+        # Первый запуск: голос ещё не записан. Это не ошибка сборки —
+        # озвучка просто ждёт reference, а ASR/MT уже работают.
+        if not (self.reference and os.path.isfile(self.reference)):
+            self._emit_tts_state(
+                "MODEL_MISSING",
+                "озвучка включится после записи голоса (вкладка «Голос»)")
+            return False
         # Старые чанки/очереди входящей озвучки относятся к прежнему голосу.
         self._bump_gen(f"смена TTS на {spec['title']}")
         try:

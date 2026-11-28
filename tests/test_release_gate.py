@@ -87,6 +87,10 @@ class XttsWeightsTests(unittest.TestCase):
         self.assertFalse(gate.looks_like_xtts_weights("tools/fetch_xtts.py"))
         self.assertFalse(gate.looks_like_xtts_weights(
             "_internal/PySide6/Qt6/bin/QtCore.dll"))
+        # Демо пакета Coqui TTS — код, а не веса (ложное срабатывание ранее).
+        self.assertFalse(gate.looks_like_xtts_weights(
+            "engine/Lib/site-packages/TTS/demos/xtts_ft_demo/"
+            "XTTS_finetune_colab.ipynb"))
 
 
 class FullRunTests(unittest.TestCase):
