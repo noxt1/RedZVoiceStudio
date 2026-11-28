@@ -44,7 +44,7 @@ engine/Lib/site-packages  torch 2.11.0+cu128, coqui-tts, faster-whisper, …
 
 | | |
 |---|---|
-| Файл | `dist/Auraloom-Setup-Beta.exe` |
+| Файл | `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Setup-Beta.exe` |
 | Размер | 6 065 953 059 Б (5,65 ГиБ) |
 | SHA-256 | `2dcfdf8c2b8bf92478dba499df0848a8deaa0d3a00af023b01fffd9802eae22d` |
 | Формат | 7-Zip SFX (self-extracting), внутри `setup.exe`, `app/`, `engine/` |
@@ -111,27 +111,38 @@ VB-CABLE в установщик не входит: официальный ис�
 
 ## Как собрать
 
+Собирается из корня `01-ПРОЕКТ`, готовый SFX кладётся в
+`04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/`. Шаги выполняются по порядку: пропущенный шаг 1
+увозит тестерам старый exe (так и вышло 28.11).
+
 ```bash
-# 1. Приложение
-python -m PyInstaller --clean --noconfirm app/auraloom.spec
+# 1. Приложение и движок (ONEDIR)
+python -m PyInstaller --clean --noconfirm --distpath ../03-ТЕСТОВЫЙ-EXE app/auraloom_steam.spec
+python tools/steam_package.py
+python tools/steam_package.py --verify        # torch + CUDA, иначе дальше нельзя
 
 # 2. Ядро установщика и удалёнщик
-python -m PyInstaller --onefile --console --name Auraloom-Setup-Beta \
+python -m PyInstaller --onefile --console --name setup \
   --distpath build/beta/dist --workpath build/beta/work \
   beta_installer/setup_beta.py
 python -m PyInstaller --onefile --console --name Uninstall \
   --distpath build/beta/dist --workpath build/beta/work \
   beta_installer/uninstall.py
 
-# 3. Payload: app/, engine/ (портативный Python + site-packages), setup.exe,
-#    Uninstall.exe, README_BETA.txt, checksums.json
-#    ВАЖНО: engine/python/Lib/site-packages должен быть пуст —
-#    пакеты лежат только в engine/Lib/site-packages (PYTHONPATH).
+# 3. Payload: app/ — бандл из шага 1, engine/ — из него же
+rm -rf build/beta/payload && mkdir -p build/beta/payload
+cp -r ../03-ТЕСТОВЫЙ-EXE/Auraloom build/beta/payload/app
+mv build/beta/payload/app/engine build/beta/payload/engine
+cp build/beta/dist/setup.exe build/beta/dist/Uninstall.exe build/beta/payload/
+cp beta_installer/README_BETA.txt build/beta/payload/
+# checksums.json: SHA-256 для app/Auraloom.exe, setup.exe, Uninstall.exe
+# ВАЖНО: engine/python/Lib/site-packages должен быть пуст —
+# пакеты лежат только в engine/Lib/site-packages (PYTHONPATH).
 
-# 4. SFX
+# 4. SFX сразу в папку для тестеров
 cd build/beta/payload
 "/c/Program Files/7-Zip/7z.exe" a -sfx"C:\Program Files\7-Zip\7z.sfx" \
-  -mx0 -mmt4 ../../../dist/Auraloom-Setup-Beta.exe .
+  -mx0 -mmt4 "../../../04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Setup-Beta.exe" .
 ```
 
 ## Проверено
@@ -145,7 +156,7 @@ cd build/beta/payload
   2.11.0+cu128 True`.
 - `Uninstall.exe --silent`: `app` и `engine` удалены, `workspace/profile.keep`
   сохранён.
-- `dist/Auraloom.exe` запускается и остаётся живым 15 с (окно создаётся).
+- `03-ТЕСТОВЫЙ-EXE/Auraloom/Auraloom.exe` запускается и остаётся живым 15 с (окно создаётся).
 - `compileall`, 249 unit-тестов, QML lint, `test_launch.py` — PASS.
 
 ## Не проверено

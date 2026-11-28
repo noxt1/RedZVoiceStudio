@@ -51,16 +51,17 @@ FiveM), три функции в одном продукте:
 | Версия сборки | `app/branding.py` → `APP_VERSION = "2026.11.24"` |
 | Remote | `origin` = GitHub `noxt1/RedZVoiceStudio` (имя репозитория ещё содержит старый бренд — см. раздел O) |
 | Рабочая копия | чистая; TTS, политика лицензий, мастер первого запуска и CI-гейт закоммичены |
-| Тесты | `python -m unittest discover -s tests -q` → **249 тестов, OK** |
+| Тесты | `python -m unittest discover -s tests` → 263 теста, 6 падений (устаревшие, K13) |
 | Компиляция | `python -m compileall app tools tests` → exit 0 |
-| Сборка EXE | `python -m PyInstaller --clean --noconfirm app/auraloom.spec` → `dist/Auraloom.exe` (199 371 974 Б) |
-| Бета-установщик | `dist/Auraloom-Setup-Beta.exe` (5,65 ГиБ, SHA-256 `2dcfdf8c…eae22d`), состав — `BETA_INSTALLER.md` |
-| Игнорируется git | `dist/`, `build/`, `out/`, `reference.wav`, `voice_samples/` |
+| Сборка EXE | `python -m PyInstaller --clean --noconfirm --distpath ../03-ТЕСТОВЫЙ-EXE app/auraloom_steam.spec` → `03-ТЕСТОВЫЙ-EXE/Auraloom/` |
+| Движок в бандле | `python tools/steam_package.py` → `engine/` рядом с EXE (5.46 ГБ), `--verify` печатает torch/CUDA |
+| Бета-установщик | `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Setup-Beta.exe` (5,65 ГиБ; внутри exe от 24.11 — пересобрать), состав — `BETA_INSTALLER.md` |
+| Игнорируется git | `02-АРХИВ/`, `03-ТЕСТОВЫЙ-EXE/`, `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/`, `reference.wav`, `voice_samples/` |
 
 Что важно знать сразу:
 
-- `dist/` и `build/` в git **не входят**. Собранный EXE и установщик лежат
-  только на машине владельца.
+- Артефакты в git **не входят**: бандл живёт в `03-ТЕСТОВЫЙ-EXE/`,
+  установщики — в `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/`, старое — в `02-АРХИВ/`.
 - Тяжёлый движок (torch + coqui-tts, ~4 ГБ) в EXE не входит и живёт в
   `%LOCALAPPDATA%\Auraloom\engine`.
 - Модели **никогда** не загружаются автоматически без действия пользователя,
@@ -509,7 +510,7 @@ EXE, env-переменных, путей данных и всей докуме�
 | Объект | Было | Стало |
 |---|---|---|
 | Название продукта | RedZ Voice Studio | Auraloom |
-| EXE | `dist/RedZVoiceStudio.exe` | `dist/Auraloom.exe` |
+| EXE | `dist/RedZVoiceStudio.exe` | `03-ТЕСТОВЫЙ-EXE/Auraloom/Auraloom.exe` |
 | PyInstaller spec | `app/redz_voice_studio*.spec` | `app/auraloom*.spec`, `app/auraloom_qa.spec`, `app/auraloom_legacy.spec`, `app/auraloom_ui_preview_qa.spec` |
 | QML-модуль | `qml/RedZ` (`module RedZ`) | `qml/Auraloom` (`module Auraloom`) |
 | Импорты QML | `import RedZ 1.0` | `import Auraloom 1.0` (43 файла) |

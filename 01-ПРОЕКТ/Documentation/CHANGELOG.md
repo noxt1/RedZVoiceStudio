@@ -144,7 +144,7 @@
 - Чистый профиль (`LOCALAPPDATA` во временной папке, `app_dir` = бандл):
   `engineInstalled` = «да», состояние READY за 15.7 с, ASR
   `faster-whisper-large-v3-turbo`, TTS MODEL_MISSING без голоса.
-- `ci_release_gate.py --bundle release/Steam/Auraloom`: PASS 4/4
+- `ci_release_gate.py --bundle ../03-ТЕСТОВЫЙ-EXE/Auraloom`: PASS 4/4
   (проверено 59 459 файлов).
 
 **Не проверено**

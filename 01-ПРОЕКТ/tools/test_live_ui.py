@@ -16,7 +16,8 @@ import time
 
 user32 = ctypes.windll.user32
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXE = os.path.join(ROOT, "dist", "Auraloom.exe")
+EXE = os.environ.get("AURALOOM_EXE") or os.path.normpath(
+    os.path.join(ROOT, "..", "03-ТЕСТОВЫЙ-EXE", "Auraloom", "Auraloom.exe"))
 
 
 def find_window(needle: str = "Auraloom Voice Studio") -> int:

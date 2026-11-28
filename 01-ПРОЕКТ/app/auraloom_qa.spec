@@ -1,13 +1,13 @@
 # -*- mode: python ; coding: utf-8 -*-
 # Сборка Auraloom Voice Studio для Manual QA в ONEDIR режиме.
 #
-#   pyinstaller --clean --noconfirm --distpath release/ManualQA app/auraloom_qa.spec
+#   pyinstaller --clean --noconfirm app/auraloom_qa.spec
 #
 # Выход: release/ManualQA/Auraloom/Auraloom.exe (ONEDIR)
 #        release/ManualQA/Auraloom/_internal/ (все зависимости)
 #
-# Собирать с явным distpath:
-#   pyinstaller --clean --noconfirm --distpath release/ManualQA app/auraloom_qa.spec
+# COLLECT кладёт результат в qa_dist (см. ниже), distpath не нужен.
+#   pyinstaller --clean --noconfirm app/auraloom_qa.spec
 #
 # Тяжёлый движок (torch + coqui-tts + faster-whisper + transformers)
 # в бандл НЕ входит — он живёт рядом в %LOCALAPPDATA%\Auraloom\engine

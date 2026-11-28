@@ -201,13 +201,15 @@ STOPPED ──start──► LOADING ──ready──► READY ──stop──
 
 ## 9. Сборка
 
-`app/auraloom.spec`: entry `app/voice_studio.py`; данные — `lines.json`,
-`player/`, `voices/`, `tools/`, `installers/`, Lua-ресурс, `html/`,
-`app/qtapp/qml → qtapp/qml`, `studio.ico`; hiddenimports — модули ядра, `ui.*`,
-`qtapp.*`, `PySide6.QtCore/QtGui/QtQml/QtQuick/QtSvg`. Итог:
-`dist/Auraloom.exe` (onefile, ~316 МБ). QML-модули QtQuick собираются
-хуком `hook-PySide6.QtQml` (проверено: в запущенном EXE загружены
-`Qt6Quick.dll`, `Qt6Qml.dll`, `Qt6QuickEffects.dll`).
+Собирается `app/auraloom_qa.spec` (ONEDIR; `auraloom_steam.spec`
+доопределяет его маркером release-профиля). Entry — `app/voice_studio.py`;
+данные — `lines.json`, `player/`, `voices/`, `tools/`, Lua-ресурс, `html/`,
+`app/qtapp/qml → qtapp/qml`, `studio.ico`; hiddenimports — модули ядра,
+`ui.*`, `qtapp.*`, `PySide6.QtCore/QtGui/QtQml/QtQuick/QtSvg`. Итог —
+папка `03-ТЕСТОВЫЙ-EXE/Auraloom/` (exe ~197 МБ + `_internal`), движок
+кладётся рядом скриптом `tools/steam_package.py`. QML-модули QtQuick
+собираются хуком `hook-PySide6.QtQml` (проверено: в запущенном EXE
+загружены `Qt6Quick.dll`, `Qt6Qml.dll`, `Qt6QuickEffects.dll`).
 
 ## 10. Обработка ошибок и устойчивость
 

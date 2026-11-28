@@ -26,7 +26,8 @@ sys.path.insert(0, os.path.join(ROOT, "app"))
 
 import studio_paths as sp  # noqa: E402
 
-EXE = os.path.join(ROOT, "dist", "Auraloom.exe")
+EXE = os.environ.get("AURALOOM_EXE") or os.path.normpath(
+    os.path.join(ROOT, "..", "03-ТЕСТОВЫЙ-EXE", "Auraloom", "Auraloom.exe"))
 LOG_NAME = "hotkey_events.log"
 HOTKEY_FILE = "live_hotkeys.json"
 

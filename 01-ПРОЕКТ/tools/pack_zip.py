@@ -56,8 +56,7 @@ def main() -> None:
     # проверка
     with zipfile.ZipFile(out) as z:
         bad = z.testzip()
-        has_exe = "dist/Auraloom.exe" in z.namelist()
-        print("битых записей:", bad or "нет", "| EXE внутри:", has_exe)
+        print("битых записей:", bad or "нет", "| файлов:", len(z.namelist()))
 
 
 if __name__ == "__main__":
