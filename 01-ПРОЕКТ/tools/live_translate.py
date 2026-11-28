@@ -28,6 +28,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 from collections import OrderedDict
 import queue
 import shutil
@@ -73,6 +74,86 @@ try:
     import glossary as glos
 except Exception:  # noqa: BLE001
     glos = None
+
+
+_SENTENCE_END = re.compile(r"[.!?…]+[»”\"')\]]*(?=\s|$)")
+_SPLIT_MIN_WORDS = 3
+_SPLIT_MAX_PARTS = 6
+# Точки в сокращениях — не конец предложения. Держим их заменителем,
+# чтобы нарезка не резала «т.е.» посередине.
+_ABBREV = re.compile(
+    r"\b(т\.е\.|т\.д\.|т\.п\.|т\.к\.|т\.н\.|т\.ч\.|др\.|г\.|ул\.|им\.|см\.)")
+_DOT_HOLD = "\u2024"
+
+
+def _soft_end(text: str) -> bool:
+    """Фрагмент кончается точкой или многоточием (не «!»/«?»)."""
+    m = re.search(r"([.!?…])[»”\"')\]]*$", text)
+    return bool(m) and m.group(1) in ".…"
+
+
+def split_sentences(text: str) -> list[str]:
+    """Нарезать реплику на предложения для перевода по отдельности.
+
+    Вся реплика одним `generate()` теряла хвост: seq2seq-модель после
+    первой точки выдаёт EOS, и «Как круто! Всё отлично! У меня тут всё
+    хорошо!» превращалось в одно предложение.
+
+    Границы — `. ! ? …` (закрывающие кавычки и скобки остаются с
+    предложением). Огрызки короче трёх слов, кончающиеся точкой или
+    многоточием («Да.», «Ну.»), приклеиваются к соседу: отдельной
+    репликой модель переводит их мимо интонации. Восклицания и
+    вопросы («Как круто!») остаются самостоятельными — это
+    законченные мысли, ради которых всё и делается.
+
+    Частей не больше шести: длинный хвост склеивается в последнюю
+    часть, чтобы батч не рос без пользы.
+    """
+    src = (text or "").strip()
+    if not src:
+        return []
+    src = _ABBREV.sub(
+        lambda m: m.group(0).replace(".", _DOT_HOLD), src)
+    parts: list[str] = []
+    start = 0
+    for m in _SENTENCE_END.finditer(src):
+        chunk = src[start:m.end()].strip()
+        if chunk:
+            parts.append(chunk)
+        start = m.end()
+    tail = src[start:].strip()
+    if tail:
+        parts.append(tail)
+
+    merged: list[str] = []
+    pending = ""
+    for part in parts:
+        if pending:
+            part = f"{pending} {part}"
+            pending = ""
+        short = len(re.findall(r"\w+", part)) < _SPLIT_MIN_WORDS
+        if short and _soft_end(part):
+            # Клеим только к фразе, которая сама не закончена иначе:
+            # «Да.» после «Ну!» — отдельная мысль, а не хвост восклицания.
+            if not merged:
+                pending = part
+            elif _soft_end(merged[-1]):
+                merged[-1] = f"{merged[-1]} {part}"
+            else:
+                merged.append(part)
+            continue
+        merged.append(part)
+    if pending:
+        if merged:
+            merged[-1] = f"{merged[-1]} {pending}"
+        else:
+            merged.append(pending)
+
+    if len(merged) > _SPLIT_MAX_PARTS:
+        head = merged[:_SPLIT_MAX_PARTS - 1]
+        head.append(" ".join(merged[_SPLIT_MAX_PARTS - 1:]))
+        merged = head
+    return [part.replace(_DOT_HOLD, ".") for part in merged]
 
 
 def _lang_info(code: str) -> dict:
