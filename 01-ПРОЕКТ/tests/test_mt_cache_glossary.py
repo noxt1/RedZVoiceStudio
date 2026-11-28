@@ -139,8 +139,10 @@ class EngineCacheTest(unittest.TestCase):
         self.engine = live_translate.Engine()
         self.calls = 0
 
-        def fake_chain(text, chain, beam=1, dst=""):
+        def fake_chain(text, chain, beam=1, dst="", use_glossary=True):
             self.calls += 1
+            if isinstance(text, list):  # нарезанная реплика уходит батчем
+                return ["ПЕРЕВОД:" + t for t in text]
             return "ПЕРЕВОД:" + text
 
         self.engine._mt_for = lambda code: []

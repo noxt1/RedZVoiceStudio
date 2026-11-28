@@ -77,19 +77,12 @@ except Exception:  # noqa: BLE001
 
 
 _SENTENCE_END = re.compile(r"[.!?…]+[»”\"')\]]*(?=\s|$)")
-_SPLIT_MIN_WORDS = 3
 _SPLIT_MAX_PARTS = 6
 # Точки в сокращениях — не конец предложения. Держим их заменителем,
 # чтобы нарезка не резала «т.е.» посередине.
 _ABBREV = re.compile(
     r"\b(т\.е\.|т\.д\.|т\.п\.|т\.к\.|т\.н\.|т\.ч\.|др\.|г\.|ул\.|им\.|см\.)")
 _DOT_HOLD = "\u2024"
-
-
-def _soft_end(text: str) -> bool:
-    """Фрагмент кончается точкой или многоточием (не «!»/«?»)."""
-    m = re.search(r"([.!?…])[»”\"')\]]*$", text)
-    return bool(m) and m.group(1) in ".…"
 
 
 def split_sentences(text: str) -> list[str]:
@@ -99,12 +92,15 @@ def split_sentences(text: str) -> list[str]:
     первой точки выдаёт EOS, и «Как круто! Всё отлично! У меня тут всё
     хорошо!» превращалось в одно предложение.
 
-    Границы — `. ! ? …` (закрывающие кавычки и скобки остаются с
-    предложением). Огрызки короче трёх слов, кончающиеся точкой или
-    многоточием («Да.», «Ну.»), приклеиваются к соседу: отдельной
-    репликой модель переводит их мимо интонации. Восклицания и
-    вопросы («Как круто!») остаются самостоятельными — это
-    законченные мысли, ради которых всё и делается.
+    Границы — `. ! ? …`; закрывающие кавычки и скобки остаются с
+    предложением, точки в сокращениях («т.е.», «др.») границей не
+    считаются.
+
+    Короткие предложения НЕ приклеиваются к соседям, хотя план это
+    допускал. Замер на наборе 28.11 показал, что склейка возвращает
+    тот же баг: «Сегодня жарко. Давай поедем к реке.» снова уходит во
+    фрагмент из двух предложений, и модель теряет второе — 5 записей
+    из 10 на контрольном наборе. Одно предложение — одна строка батча.
 
     Частей не больше шести: длинный хвост склеивается в последнюю
     часть, чтобы батч не рос без пользы.
@@ -125,35 +121,11 @@ def split_sentences(text: str) -> list[str]:
     if tail:
         parts.append(tail)
 
-    merged: list[str] = []
-    pending = ""
-    for part in parts:
-        if pending:
-            part = f"{pending} {part}"
-            pending = ""
-        short = len(re.findall(r"\w+", part)) < _SPLIT_MIN_WORDS
-        if short and _soft_end(part):
-            # Клеим только к фразе, которая сама не закончена иначе:
-            # «Да.» после «Ну!» — отдельная мысль, а не хвост восклицания.
-            if not merged:
-                pending = part
-            elif _soft_end(merged[-1]):
-                merged[-1] = f"{merged[-1]} {part}"
-            else:
-                merged.append(part)
-            continue
-        merged.append(part)
-    if pending:
-        if merged:
-            merged[-1] = f"{merged[-1]} {pending}"
-        else:
-            merged.append(pending)
-
-    if len(merged) > _SPLIT_MAX_PARTS:
-        head = merged[:_SPLIT_MAX_PARTS - 1]
-        head.append(" ".join(merged[_SPLIT_MAX_PARTS - 1:]))
-        merged = head
-    return [part.replace(_DOT_HOLD, ".") for part in merged]
+    if len(parts) > _SPLIT_MAX_PARTS:
+        head = parts[:_SPLIT_MAX_PARTS - 1]
+        head.append(" ".join(parts[_SPLIT_MAX_PARTS - 1:]))
+        parts = head
+    return [part.replace(_DOT_HOLD, ".") for part in parts]
 
 
 def _lang_info(code: str) -> dict:
@@ -2038,24 +2010,37 @@ class Engine:
             while len(self._text_cache) > self._text_cache_max:
                 self._text_cache.popitem(last=False)
 
-    def _run_chain(self, text: str, chain: list[tuple], beam: int = 1,
-                   dst: str = "", use_glossary: bool = True) -> str:
+    def _run_chain(self, text: str | list[str], chain: list[tuple],
+                   beam: int = 1, dst: str = "",
+                   use_glossary: bool = True):
         """Прогнать текст по цепочке моделей перевода.
+
+        Принимает одну реплику или список её фрагментов. Список уходит в
+        модель одним батчем (`padding=True`), поэтому нарезка на
+        предложения не добавляет вызовов: порядок сохраняется, а хвост
+        реплики больше не теряется на EOS после первой точки.
 
         Элемент цепочки — пара (токенизатор, модель) либо
         (токенизатор, модель, target_токен). Target-токен нужен для
         мультиязычных моделей (opus-mt-en-mul): >>kat<< = грузинский.
         """
         import torch
+        single = isinstance(text, str)
+        items = [text] if single else [str(t) for t in text]
         # Имена и термины прячем за метками, чтобы модель их не переводила
-        used: list[dict] = []
+        used: list[list[dict]] = []
         g = self._glossary() if use_glossary else None
         if g is not None:
-            text, used = g.protect(text)
+            prepared = []
+            for item in items:
+                part, marks = g.protect(item)
+                prepared.append(part)
+                used.append(marks)
+            items = prepared
         for item in chain:
             tok, model = item[0], item[1]
             target = item[2] if len(item) > 2 else None
-            batch = tok([text], return_tensors="pt", padding=True).to(
+            batch = tok(items, return_tensors="pt", padding=True).to(
                 getattr(model, "device", MT_DEVICE))
             gen_kwargs = {}
             if target:
@@ -2066,20 +2051,28 @@ class Engine:
                 except Exception:
                     pass
             with torch.inference_mode():
-                # Лимит длины — от длины входа: 128 токенов хватало только
-                # на короткую реплику, а склеенная (одна фраза из нескольких
-                # кусков) обрезалась на середине — терялся её конец.
-                max_tokens = max(128, min(512, 4 * len(text.split()) + 32))
+                # Лимит длины — от самого длинного фрагмента батча: одно
+                # значение на все строки, иначе хвост длинного режется.
+                words = max((len(t.split()) for t in items), default=1)
+                max_tokens = max(128, min(512, 4 * words + 32))
                 out = model.generate(**batch, max_new_tokens=max_tokens,
                                      num_beams=max(1, int(beam)),
                                      **gen_kwargs)
-            text = tok.batch_decode(out, skip_special_tokens=True)[0].strip()
+            items = [t.strip() for t in tok.batch_decode(
+                out, skip_special_tokens=True)]
             # Мультиязычная модель оставляет префикс цели — убираем
-            if target and text.startswith(target.strip(">")):
-                text = text.split(None, 1)[1] if " " in text else ""
+            if target:
+                prefix = target.strip(">")
+                cleaned = []
+                for t in items:
+                    if t.startswith(prefix):
+                        t = t.split(None, 1)[1] if " " in t else ""
+                    cleaned.append(t)
+                items = cleaned
         if used:
-            text = g.restore(text, used, dst)
-        return text
+            items = [g.restore(t, marks, dst)
+                     for t, marks in zip(items, used)]
+        return items[0] if single else items
 
     def translate_text(self, ru: str) -> str:
         if not ru.strip():
@@ -2089,7 +2082,21 @@ class Engine:
         if hit is not None:
             return hit
         chain = self._mt_for(self.lang)
-        text = self._run_chain(ru, chain, beam=MT_BEAMS_FORWARD, dst=self.lang)
+        # Термины защищаем на всей реплике до нарезки: метки не должны
+        # разъехаться по фрагментам.
+        g = self._glossary()
+        used: list[dict] = []
+        protected = ru
+        if g is not None:
+            protected, used = g.protect(ru)
+        parts = split_sentences(protected)
+        if not parts:
+            return ""
+        translated = self._run_chain(parts, chain, beam=MT_BEAMS_FORWARD,
+                                     dst=self.lang, use_glossary=False)
+        text = " ".join(t for t in translated if t)
+        if used:
+            text = g.restore(text, used, self.lang)
         # Олдвест: это английский, переписанный словами ковбойской речи.
         # Лишней модели и задержки это не добавляет.
         if self.lang == "ow" and voice_lang is not None:

@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 import unittest
@@ -38,13 +39,11 @@ class SplitSentencesTest(unittest.TestCase):
             lt.split_sentences("Куда идёшь? Подожди… Я с тобой."),
             ["Куда идёшь?", "Подожди…", "Я с тобой."])
 
-    def test_short_declarative_glued(self) -> None:
-        # «Да.» — не самостоятельная реплика: переводится вместе с соседом
+    def test_short_sentences_stay_separate(self) -> None:
+        # Склейка коротких фраз возвращает исходный баг: два предложения
+        # в одной строке — и модель теряет второе.
         self.assertEqual(lt.split_sentences("Да. Мы идём в город."),
-                         ["Да. Мы идём в город."])
-
-    def test_short_exclamation_not_glued(self) -> None:
-        # а восклицание терять нельзя — это законченная мысль
+                         ["Да.", "Мы идём в город."])
         self.assertEqual(lt.split_sentences("Ну! Пошли уже."),
                          ["Ну!", "Пошли уже."])
 
@@ -63,6 +62,52 @@ class SplitSentencesTest(unittest.TestCase):
     def test_text_preserved_on_rejoin(self) -> None:
         text = "Как круто! Всё отлично! У меня тут всё хорошо!"
         self.assertEqual(" ".join(lt.split_sentences(text)), text)
+
+
+CASES = os.path.join(ROOT, "tools", "fixtures", "mt_cases.json")
+
+
+def load_cases() -> list[dict]:
+    with open(CASES, encoding="utf-8") as fh:
+        return json.load(fh)["cases"]
+
+
+class TranslationCompletenessTest(unittest.TestCase):
+    """Контрольный набор: каждая запись отдельно (FR-001, SC-001).
+
+    Прогон настоящего ансамбля моделей: без микрофона и без сети, но
+    нужен torch и скачанные веса — иначе тест пропускается.
+    """
+
+    engine = None
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        try:
+            import torch  # noqa: F401
+            import transformers  # noqa: F401
+        except Exception as exc:  # noqa: BLE001
+            raise unittest.SkipTest(f"нет torch/transformers: {exc}")
+        cls.engine = lt.Engine()
+        cls.engine.glossary = False
+        try:
+            cls.engine._mt_for("es")
+        except Exception as exc:  # noqa: BLE001
+            raise unittest.SkipTest(f"модель перевода недоступна: {exc}")
+
+    def test_every_case_keeps_sentences(self) -> None:
+        for case in load_cases():
+            with self.subTest(case=case["id"]):
+                eng = self.engine
+                eng.lang = case["lang"]
+                eng._text_cache.clear()
+                out = eng.translate_text(case["src_ru"])
+                delivered = len(lt.split_sentences(out))
+                self.assertTrue(out.strip(), "пустой перевод")
+                self.assertGreaterEqual(
+                    delivered / case["expected_sentences"], 0.9,
+                    f"{case['id']}: {delivered} из {case['expected_sentences']} — "
+                    f"{out!r}")
 
 
 if __name__ == "__main__":
