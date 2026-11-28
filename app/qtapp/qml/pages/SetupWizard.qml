@@ -15,39 +15,18 @@ Item {
 
     property int step: 0
     property string ttsChoice: "zonos3-mini"
-    property bool downloadStarted: false
-    // Загрузка идёт по данным движка, а не по факту нажатия кнопки: иначе
-    // после ошибки «Повторить» остаётся недоступной.
+    // Состояние загрузки берётся только у движка: отдельного флага «нажали»
+    // нет, иначе после ошибки «Повторить» оставалась бы недоступной.
     readonly property bool downloading: liveEngine.downloadBusy
-    property bool downloadRunSeen: false
-    // Пользователь сам выбрал модель — автоподбор по VRAM больше не вмешивается.
-    property bool ttsTouched: false
+    readonly property int freeGb: appState.freeDiskGb()
 
-    Connections {
-        target: liveEngine
-        function onDownloadsChanged() {
-            if (liveEngine.downloadBusy) {
-                wizard.downloadRunSeen = true
-            } else if (wizard.downloadRunSeen) {
-                // Загрузка закончилась сама: успех, ошибка или отмена.
-                // Без этого downloadStarted оставался true навсегда.
-                wizard.downloadRunSeen = false
-                wizard.downloadStarted = false
-            }
-        }
+    // Шаг 1 — живой уровнемер. Микрофон занимаем только на нём и только
+    // если вход свободен; модель по VRAM выбираем один раз на старте.
+    onStepChanged: step === 0 ? appState.startMicMeter() : appState.stopMicMeter()
+    Component.onCompleted: {
+        ttsChoice = appState.suggestTts()
+        if (step === 0) appState.startMicMeter()
     }
-
-    // Шаг 1 — живой уровнемер. Опрос идёт в фоне (поток в app_state), UI не
-    // морозится; на других шагах микрофон не занимаем.
-    onStepChanged: {
-        if (step === 0)
-            appState.startMicMeter()
-        else
-            appState.stopMicMeter()
-        if (step === 3 && !ttsTouched)
-            ttsChoice = appState.suggestTts()
-    }
-    Component.onCompleted: if (step === 0) appState.startMicMeter()
     Component.onDestruction: appState.stopMicMeter()
 
     readonly property int stepCount: 5
@@ -283,11 +262,14 @@ Item {
                             anchors.left: parent.left
                             anchors.top: micTrack.bottom
                             anchors.topMargin: 6
-                            text: appState.micLevel > 0.12
-                                  ? "Сигнал есть — говорите обычным голосом"
-                                  : (appState.micLevel > 0.03
-                                     ? "Слабый сигнал: проверьте громкость микрофона"
-                                     : "Тишина: микрофон выключен, занят другим приложением или выбран не тот")
+                            text: liveEngine.state !== "STOPPED" && appState.micLevel <= 0
+                                  ? "Микрофон занят движком — уровнемер выключен. "
+                                    + "Остановите движок, чтобы проверить вход."
+                                  : (appState.micLevel > 0.12
+                                     ? "Сигнал есть — говорите обычным голосом"
+                                     : (appState.micLevel > 0.03
+                                        ? "Слабый сигнал: проверьте громкость микрофона"
+                                        : "Тишина: микрофон выключен, занят другим приложением или выбран не тот"))
                             color: appState.micLevel > 0.12 ? Theme.success
                                    : (appState.micLevel > 0.03 ? Theme.warning
                                                               : Theme.textMuted)
@@ -410,13 +392,13 @@ Item {
 
                     Text {
                         width: parent.width
-                        text: appState.freeDiskGb() >= 0
-                              ? "Свободно на диске: " + appState.freeDiskGb() + " ГБ "
-                                + (appState.freeDiskGb() < 15
+                        text: wizard.freeGb >= 0
+                              ? "Свободно на диске: " + wizard.freeGb + " ГБ "
+                                + (wizard.freeGb < 15
                                    ? "— для моделей и движка нужно минимум ~15 ГБ"
                                    : "— хватает для моделей (нужно ~6 ГБ)")
                               : "Не удалось узнать свободное место на диске"
-                        color: (appState.freeDiskGb() >= 0 && appState.freeDiskGb() < 15)
+                        color: (wizard.freeGb >= 0 && wizard.freeGb < 15)
                                ? Theme.warning : Theme.textMuted
                         font.family: Theme.fontFamilyText
                         font.pixelSize: 12
@@ -457,16 +439,7 @@ Item {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    wizard.ttsTouched = true
-                                    if (wizard.ttsChoice !== modelData.value) {
-                                        wizard.ttsChoice = modelData.value
-                                        // Выбор изменился — разрешаем скачать
-                                        // именно его, даже если прошлая
-                                        // загрузка уже запускалась.
-                                        wizard.downloadStarted = false
-                                    }
-                                }
+                                onClicked: wizard.ttsChoice = modelData.value
                             }
                         }
                     }
@@ -482,24 +455,17 @@ Item {
                             controlHeight: 38
                             enabled: wizard.enginePresent && !wizard.modelsReady
                                      && !wizard.downloading
-                            onClicked: {
-                                wizard.downloadStarted = true
-                                liveEngine.setupDownload(wizard.ttsChoice,
-                                                         appState.targetLang)
-                            }
+                            onClicked: liveEngine.setupDownload(wizard.ttsChoice,
+                                                                appState.targetLang)
                         }
 
                         AppButton {
                             text: "Отменить"
                             controlHeight: 38
                             flat: true
-                            visible: (wizard.downloading || wizard.downloadStarted)
-                                     && !wizard.modelsReady
-                            onClicked: {
-                                liveEngine.cancelSetupDownload(wizard.ttsChoice,
-                                                               appState.targetLang)
-                                wizard.downloadStarted = false
-                            }
+                            visible: wizard.downloading && !wizard.modelsReady
+                            onClicked: liveEngine.cancelSetupDownload(
+                                           wizard.ttsChoice, appState.targetLang)
                         }
 
                         Text {
@@ -679,9 +645,7 @@ Item {
                     text: wizard.step === wizard.stepCount - 1 ? "Готово" : "Далее"
                     controlHeight: 40
                     enabled: wizard.step < wizard.stepCount - 1
-                             ? (wizard.step !== 3 || wizard.downloadStarted
-                                || wizard.modelsReady)
-                             : wizard.engineReady
+                             ? true : wizard.engineReady
                     onClicked: {
                         if (wizard.step < wizard.stepCount - 1) {
                             wizard.step++

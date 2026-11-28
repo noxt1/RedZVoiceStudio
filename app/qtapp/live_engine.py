@@ -369,19 +369,16 @@ class LiveEngine(QObject):
         Модели качаются по очереди, поэтому «среднее по активным» падало в
         ноль на каждой новой. Здесь считаются и уже закрытые модели (100%).
         """
-        if self._dl_total > 0:
-            done = self._dl_done * 100
-            part = sum(int(v) for v in self._dl_seen.values())
-            return max(0, min(100, int((done + part) / self._dl_total)))
-        # Старый движок без download_run: прежнее поведение.
-        values = [int(d.get("percent", 0) or 0)
-                  for d in self._downloads.values() if isinstance(d, dict)]
-        return int(sum(values) / len(values)) if values else 0
+        if self._dl_total <= 0:
+            return 0
+        done = self._dl_done * 100
+        part = sum(int(v) for v in self._dl_seen.values())
+        return max(0, min(100, int((done + part) / self._dl_total)))
 
     @Property(bool, notify=downloadsChanged)
     def downloadBusy(self) -> bool:
-        """Идёт ли загрузка прямо сейчас (включая промежутки между моделями)."""
-        return self._dl_busy or bool(self._downloads)
+        """Идёт ли загрузка (включая промежутки между моделями и старт движка)."""
+        return self._dl_busy or self._setup_pending is not None
 
     @Property(str, notify=downloadsChanged)
     def downloadText(self) -> str:
@@ -399,10 +396,10 @@ class LiveEngine(QObject):
                 line += f" ({mb:.0f} из {expected:.0f} МБ)"
             parts.append(line)
         body = " · ".join(parts)
-        if self._dl_total > 0:
-            head = f"модель {min(self._dl_done + 1, self._dl_total)} из {self._dl_total}"
-            return f"{head}: {body}" if body else f"{head}: готово"
-        return body
+        if self._dl_total <= 0:
+            return body
+        head = f"модель {min(self._dl_done + 1, self._dl_total)} из {self._dl_total}"
+        return f"{head}: {body}" if body else f"{head}: готово"
 
     @Property(str, notify=downloadsChanged)
     def downloadError(self) -> str:

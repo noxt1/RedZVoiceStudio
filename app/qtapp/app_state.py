@@ -366,51 +366,57 @@ class AppState(QObject):
         """Пик сигнала с выбранного микрофона, 0..1 (для полоски уровня)."""
         return self._mic_level
 
-    @Property(bool, notify=micLevelChanged)
-    def micLive(self) -> bool:
-        """Открыт ли сейчас вход для полоски уровня."""
-        return self._mic_stream is not None
+    def _meter_allowed(self) -> bool:
+        """Можно ли сейчас занимать микрофон уровнемером.
+
+        Движок и мост микрофон→кабель уже держат вход: второй поток им
+        мешает, а на эксклюзивном устройстве просто не откроется.
+        """
+        if os.environ.get("AURALOOM_NO_MIC_METER", "").strip().lower() in (
+                "1", "true", "yes"):
+            return False
+        eng = getattr(self, "_live_engine", None)
+        if eng is not None and getattr(eng, "state", "STOPPED") not in (
+                "STOPPED", ""):
+            return False
+        try:
+            return not (self.bridge is not None
+                        and self.bridge.status().get("running"))
+        except Exception:
+            return True
 
     @Slot()
     def startMicMeter(self) -> None:
         """Открыть микрофон для полоски уровня (шаг 1 мастера).
 
         Открытие — только из главного потока (вызов из QML), дальше пик
-        читает фоновый аудиоколлбэк, а UI обновляет QTimer. Так PortAudio
-        не дёргается из двух потоков одновременно.
+        читает аудиоколлбэк, а UI обновляет QTimer: PortAudio не дёргается
+        из двух потоков. Если вход занят движком/мостом — не открываем.
         """
-        # Отключается для автотестов и QA-прогонов без звуковой карты.
-        if os.environ.get("AURALOOM_NO_MIC_METER", "").strip().lower() in (
-                "1", "true", "yes"):
-            return
-        if self._mic_stream is not None:
+        if self._mic_stream is not None or not self._meter_allowed():
+            self.micLevelChanged.emit()
             return
         idx = self._in_device
         try:
             import sounddevice as sd
-            rate = audiodev.best_rate(idx, "input")
-            if rate <= 0:
-                rate = 16000
-
-            def callback(indata, frames, time_info, status) -> None:
-                try:
-                    peak = float(abs(indata).max())
-                except Exception:
-                    return
-                # Быстрая атака, медленный спад — полоска не дёргается.
-                self._mic_peak = max(peak, self._mic_peak * 0.7)
-
+            rate = max(16000, audiodev.best_rate(idx, "input"))
             stream = sd.InputStream(device=idx, channels=1, samplerate=rate,
-                                    dtype="float32", callback=callback)
+                                    dtype="float32", callback=self._mic_callback)
             stream.start()
             self._mic_stream = stream
             self._mic_timer.start()
-            self.statusMessage.emit("микрофон открыт для проверки", "ok")
         except Exception as exc:  # noqa: BLE001
             self._mic_stream = None
-            self.statusMessage.emit(
-                f"микрофон недоступен: {exc}", "warn")
+            self.statusMessage.emit(f"микрофон недоступен: {exc}", "warn")
         self.micLevelChanged.emit()
+
+    def _mic_callback(self, indata, frames, time_info, status) -> None:
+        """Аудиоколлбэк: запомнить пик (быстрая атака, медленный спад)."""
+        try:
+            peak = float(abs(indata).max())
+        except Exception:
+            return
+        self._mic_peak = max(peak, self._mic_peak * 0.7)
 
     def _on_mic_tick(self) -> None:
         """Обновить полоску уровня (главный поток, по таймеру)."""
@@ -441,7 +447,7 @@ class AppState(QObject):
         Нужен, чтобы проверить кабель и наушники на слух, а не по названию
         устройства: «VB-CABLE стоит» ещё не значит «звук доходит».
         """
-        dev = device if device is not None and device >= 0 else None
+        dev = device if device >= 0 else None
         threading.Thread(target=self._play_tone, args=(dev,),
                          daemon=True).start()
 
@@ -1291,16 +1297,6 @@ class AppState(QObject):
     @Slot(result=str)
     def engineInstalled(self) -> str:
         return "да" if sp.engine_python() and os.path.exists(sp.engine_python()) else "нет"
-
-    @Slot(result=str)
-    def logDir(self) -> str:
-        """Куда движок пишет live_engine.log (для мастера и поддержки)."""
-        path = os.path.join(sp.workspace(), "logs")
-        try:
-            os.makedirs(path, exist_ok=True)
-        except Exception:
-            return sp.workspace()
-        return path
 
     @Slot(result=int)
     def freeDiskGb(self) -> int:
