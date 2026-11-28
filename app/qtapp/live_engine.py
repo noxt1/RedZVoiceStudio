@@ -241,6 +241,12 @@ class LiveEngine(QObject):
         self._packs: list = []
         self._downloads: dict = {}
         self._download_error = ""
+        # Прогресс всей загрузки (события download_run): без него процент
+        # считался только по «живым» моделям и падал в ноль между ними.
+        self._dl_total = 0
+        self._dl_done = 0
+        self._dl_seen: dict = {}
+        self._dl_busy = False
         self._models_loaded = False
         self._peer_confirmed = ""
         self._peer_prob = 0.0
@@ -358,10 +364,24 @@ class LiveEngine(QObject):
 
     @Property(int, notify=downloadsChanged)
     def downloadPercent(self) -> int:
-        """Средний прогресс активных загрузок, % (0 — ничего не качается)."""
+        """Прогресс всей загрузки, %, без падений между моделями.
+
+        Модели качаются по очереди, поэтому «среднее по активным» падало в
+        ноль на каждой новой. Здесь считаются и уже закрытые модели (100%).
+        """
+        if self._dl_total > 0:
+            done = self._dl_done * 100
+            part = sum(int(v) for v in self._dl_seen.values())
+            return max(0, min(100, int((done + part) / self._dl_total)))
+        # Старый движок без download_run: прежнее поведение.
         values = [int(d.get("percent", 0) or 0)
                   for d in self._downloads.values() if isinstance(d, dict)]
         return int(sum(values) / len(values)) if values else 0
+
+    @Property(bool, notify=downloadsChanged)
+    def downloadBusy(self) -> bool:
+        """Идёт ли загрузка прямо сейчас (включая промежутки между моделями)."""
+        return self._dl_busy or bool(self._downloads)
 
     @Property(str, notify=downloadsChanged)
     def downloadText(self) -> str:
@@ -378,7 +398,11 @@ class LiveEngine(QObject):
             if expected:
                 line += f" ({mb:.0f} из {expected:.0f} МБ)"
             parts.append(line)
-        return " · ".join(parts)
+        body = " · ".join(parts)
+        if self._dl_total > 0:
+            head = f"модель {min(self._dl_done + 1, self._dl_total)} из {self._dl_total}"
+            return f"{head}: {body}" if body else f"{head}: готово"
+        return body
 
     @Property(str, notify=downloadsChanged)
     def downloadError(self) -> str:
@@ -2262,6 +2286,8 @@ class LiveEngine(QObject):
                     "не обновился: " + str(data.get("error") or "нет сети"))
         elif kind == "download":
             self._apply_download(data)
+        elif kind == "download_run":
+            self._apply_download_run(data)
         elif kind == "verify":
             ok = bool(data.get("ok"))
             name = str(data.get("id", "") or "")
@@ -2407,6 +2433,18 @@ class LiveEngine(QObject):
         self.catalogChanged.emit()
         self.modelsLoadedChanged.emit()
 
+    def _apply_download_run(self, data) -> None:
+        """Начало/конец загрузки целиком (событие download_run движка)."""
+        state = str(data.get("state", "") or "")
+        if state == "START":
+            self._dl_total = int(data.get("total", 0) or 0)
+            self._dl_done = 0
+            self._dl_seen = {}
+            self._dl_busy = True
+        else:
+            self._dl_busy = False
+        self.downloadsChanged.emit()
+
     def _apply_download(self, data) -> None:
         model_id = str(data.get("id", "") or "")
         request = str(data.get("request", "") or model_id)
@@ -2419,6 +2457,14 @@ class LiveEngine(QObject):
             "label": str(data.get("label", "") or ""),
             "message": str(data.get("message", "") or ""),
         }
+        # Учёт прогресса всей загрузки: закрытая модель даёт 100%, текущая —
+        # свой процент. Так полоса не откатывается на следующей модели.
+        if state == "READY":
+            if model_id in self._dl_seen:
+                self._dl_seen.pop(model_id, None)
+                self._dl_done += 1
+        elif state in ("DOWNLOADING", "INSTALLING"):
+            self._dl_seen[model_id] = int(data.get("percent", 0) or 0)
         self.downloadsChanged.emit()
         if state in ("READY", "ERROR", "CANCELLED"):
             if state == "READY":

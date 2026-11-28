@@ -1224,20 +1224,33 @@ class Engine:
                   "state": "ERROR", "percent": 0, "label": label,
                   "message": message})
             return False
-        for repo in repos:
-            if mreg and mreg.installed(repo):
-                emit({"event": "download", "request": request, "id": repo,
-                      "state": "READY", "percent": 100, "label": label})
-                continue
-            if request in self._cancel_requests:
-                self._cancel_requests.discard(request)
-                emit({"event": "download", "request": request, "id": repo,
-                      "state": "CANCELLED", "percent": 0,
-                      "label": label})
-                return False
-            if not self._download_one(repo, request, label):
-                return False
-        return True
+        # Начало и конец загрузки отдельным событием: GUI иначе видит только
+        # модели по одной и не знает ни общего числа, ни что всё закончилось
+        # (между моделями прогресс падал в ноль, а кнопка «Повторить» висела).
+        pending = [r for r in repos if not (mreg and mreg.installed(r))]
+        emit({"event": "download_run", "request": request,
+              "state": "START", "total": len(pending)})
+        outcome = "READY"
+        try:
+            for repo in repos:
+                if mreg and mreg.installed(repo):
+                    emit({"event": "download", "request": request, "id": repo,
+                          "state": "READY", "percent": 100, "label": label})
+                    continue
+                if request in self._cancel_requests:
+                    self._cancel_requests.discard(request)
+                    outcome = "CANCELLED"
+                    emit({"event": "download", "request": request, "id": repo,
+                          "state": "CANCELLED", "percent": 0,
+                          "label": label})
+                    return False
+                if not self._download_one(repo, request, label):
+                    outcome = "ERROR"
+                    return False
+            return True
+        finally:
+            emit({"event": "download_run", "request": request,
+                  "state": outcome, "total": len(pending)})
 
     def _download_one(self, repo: str, request: str, label: str) -> bool:
         script = os.path.join(os.path.dirname(os.path.abspath(__file__)),

@@ -16,8 +16,26 @@ Item {
     property int step: 0
     property string ttsChoice: "zonos3-mini"
     property bool downloadStarted: false
+    // Загрузка идёт по данным движка, а не по факту нажатия кнопки: иначе
+    // после ошибки «Повторить» остаётся недоступной.
+    readonly property bool downloading: liveEngine.downloadBusy
+    property bool downloadRunSeen: false
     // Пользователь сам выбрал модель — автоподбор по VRAM больше не вмешивается.
     property bool ttsTouched: false
+
+    Connections {
+        target: liveEngine
+        function onDownloadsChanged() {
+            if (liveEngine.downloadBusy) {
+                wizard.downloadRunSeen = true
+            } else if (wizard.downloadRunSeen) {
+                // Загрузка закончилась сама: успех, ошибка или отмена.
+                // Без этого downloadStarted оставался true навсегда.
+                wizard.downloadRunSeen = false
+                wizard.downloadStarted = false
+            }
+        }
+    }
 
     // Шаг 1 — живой уровнемер. Опрос идёт в фоне (поток в app_state), UI не
     // морозится; на других шагах микрофон не занимаем.
@@ -458,12 +476,12 @@ Item {
 
                         AppButton {
                             text: wizard.modelsReady ? "Модели готовы"
-                                  : (wizard.downloadStarted ? "Скачивание идёт…"
+                                  : (wizard.downloading ? "Скачивание идёт…"
                                      : (liveEngine.downloadError !== ""
                                         ? "Повторить" : "Скачать модели"))
                             controlHeight: 38
-                            enabled: !wizard.downloadStarted && wizard.enginePresent
-                                     && !wizard.modelsReady
+                            enabled: wizard.enginePresent && !wizard.modelsReady
+                                     && !wizard.downloading
                             onClicked: {
                                 wizard.downloadStarted = true
                                 liveEngine.setupDownload(wizard.ttsChoice,
@@ -475,7 +493,8 @@ Item {
                             text: "Отменить"
                             controlHeight: 38
                             flat: true
-                            visible: wizard.downloadStarted && !wizard.modelsReady
+                            visible: (wizard.downloading || wizard.downloadStarted)
+                                     && !wizard.modelsReady
                             onClicked: {
                                 liveEngine.cancelSetupDownload(wizard.ttsChoice,
                                                                appState.targetLang)
@@ -505,7 +524,7 @@ Item {
                     // Прогресс и отмена: одна и та же кнопка становится
                     // «Повторить», если загрузка упала или была отменена.
                     Rectangle {
-                        visible: wizard.downloadStarted && !wizard.modelsReady
+                        visible: wizard.downloading && !wizard.modelsReady
                         width: Math.min(560, parent.width)
                         height: 8
                         radius: 4
@@ -522,7 +541,7 @@ Item {
 
                     Text {
                         width: parent.width
-                        visible: wizard.downloadStarted && !wizard.modelsReady
+                        visible: wizard.downloading && !wizard.modelsReady
                         text: liveEngine.downloadText !== ""
                               ? liveEngine.downloadText : "готовлю загрузку…"
                         color: Theme.textSecondary
