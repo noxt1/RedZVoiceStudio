@@ -44,7 +44,8 @@ class LiveTranslator:
         self.script = script
         self.reference = reference
         self.on_event = on_event or (lambda kind, data: None)
-        self.on_text = on_text or (lambda ru, es, tone="": None)
+        self.on_text = on_text or (
+            lambda ru, es, tone="", partial=False: None)
 
         self.proc: subprocess.Popen | None = None
         self.ready = False
@@ -255,7 +256,7 @@ class LiveTranslator:
                 self.on_event("state", {"ready": True})
             elif kind == "text":
                 self.on_text(msg.get("ru", ""), msg.get("es", ""),
-                             msg.get("tone", ""))
+                             msg.get("tone", ""), bool(msg.get("partial")))
             elif kind == "chunk":
                 self.on_event("chunk", msg)
             elif kind == "done":

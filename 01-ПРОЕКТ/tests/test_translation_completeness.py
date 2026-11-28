@@ -64,6 +64,63 @@ class SplitSentencesTest(unittest.TestCase):
         self.assertEqual(" ".join(lt.split_sentences(text)), text)
 
 
+class JoinTranslationsTest(unittest.TestCase):
+    """Склейка переводов: без дублей и без потери (US2)."""
+
+    def test_consecutive_duplicates_dropped(self) -> None:
+        self.assertEqual(
+            lt.join_translations(["¡Hola!", "¡Hola!", "Adiós."]),
+            "¡Hola! Adiós.")
+
+    def test_empty_parts_skipped(self) -> None:
+        self.assertEqual(lt.join_translations(["A.", "", "   ", "B."]),
+                         "A. B.")
+
+    def test_duplicate_after_empty_still_dropped(self) -> None:
+        self.assertEqual(lt.join_translations(["A.", "", "A."]), "A.")
+
+    def test_pause_in_phrase_gives_one_sentence(self) -> None:
+        # пауза в записи не добавляет в распознанный текст второго
+        # предложения — дедуп не должен выбросить единственную фразу
+        text = "Я иду домой."
+        self.assertEqual(lt.split_sentences(text), [text])
+        self.assertEqual(lt.join_translations(["Voy a casa."]), "Voy a casa.")
+
+
+class PartialFlagTest(unittest.TestCase):
+    """Признак частичного перевода (US3, FR-003)."""
+
+    def _engine(self, translations: list[str]):
+        eng = object.__new__(lt.Engine)
+        eng._ensure_state()
+        eng.lang = "es"
+        eng.glossary = False
+        eng._mt_for = lambda code: [("tok", "model")]
+
+        def fake(parts, chain, beam=1, dst="", use_glossary=True):
+            return list(translations)
+
+        eng._run_chain = fake
+        return eng
+
+    def test_complete_is_not_partial(self) -> None:
+        eng = self._engine(["Uno.", "Dos."])
+        self.assertEqual(eng.translate_text("Раз. Два."), "Uno. Dos.")
+        self.assertFalse(eng._last_partial)
+
+    def test_truncated_is_partial(self) -> None:
+        eng = self._engine(["Uno.", ""])
+        eng.translate_text("Раз. Два.")
+        self.assertTrue(eng._last_partial)
+
+    def test_partial_flag_survives_cache(self) -> None:
+        eng = self._engine(["Uno.", ""])
+        eng.translate_text("Раз. Два.")
+        eng.translate_text("Раз. Два.")   # из кэша
+        self.assertTrue(eng._last_partial)
+        self.assertEqual(eng.cache_hits, 1)
+
+
 CASES = os.path.join(ROOT, "tools", "fixtures", "mt_cases.json")
 
 

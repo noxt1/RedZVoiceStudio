@@ -844,7 +844,8 @@ class LiveTab:
             else:
                 self._last_engine_log = text[:160]
 
-    def _on_engine_text(self, ru: str, es: str, tone: str = "") -> None:
+    def _on_engine_text(self, ru: str, es: str, tone: str = "",
+                        partial: bool = False) -> None:
         st = self.studio
         st.root.after(0, lambda: self._show_text(ru, es, tone))
 

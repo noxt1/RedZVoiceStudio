@@ -98,7 +98,8 @@ def main() -> int:
     marks: dict[str, float] = {}
     tts_info: dict[str, str] = {}
 
-    def on_text(ru: str, es: str, tone: str = "") -> None:
+    def on_text(ru: str, es: str, tone: str = "",
+                partial: bool = False) -> None:
         if ru.strip():
             marks.setdefault("text", time.time())
 

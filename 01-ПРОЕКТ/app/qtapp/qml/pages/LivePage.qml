@@ -363,6 +363,16 @@ Item {
                             font.pixelSize: Theme.fontTinyPx
                             elide: Text.ElideRight
                         }
+                        // честная пометка: перевести всю реплику не удалось
+                        Text {
+                            width: parent.width
+                            visible: liveEngine.lastOutPartial
+                            text: "перевод частичный — часть фразы не переведена"
+                            color: Theme.warning
+                            font.family: Theme.fontFamilyText
+                            font.pixelSize: Theme.fontTinyPx
+                            elide: Text.ElideRight
+                        }
                         Text {
                             width: parent.width
                             visible: liveEngine.lastInOriginal !== ""

@@ -128,6 +128,28 @@ def split_sentences(text: str) -> list[str]:
     return [part.replace(_DOT_HOLD, ".") for part in parts]
 
 
+def join_translations(parts: list[str]) -> str:
+    """Склеить переводы фрагментов в одну реплику без соседних повторов.
+
+    Дубль появляется, если ASR отдал одну и ту же фразу дважды — пауза
+    разрезала запись, и оба куска распознались одинаково. Повторять это
+    собеседнику незачем.
+    """
+    out: list[str] = []
+    last = ""
+    for part in parts:
+        text = (part or "").strip()
+        if not text:
+            continue
+        norm = " ".join(text.lower().split())
+        if norm == last:
+            continue
+        out.append(text)
+        last = norm
+    return " ".join(out)
+
+
+
 def _lang_info(code: str) -> dict:
     """Параметры языка (если модуль недоступен — только испанский)."""
     if voice_lang is None:
@@ -1966,6 +1988,10 @@ class Engine:
             self._text_cache_lock = threading.Lock()
         if not hasattr(self, "_text_cache_max"):
             self._text_cache_max = 512
+        if not hasattr(self, "_partial_cache"):
+            self._partial_cache = OrderedDict()
+        if not hasattr(self, "_last_partial"):
+            self._last_partial = False
         if not hasattr(self, "cache_hits"):
             self.cache_hits = 0
         if not hasattr(self, "cache_misses"):
@@ -2080,6 +2106,7 @@ class Engine:
         key = ("out", self.lang, ru.strip())
         hit = self._cache_get(key)
         if hit is not None:
+            self._last_partial = self._partial_cache.get(key, False)
             return hit
         chain = self._mt_for(self.lang)
         # Термины защищаем на всей реплике до нарезки: метки не должны
@@ -2094,17 +2121,27 @@ class Engine:
             return ""
         translated = self._run_chain(parts, chain, beam=MT_BEAMS_FORWARD,
                                      dst=self.lang, use_glossary=False)
-        text = " ".join(t for t in translated if t)
+        delivered = sum(1 for t in translated if (t or "").strip())
+        text = join_translations(translated)
         if used:
             text = g.restore(text, used, self.lang)
+        self._last_partial = delivered < len(parts)
         # Олдвест: это английский, переписанный словами ковбойской речи.
         # Лишней модели и задержки это не добавляет.
         if self.lang == "ow" and voice_lang is not None:
             text = voice_lang.to_oldwest(text)
         self._cache_put(key, text)
+        self._note_partial(key, self._last_partial)
         if MT_LOG_TEXT:
             log(f"[mt] ru->{self.lang}: {ru.strip()!r} -> {text!r}")
         return text
+
+    def _note_partial(self, key: tuple, partial: bool) -> None:
+        """Запомнить признак частичности вместе с кэшем перевода."""
+        with self._text_cache_lock:
+            self._partial_cache[key] = bool(partial)
+            while len(self._partial_cache) > self._text_cache_max:
+                self._partial_cache.popitem(last=False)
 
     def translate_text_to(self, text: str, src: str, dst: str) -> str:
         """Перевести чужую речь src -> dst (входящий канал).
@@ -3355,6 +3392,8 @@ def main() -> None:
                 except Exception:
                     tone = "neutral"
                 emit({"event": "text", "ru": ru, "es": es, "tone": tone,
+                      "partial": bool(getattr(engine, "_last_partial",
+                                              False)),
                       "asr_ms": t_asr, "tr_ms": t_tr})
                 # русский текст передаём, чтобы тон определялся по нему:
                 # перевод эмоцию смягчает («ублюдки» -> «¿Qué tal mi juego?»)

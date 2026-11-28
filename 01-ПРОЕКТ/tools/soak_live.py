@@ -64,7 +64,8 @@ class Harness:
     def _event(self, kind: str, data: dict) -> None:
         self.events.append((kind, data, time.time()))
 
-    def _text(self, ru: str, es: str, tone: str = "") -> None:
+    def _text(self, ru: str, es: str, tone: str = "",
+              partial: bool = False) -> None:
         self.texts.append({"ru": ru, "es": es, "tone": tone,
                            "t": time.time()})
 
