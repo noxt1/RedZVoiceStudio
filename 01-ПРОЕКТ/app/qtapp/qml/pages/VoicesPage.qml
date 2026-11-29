@@ -557,7 +557,7 @@ Item {
                         spacing: 2
 
                         Text {
-                            text: voiceController.currentPromptRu()
+                            text: voiceController.currentPromptRu
                             width: parent.width
                             elide: Text.ElideRight
                             color: Theme.textPrimary
@@ -566,12 +566,24 @@ Item {
                             font.weight: Theme.weightMedium
                         }
                         Text {
-                            text: voiceController.currentPromptText()
+                            text: voiceController.currentPromptText
                             width: parent.width
                             elide: Text.ElideRight
                             color: Theme.textMuted
                             font.family: Theme.fontFamilyText
                             font.pixelSize: 12
+                        }
+
+                        AppButton {
+                            width: 210
+                            controlHeight: 32
+                            flat: true
+                            enabled: voiceController.promptAudioAvailable
+                            text: voiceController.promptPlaying
+                                  ? "Остановить эталон" : "Прослушать эталон"
+                            iconSource: voiceController.promptPlaying
+                                        ? "icons/stop.svg" : "icons/volume.svg"
+                            onClicked: voiceController.previewPrompt()
                         }
                     }
 

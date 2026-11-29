@@ -158,13 +158,16 @@ class VoiceController(QObject):
     # ==================================================================
     # СЛОТЫ: подсказки
     # ==================================================================
-    @Slot(result=str)
+    # Свойства, а не слоты: QML вызывает методы один раз и не подписывается
+    # на notify. Из-за этого после «Далее» текст подсказки не менялся —
+    # индекс обновлялся, а привязка оставалась прежней.
+    @Property(str, notify=promptChanged)
     def currentPromptText(self) -> str:
         if 0 <= self._index < len(self._items):
             return str(self._items[self._index].get("es", ""))
         return "—"
 
-    @Slot(result=str)
+    @Property(str, notify=promptChanged)
     def currentPromptRu(self) -> str:
         if 0 <= self._index < len(self._items):
             return str(self._items[self._index].get("ru", ""))
@@ -413,6 +416,48 @@ class VoiceController(QObject):
     # ==================================================================
     # СЛОТЫ: прослушивание и сравнение
     # ==================================================================
+    @Property(bool, notify=promptChanged)
+    def promptAudioAvailable(self) -> bool:
+        """Есть ли WAV эталона для текущей подсказки."""
+        try:
+            return bool(plib.audio_path(self._index))
+        except Exception:  # noqa: BLE001
+            return False
+
+    @Property(bool, notify=playingChanged)
+    def promptPlaying(self) -> bool:
+        """Играет ли сейчас именно эталон текущей подсказки."""
+        try:
+            from ui import audio_play
+            import os as _os
+            path = plib.audio_path(self._index)
+            current = audio_play.player_current()
+            return bool(path and current
+                        and _os.path.normcase(_os.path.abspath(str(current)))
+                        == _os.path.normcase(_os.path.abspath(path)))
+        except Exception:  # noqa: BLE001
+            return False
+
+    @Slot()
+    def previewPrompt(self) -> None:
+        """Прослушать эталон текущей подсказки / остановить его.
+
+        Не запускает запись и не меняет профиль: это только прослушивание
+        готового WAV из voices/prompts.
+        """
+        try:
+            from ui import audio_play
+        except Exception as exc:  # noqa: BLE001
+            self.statusMessage.emit(f"нет аудиомодуля: {exc}", "err")
+            return
+        path = plib.audio_path(self._index)
+        if not path:
+            self.statusMessage.emit(
+                f"для подсказки {self._index + 1} нет файла эталона", "warn")
+            return
+        audio_play.player_toggle_file(path, None)
+        self._sync_playback()
+
     @Slot()
     def playPrompt(self) -> None:
         self.playPromptAt(self._index)
