@@ -602,7 +602,7 @@ PASS instance   других экземпляров нет
 | Установщик | `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Setup-Beta.exe` |
 | Размер | 6 561 455 596 Б (6,11 ГиБ) |
 | SHA-256 | `55d5c4e248db8ad735f33db827c2749b3f3286993e852a98bb975bbb207a01b5` |
-| Внутри | `app/Auraloom.exe` 197 473 854 Б, SHA `bb670a40…`; движок с torch 2.11.0+cu128 |
+| Внутри | `app/Auraloom.exe` 197 473 501 Б, SHA `e7fb7d47538402b24c65b82780b58943889f24e6bd25c8e348efaf960f560dea`; движок с torch 2.11.0+cu128 |
 | Инструкция | `README_BETA.txt` (preflight, отчёт с `preflight.json`) |
 
 ### Финальный прогон (всё на этом артефакте)
