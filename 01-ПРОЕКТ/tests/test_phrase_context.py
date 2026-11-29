@@ -260,7 +260,9 @@ class IncomingQueueTests(unittest.TestCase):
         seen: list[str] = []
         done = threading.Event()
 
-        def fake(text, seq, prof):
+        # Воркер передаёт язык четвёртым аргументом — с 28.11 входящая
+        # озвучка идёт на incoming_lang, а не жёстко на русском.
+        def fake(text, seq, prof, lang="ru"):
             seen.append(text)
             if len(seen) == 2:
                 done.set()
@@ -280,7 +282,7 @@ class IncomingQueueTests(unittest.TestCase):
         gate = threading.Event()
         started = threading.Event()
 
-        def fake(text, seq, prof):
+        def fake(text, seq, prof, lang="ru"):
             started.set()
             gate.wait(2.0)
 
@@ -289,11 +291,13 @@ class IncomingQueueTests(unittest.TestCase):
         self.assertTrue(started.wait(2.0))
         for i, text in enumerate(("вторая", "третья", "четвёртая"), start=2):
             self.engine.speak_incoming(text, i)
-        gate.set()
-        pending = " ".join(t for (t, _s, _p) in self.engine._incoming_jobs)
+        # Очередь читаем, пока воркер заблокирован на первой фразе:
+        # после gate.set() он уже мог забрать вторую.
+        pending = " ".join(t for (t, _s, _p, _l) in self.engine._incoming_jobs)
         self.assertIn("третья", pending)
         self.assertIn("четвёртая", pending)
         self.assertLessEqual(len(self.engine._incoming_jobs), 3)
+        gate.set()
 
 
 class _FakeTensor:

@@ -216,3 +216,65 @@ commit — см. `git log work/auraloom-reliability-2026-11-29`.
 
 Этап 2 — тестовая база: пять устаревших тестов, разделение групп по
 зависимостям, CI.
+
+---
+
+## ЭТАП 2 — ТЕСТОВАЯ БАЗА
+
+**Статус: PASS**
+
+**Базовый commit:** `68afb26`
+**Новый commit(ы):** один commit тестов/CI и документации — см. `git log`.
+
+### Что было неисправно
+
+Полный прогон на этапе 0: 278 тестов, 4 FAIL + 1 ERROR + 1 skip.
+CI (`.github/workflows/release-gate.yml`) запускал только
+`tests.test_tts_backends` и `tests.test_release_gate`, поэтому красный набор
+не попадал в проверку вовсе.
+
+Причины установлены по traceback и коду, а не по старому описанию:
+
+| Тест | Фактическая причина |
+|---|---|
+| `test_protocol_report.test_pending_timing_matches_phrase` | `_take_phrase_timing` ищет запись по полю `translation` (так её пишет `_peer_loop`), тест клал `ru` → `{}` → `KeyError: 'asr_ms'` |
+| `test_phrase_context.test_phrases_are_voiced_in_order` | `_incoming_worker` вызывает `_synthesize_incoming(text, seq, voice_profile, lang)`; заглушка принимала 3 аргумента → TypeError в потоке, вторая фраза не озвучивалась |
+| `test_phrase_context.test_backlog_merges_instead_of_dropping` | та же причина + гонка: очередь читалась после `gate.set()`, когда воркер уже мог забрать элемент |
+| `test_realtime_pipeline.test_same_phrase_translated_once` | поток зовёт `_translate_peer(...)`, тест мокал `_translate_peer_to_ru`; реальный метод шёл в модели |
+| `test_realtime_pipeline.test_metrics_reported_with_phrase` | `route_available` проверялся по-настоящему, а тест мокал обёртку `reverse_available` → `peer_text` не эмитился |
+
+Продуктовый код ради тестов не менялся.
+
+### Что изменено
+
+| Файл | Изменение |
+|---|---|
+| `tests/test_protocol_report.py` | запись тайминга с ключом `translation` |
+| `tests/test_phrase_context.py` | заглушки с аргументом `lang`, 4-кортеж очереди, чтение очереди до `gate.set()` |
+| `tests/test_realtime_pipeline.py` | `_translate_peer` и `route_available(src, dst)` вместо устаревших обёрток |
+| `tools/run_tests.py` | группы `core`/`ui`/`models`/`all`, автовыбор `--python` и `PYTHONPATH` для движка |
+| `.github/workflows/release-gate.yml` | CI ставит PySide6 и запускает `core` + `ui` целиком; пропуск model-backed виден в выводе |
+
+### Результаты
+
+| Команда | Результат |
+|---|---|
+| `python tools/run_tests.py core` | 204 теста, OK (1 skip — model-backed без torch) |
+| `python tools/run_tests.py ui` | 100 тестов, OK |
+| `python tools/run_tests.py models --python ../03-ТЕСТОВЫЙ-EXE/Auraloom/engine/python/python.exe` | 1 тест (10 записей фикстуры), OK, 10,2 с |
+| `python -m unittest discover -s tests` | 304 теста, OK (skipped=1) |
+| `python -m compileall app tools tests` | exit 0 |
+
+Пропуск один и объяснён: в системном Python нет torch, поэтому model-backed
+класс пропускается там и исполняется в Python движка. Никаких безусловных
+`skip`, удалённых тестов или ослабленных утверждений нет.
+
+### Что не проверено
+
+- CI-прогон на GitHub не запускался: workflow изменён локально, YAML
+  проверен парсером. Первый реальный прогон покажет установка PySide6/шаги.
+- Model-backed прогон выполнен на этой машине с тёплым HF-кэшем.
+
+### Следующий этап
+
+Этап 3 — запись и сборка образца голоса (`specs/003-voice-sample-recording`).

@@ -12,11 +12,28 @@
 | Проверка | Команда | Результат |
 |---|---|---|
 | Компиляция Python | `python -m compileall -q app` | PASS (без ошибок) |
-| Юнит-тесты | `python -m unittest discover -s tests -q` | PASS — 249 тестов (2026-11-24, вкл. 13 в `test_tts_backends.py`) |
+| Юнит-тесты | `python tools/run_tests.py core && python tools/run_tests.py ui` | PASS — 29.11: 304 теста (204 core + 100 UI), `OK (skipped=1)` |
+| Model-backed | `python tools/run_tests.py models --python <engine python>` | PASS — 10/10 записей фикстуры на реальных opus-mt, 10,2 с |
 | QML-линт | `pyside6-qmllint -I app/qtapp/qml app/qtapp/qml/main.qml app/qtapp/qml/pages/*.qml app/qtapp/qml/Auraloom/*.qml` | PASS — 0 ошибок (только Info/Warning) |
 | Аудит API QML→Python | обход всех `appState.*`, `liveEngine.*`, `voiceController.*`, `*Model.*` в QML и `hasattr` на живых объектах | PASS — 74 обращения, 0 отсутствующих |
 | Аудит сигналов | AST: сравнение арности `Signal(...)` и `.emit(...)` | PASS — 0 расхождений (было 2, исправлено) |
 | Запуск QML-оболочки | `python app/qtapp/test_launch.py` | PASS — «окно создано и показано, QML OK» |
+
+### Группы тестов (с 29.11)
+
+Один `discover` требует сразу PySide6, torch и веса, поэтому зависимости
+разделены явно (`tools/run_tests.py`):
+
+| Группа | Что входит | Команда | Факт 29.11 |
+|---|---|---|---|
+| `core` | движок, перевод, протокол, гейт, хранилища | `python tools/run_tests.py core` | 204 теста, OK (1 skip — model-backed без torch) |
+| `ui` | всё, что импортирует PySide6 | `python tools/run_tests.py ui` | 100 тестов, OK |
+| `models` | model-backed набор на реальных моделях | `python tools/run_tests.py models --python ../03-ТЕСТОВЫЙ-EXE/Auraloom/engine/python/python.exe` | 1 тест, OK |
+
+CI (`.github/workflows/release-gate.yml`) запускает `core` и `ui` целиком, а не
+два модуля, как было до 29.11. Пропуск model-backed виден в выводе
+(`skipped=1`) и не выдаётся за пройденную проверку модели; этот прогон
+выполняется локально в Python движка.
 
 ## Уровень B — Integration
 

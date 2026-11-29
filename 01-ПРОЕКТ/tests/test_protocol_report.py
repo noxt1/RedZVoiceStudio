@@ -65,8 +65,11 @@ class EngineCounterTests(unittest.TestCase):
         self.assertGreater(item[5], 0.0)
 
     def test_pending_timing_matches_phrase(self) -> None:
+        # Ключ записи — «translation»: именно по переводу движок находит
+        # тайминги фразы (см. _peer_loop), а не по исходному тексту.
         self.engine._pending_timings.append(
-            {"ru": "Привет", "asr_ms": 150, "mt_ms": 400, "arrival": 1.0})
+            {"translation": "Привет", "asr_ms": 150, "mt_ms": 400,
+             "arrival": 1.0})
         self.assertEqual(self.engine._take_phrase_timing("другое"), {})
         self.assertEqual(self.engine._take_phrase_timing("Привет")["asr_ms"],
                          150)

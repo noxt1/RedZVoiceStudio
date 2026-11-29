@@ -109,9 +109,11 @@ class PeerLoopTests(unittest.TestCase):
         self.engine.peer_lang_confirmed = "es"
         self.engine.transcribe_peer = (
             lambda pcm, sr, partial=False: ("Hola amigo", "es"))
-        self.engine._translate_peer_to_ru = lambda *a: "Привет, друг"
+        # Имена актуальны на 29.11: поток зовёт _translate_peer и
+        # route_available(src, dst), а не устаревшие обёртки.
+        self.engine._translate_peer = lambda *a, **kw: "Привет, друг"
         self.engine._is_own_voice = lambda text: False
-        self.engine.reverse_available = lambda src: True
+        self.engine.route_available = lambda src, dst="ru": True
         self.thread = threading.Thread(target=self.engine._peer_loop,
                                        daemon=True)
         self.thread.start()

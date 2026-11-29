@@ -23,9 +23,15 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install test dependencies
-        run: python -m pip install --upgrade pip numpy soundfile
-      - name: Unit tests (TTS layer + release gate)
-        run: python -m unittest tests.test_tts_backends tests.test_release_gate -v
+        run: python -m pip install --upgrade pip numpy soundfile PySide6
+      # Полный набор, а не два модуля: раньше красные тесты движка не
+      # попадали в CI. Model-backed проверка требует torch и весов (~5 ГБ),
+      # поэтому здесь она пропускается с причиной в выводе, а запускается
+      # локально: tools/run_tests.py models --python <engine python>.
+      - name: Unit tests (core, без model-backed)
+        run: python tools/run_tests.py core -v
+      - name: Unit tests (UI/QML)
+        run: python tools/run_tests.py ui -v
       - name: Release gate (policy only)
         run: python tools/ci_release_gate.py --policy-only
 
