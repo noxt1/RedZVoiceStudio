@@ -401,3 +401,74 @@ samplerate=best_rate(device))` → колбэк складывает кажды�
 
 Этап 5 — воспроизводимый установщик для тестеров
 (`specs/005-reproducible-tester-installer`).
+
+---
+
+## ЭТАП 5 — ВОСПРОИЗВОДИМЫЙ УСТАНОВЩИК
+
+**Статус: PASS (сборка, свежесть, установка/удаление), чистая Windows — BLOCKED**
+
+**Базовый commit:** `7006312`
+
+### Что было
+
+Рецепт из шести ручных шагов; 28.11 шаг с пересборкой exe пропустили.
+`--check` на старом артефакте это доказал:
+
+```
+в SFX устаревший exe: 7696c91b… != bb670a40…
+SFX 6 065 953 059 Б, изменён 2026-11-24 13:46
+```
+
+### Что сделано
+
+`tools/build_installer.py` — одна команда: PyInstaller ONEDIR →
+`steam_package.py --verify` → `setup.exe`/`Uninstall.exe` → payload
+(`app/` жёсткими ссылками, `engine/` переименованием) → `checksums.json` →
+релизный гейт → SFX во временный файл → проверка свежести → установка в temp.
+
+Прежний SFX подменяется только после проверки; ошибка на любом шаге оставляет
+его нетронутым.
+
+### Найден и исправлен дефект установщика
+
+Первый же прогон `--install-test` упал на живом дефекте: `setup_beta.py`
+печатал «→» и падал с `UnicodeEncodeError` на консоли cp1251 — **после**
+копирования движка, код 1, без записи `install.json` и ярлыков. То есть у
+тестировщика на русской Windows установка завершалась ошибкой. Стрелки
+заменены на `->`, stdout/stderr переведены в `errors="replace"`; то же в
+`uninstall.py`.
+
+### Артефакт
+
+| | |
+|---|---|
+| Файл | `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Setup-Beta.exe` |
+| Размер | 6 561 453 712 Б (6,11 ГиБ) |
+| SHA-256 | `3615fdf34f192a1bfa8bae609b740a5793e00208a610d8f92dd1175923b6ee97` |
+| `app/Auraloom.exe` | 197 473 854 Б, SHA `bb670a40…` |
+
+### Проверки (фактические)
+
+| Проверка | Результат |
+|---|---|
+| `build_installer.py --install-test` | PASS, установка/удаление в temp |
+| `--check` на старом SFX | FAIL: exe `7696c91b…` ≠ бандл `bb670a40…` (верно) |
+| `--check` на новом SFX | PASS: exe внутри = `checksums.json` = собранный |
+| `ci_release_gate.py --bundle payload/app` | PASS 4/4 (apache-default, xtts-gate, steam-marker, no-xtts-weights) |
+| `steam_package.py --verify` | PASS (портативный Python, torch/CUDA) |
+| Установка: SHA установленного exe | совпал с `checksums.json` |
+| `Uninstall.exe --silent` | приложение и engine удалены, `workspace/profile.keep` сохранён |
+| Раскладка payload | `engine/python/Lib/site-packages` пуст, пакеты только в `engine/Lib/site-packages` |
+
+### Что не проверено
+
+- Двойной щелчок по SFX и ярлыки на **чистой** Windows — BLOCKED, машины/VM
+  нет.
+- `--verify` проверяет импорт torch на этой машине (RTX 5080); поведение без
+  CUDA не проверялось.
+- Установщик не подписан: SmartScreen будет предупреждать.
+
+### Следующий этап
+
+Этап 6 — чистый профиль и первый запуск (`specs/006-clean-profile`).

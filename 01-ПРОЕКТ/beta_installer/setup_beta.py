@@ -138,7 +138,19 @@ def write_uninstaller_info(root: str, files: int, exe_sha: str) -> None:
         pass
 
 
+def _safe_console() -> None:
+    """Консоль Windows часто cp866/cp1251: без этого печать стрелок и
+    длинных тире роняла установщик UnicodeEncodeError (код 1 на шаге 4).
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except Exception:
+            pass
+
+
 def main() -> int:
+    _safe_console()
     args = [a.strip().lower() for a in sys.argv[1:]]
     silent = any("silent" in a for a in args) or any(a in ("/s", "-s") for a in args)
     no_shortcut = any("no-shortcut" in a or "noshortcut" in a for a in args)
@@ -229,7 +241,7 @@ def main() -> int:
 
     print("\nГотово.")
     print(f"  Программа: {exe}")
-    print("  Модели ставятся в приложении: «Модели» → карточка → «Установить».")
+    print("  Модели ставятся в приложении: «Модели» -> карточка -> «Установить».")
     print("  Профили и настройки в workspace не тронуты.")
     if not silent:
         try:

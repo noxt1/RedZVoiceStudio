@@ -40,7 +40,16 @@ def remove_tree(path: str) -> None:
             time.sleep(1.5)
 
 
+def _safe_console() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except Exception:
+            pass
+
+
 def main() -> int:
+    _safe_console()
     args = [a.lower() for a in sys.argv[1:]]
     purge = any("purge" in a for a in args)
     silent = any("silent" in a for a in args) or any(a in ("/s", "-s") for a in args)
