@@ -159,6 +159,19 @@ def join_translations(parts: list[str]) -> str:
 
 
 
+class ModelsMissingError(RuntimeError):
+    """Для запуска инференса не хватает обязательных моделей.
+
+    Отдельный тип, а не общий RuntimeError: GUI должен показать, чего
+    именно не хватает, и оставить процесс живым для Model Manager, а не
+    сообщить «движок остановился».
+    """
+
+    def __init__(self, missing: list[str]) -> None:
+        self.missing = list(missing)
+        super().__init__("не хватает моделей: " + "; ".join(self.missing))
+
+
 class ChainAlignmentError(RuntimeError):
     """Модель вернула не столько строк, сколько получила."""
 
@@ -752,6 +765,9 @@ class Engine:
         self.asr = None
         # Имя загруженной модели распознавания (для выбора в интерфейсе).
         self.asr_model = ""
+        # Выбранная пользователем ASR: может быть ещё не загружена.
+        # Выбор — настройка, а не факт загрузки весов.
+        self.asr_wanted = ""
         self.mt_tok = None
         self.mt = None
         # Единый слой TTS (tools/tts_backends.py): XTTS-v2, Qwen3-TTS,
@@ -866,7 +882,24 @@ class Engine:
         self.last_spoken: list[str] = []
 
     # ---------- загрузка ----------
+    def missing_for_load(self) -> list[str]:
+        """Чего не хватает для запуска инференса (пусто — всё на диске)."""
+        missing: list[str] = []
+        if not _asr_candidates():
+            missing.append("модель распознавания речи (Whisper)")
+        chain = _mt_names(self.lang)
+        if not chain or any(not _model_installed(_chain_name(i))
+                            for i in chain):
+            missing.append(f"модель перевода {self.src_lang}->{self.lang}")
+        return missing
+
     def load(self, reference: str) -> None:
+        # Проверяем ДО import torch: на пустом профиле незачем грузить
+        # тяжёлый стек, а пользователю нужен конкретный список того, что
+        # скачать. Раньше здесь был общий RuntimeError без деталей.
+        missing = self.missing_for_load()
+        if missing:
+            raise ModelsMissingError(missing)
         import torch
         self.reference = reference or self.reference
         from faster_whisper import WhisperModel
@@ -958,6 +991,7 @@ class Engine:
         return {
             "asr": asr,
             "asr_current": self.asr_model,
+            "asr_selected": self.asr_wanted or self.asr_model,
             "tts": tts,
             "tts_current": tts_backends.engine_spec(
                 self.tts_engine)["title"],
@@ -993,10 +1027,12 @@ class Engine:
 
     # ---------- режимы работы ----------
     def _pick_asr(self, mode: str) -> str:
-        """Самая быстрая/качественная ИЗ УСТАНОВЛЕННЫХ ASR-модель."""
+        """Выбранная пользователем или самая быстрая/качественная модель."""
         avail = _asr_candidates()
         if not avail:
             return ""
+        if self.asr_wanted and self.asr_wanted in avail:
+            return self.asr_wanted
         if mode == "fast":
             return next((n for n in avail if "small" in n), avail[0])
         return next((n for n in avail
@@ -1134,7 +1170,18 @@ class Engine:
         return self.asr_model
 
     def set_asr(self, name: str) -> str:
-        """Переключить модель распознавания (ручной выбор, Manual)."""
+        """Выбрать модель распознавания (ручной выбор, Manual).
+
+        Пока инференс не запущен, выбор только сохраняется: грузить веса
+        ради настройки не нужно. Активной модель станет после `load`.
+        """
+        name = (name or "").strip()
+        if not name or not _model_installed(name):
+            raise RuntimeError(f"модель не установлена: {name}")
+        self.asr_wanted = name
+        if not self.loaded or self.asr is None:
+            log(f"[engine] выбранная ASR (ещё не загружена): {name}")
+            return name
         return self._switch_asr(name, self.asr_compute)
 
     # ---------- каталог и управление моделями ----------
@@ -1214,7 +1261,15 @@ class Engine:
             return "READY" if repo == self.asr_model and self.asr \
                 else "STOPPED"
         if kind == "tts":
-            return "READY" if self.tts is not None else "STOPPED"
+            # READY только у реально загруженного движка, а не у всех
+            # TTS-строк сразу: иначе выбор и работа выглядели одинаково.
+            loaded_id = ""
+            if self.tts is not None and self.tts_backend is not None \
+                    and getattr(self.tts_backend, "loaded", False):
+                loaded_id = self.tts_engine
+            item = mreg.model_by_id(repo) if mreg else None
+            return "READY" if (loaded_id and (item or {}).get("id") == loaded_id) \
+                else "STOPPED"
         # модель уже загружена в память, если она есть в любой цепочке
         for key in list(self._mt_cache):
             chain = self._mt_cache.get(key) or []
@@ -1926,6 +1981,14 @@ class Engine:
         if (engine_id == self.tts_engine and self.tts_backend is not None
                 and self.tts_backend.loaded):
             self._emit_tts_state("READY")
+            return True
+        if not self.loaded:
+            # Управление моделями без инференса: выбор сохраняется, веса
+            # загрузятся вместе с движком. Иначе «Выбрать» на странице
+            # «Модели» требовало уже запущенного движка.
+            self.tts_engine = engine_id
+            self._emit_tts_state("STOPPED")
+            log(f"[engine] выбранный TTS (ещё не загружен): {engine_id}")
             return True
         # Первый запуск: голос ещё не записан. Это не ошибка сборки —
         # озвучка просто ждёт reference, а ASR/MT уже работают.
@@ -3369,7 +3432,15 @@ def main() -> None:
         try:
             if cmd == "load":
                 t0 = time.time()
-                engine.load(reference)
+                try:
+                    engine.load(reference)
+                except ModelsMissingError as exc:
+                    # Процесс остаётся живым: Model Manager должен работать
+                    # и на пустом профиле, где качать только предстоит.
+                    emit({"event": "models_missing",
+                          "missing": exc.missing})
+                    log(f"[engine] инференс не запущен: {exc}")
+                    continue
                 emit({"event": "ready", "load_ms": int((time.time() - t0) * 1000),
                       "asr_ms": engine.load_ms})
             elif cmd == "reference":
@@ -3466,7 +3537,13 @@ def main() -> None:
                 emit({"event": "pack_verify", "code": code,
                       "ok": not bad, "problems": bad})
             elif cmd == "models_load":
-                engine.load(engine.reference or reference)
+                try:
+                    engine.load(engine.reference or reference)
+                except ModelsMissingError as exc:
+                    emit({"event": "models_missing",
+                          "missing": exc.missing})
+                    log(f"[engine] модели не загружены: {exc}")
+                    continue
                 emit({"event": "ready", "asr_ms": engine.load_ms})
             elif cmd == "models_unload":
                 engine.unload_models()

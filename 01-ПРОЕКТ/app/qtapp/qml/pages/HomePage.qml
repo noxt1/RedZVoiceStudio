@@ -983,16 +983,14 @@ Item {
                         }
 
                         Repeater {
-                            model: [
-                                { "name": "ASR", "value": "faster-whisper turbo", "icon": "icons/wave.svg" },
-                                { "name": "MT",  "value": "opus-mt",              "icon": "icons/translate.svg" },
-                                { "name": "TTS", "value": "ZONOS3-Mini",         "icon": "icons/volume.svg" }
-                            ]
+                            // Конкретные модели из каталога: выбранная может
+                            // быть не загружена — это видно по подписи.
+                            model: liveEngine.modelStatus
 
                             delegate: Row {
                                 width: parent.width
-                                height: 26
-                                spacing: 10
+                                height: 30
+                                spacing: 8
 
                                 Icon {
                                     anchors.verticalCenter: parent.verticalCenter
@@ -1000,32 +998,38 @@ Item {
                                     color: Theme.accentCyan
                                     size: 15
                                 }
-                                Text {
+                                Column {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: modelData.name
-                                    width: 34
-                                    color: Theme.textSecondary
-                                    font.family: Theme.fontFamilyMono
-                                    font.pixelSize: 11
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: modelData.value
-                                    width: parent.width - 150
-                                    elide: Text.ElideRight
-                                    color: Theme.textPrimary
-                                    font.family: Theme.fontFamilyText
-                                    font.pixelSize: 11
+                                    width: parent.width - 108
+                                    spacing: 0
+
+                                    Text {
+                                        width: parent.width
+                                        text: modelData.label
+                                        color: Theme.textSecondary
+                                        font.family: Theme.fontFamilyText
+                                        font.pixelSize: 10
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        text: modelData.value
+                                        elide: Text.ElideRight
+                                        color: Theme.textPrimary
+                                        font.family: Theme.fontFamilyText
+                                        font.pixelSize: 11
+                                    }
                                 }
                                 Rectangle {
                                     width: 7; height: 7; radius: 3.5
                                     anchors.verticalCenter: parent.verticalCenter
-                                    color: page.ready ? Theme.success : Theme.textMuted
+                                    color: modelData.running ? Theme.success
+                                           : (modelData.installed ? Theme.warning : Theme.textMuted)
                                 }
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: page.ready ? "готово" : "нет"
-                                    color: page.ready ? Theme.success : Theme.textMuted
+                                    text: modelData.state
+                                    color: modelData.running ? Theme.success
+                                           : (modelData.installed ? Theme.warning : Theme.textMuted)
                                     font.family: Theme.fontFamilyText
                                     font.pixelSize: 10
                                 }

@@ -465,10 +465,66 @@ class LiveEngine(QObject):
         self.modeChanged.emit()
         self.logLine.emit(f"режим: {code}")
 
+    @Property("QVariantList", notify=catalogChanged)
+    def modelStatus(self):
+        """Три роли моделей: выбрана / установлена / реально работает.
+
+        Главная карточка раньше показывала фиксированные подписи и один
+        общий флаг «готово»: нельзя было отличить выбранную модель от
+        загруженной. Здесь данные из каталога, по строке на роль.
+        """
+        rows = [m for m in self._catalog if isinstance(m, dict)]
+        by_id = {m.get("id"): m for m in rows}
+
+        def pick(kind, ident="", direction=""):
+            if ident and ident in by_id:
+                return by_id[ident]
+            for m in rows:
+                if m.get("type") != kind:
+                    continue
+                if direction and m.get("direction") != direction:
+                    continue
+                if m.get("installed"):
+                    return m
+            return None
+
+        chosen = (
+            ("icons/wave.svg", "Распознавание", pick("asr", self._asr_model)),
+            ("icons/translate.svg", "Перевод",
+             pick("mt", direction="ru->" + (self._lang_code or "es"))),
+            ("icons/volume.svg", "Синтез речи", pick("tts", self._tts_engine)),
+        )
+        out = []
+        for icon, label, row in chosen:
+            row = row or {}
+            installed = bool(row.get("installed"))
+            running = bool(row.get("state") == "READY")
+            name = str(row.get("name") or row.get("id") or "не установлена")
+            direction = str(row.get("direction") or "")
+            if direction:
+                name += " (" + direction.replace("->", " → ") + ")"
+            out.append({
+                "label": label, "value": name, "icon": icon,
+                "installed": installed, "running": running,
+                "state": ("работает" if running
+                          else ("выбрана" if installed else "не установлена")),
+            })
+        return out
+
     def _send_cmd(self, payload: dict) -> bool:
-        if self._translator is None:
-            self.errorMessage.emit("движок не запущен — нажми «Загрузить модели» на странице «Модели»")
-            return False
+        """Отправить команду движку, подняв его при необходимости.
+
+        Каталог, пакеты, загрузка и выбор модели — это состояние диска и
+        настроек, а не инференс. Для них достаточно лёгкого процесса без
+        `load`: иначе на пустом профиле страница «Модели» была мертва
+        (команда требовала живого движка, а движок — установленных весов).
+        """
+        if self._translator is None or not self._translator.running:
+            if not self._start_engine(load=False):
+                self.errorMessage.emit(
+                    "движок не запустился — проверьте, что установлен "
+                    "engine (папка engine рядом с Auraloom)")
+                return False
         return bool(self._translator.send(payload))
 
     @Property(str, notify=catalogStatusChanged)
@@ -831,6 +887,10 @@ class LiveEngine(QObject):
         if self._translator is not None and self._translator.ready:
             self._set_state("READY")
             return
+        self._start_engine(load=True)
+
+    def _start_engine(self, load: bool) -> bool:
+        """Поднять процесс движка: с моделями (load) или только управление."""
         if self._translator is None:
             script = os.path.join(sp.workspace_tools(), "live_translate.py")
             # Активный профиль: его reference.wav, а не общий workspace.
@@ -857,13 +917,18 @@ class LiveEngine(QObject):
                     self._translator.reference = ref
             except Exception:
                 pass
-        self._set_state("LOADING")
-        ok = self._translator.start()
+        if load:
+            self._set_state("LOADING")
+        elif self._state != "STOPPED":
+            self._set_state("STOPPED")
+        ok = self._translator.start(load=load)
         if not ok:
             self._set_state("ERROR", self._translator.error or "движок не запустился")
-            return
+            return False
         self._poll_timer.start()
-        self.logLine.emit("движок запускается…")
+        self.logLine.emit("движок запускается…" if load
+                          else "движок управления моделями запущен")
+        return True
 
     def stop(self) -> None:
         """Остановить перевод и выгрузить модели."""
@@ -1041,29 +1106,19 @@ class LiveEngine(QObject):
     @Slot()
     def requestModels(self) -> None:
         """Перечитать список установленных моделей из движка."""
-        tr = self._translator
-        if tr is None or not tr.ready:
-            self.logLine.emit("движок не запущен — список моделей недоступен")
-            return
-        try:
-            tr.request_models()
-        except Exception:
-            pass
+        self._send_cmd({"cmd": "models"})
 
     @Slot(str)
     def setAsrModel(self, name: str) -> None:
         """Переключить модель распознавания (должна быть установлена)."""
         name = (name or "").strip()
-        if not name or name == self._asr_model:
+        if not name:
             return
-        tr = self._translator
-        if tr is None or not tr.ready:
-            self.logLine.emit("движок не запущен — модель не переключена")
-            return
-        if tr.set_asr_model(name):
-            self._asr_model = name
-            self.logLine.emit(f"переключаю распознавание на {name}…")
-            self.modelsChanged.emit()
+        self._asr_model = name
+        self.modelsChanged.emit()
+        # Выбор работает и до загрузки весов: движок применит его при load.
+        if self._send_cmd({"cmd": "set_asr", "name": name}):
+            self.logLine.emit(f"распознавание: выбрана {name}")
 
     @Slot(int)
     def setVolume(self, percent: int) -> None:
@@ -2410,6 +2465,17 @@ class LiveEngine(QObject):
                 self._sync_voice_reference()
             elif data.get("error"):
                 self._set_state("ERROR", data["error"])
+        elif kind == "models_missing":
+            # Инференс не запущен, но процесс жив: Model Manager работает.
+            missing = [str(x) for x in (data.get("missing") or [])]
+            text = "; ".join(missing) or "не установлены модели"
+            self._set_state(
+                "ERROR",
+                f"не хватает моделей: {text}. Откройте «Модели», скачайте "
+                "языковой пакет и нажмите «Загрузить модели»")
+            self.logLine.emit("инференс не запущен: " + text)
+            self.requestCatalog()
+            self.requestPacks()
         elif kind == "lang":
             pass
         elif kind == "log":
@@ -2570,7 +2636,9 @@ class LiveEngine(QObject):
              "label": str(m.get("name", "")),
              "active": bool(m.get("active"))}
             for m in (data.get("asr") or []) if isinstance(m, dict)]
-        cur = str(data.get("asr_current") or "")
+        # Выбранная модель важнее загруженной: показ «выбрана, но не
+        # работает» иначе пропадал после перезапуска движка.
+        cur = str(data.get("asr_selected") or data.get("asr_current") or "")
         if cur:
             self._asr_model = cur
         self._tts_models = [

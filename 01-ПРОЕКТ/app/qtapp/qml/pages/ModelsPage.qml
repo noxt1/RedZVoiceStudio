@@ -17,9 +17,9 @@ Item {
     property int revision: 0
 
     readonly property var typeItems: [
-        { "key": "asr", "label": "ASR", "sub": "Распознавание", "icon": "icons/wave.svg" },
-        { "key": "mt", "label": "Перевод", "sub": "Машинный перевод", "icon": "icons/translate.svg" },
-        { "key": "tts", "label": "TTS", "sub": "Синтез речи", "icon": "icons/volume.svg" },
+        { "key": "asr", "label": "Распознавание речи", "sub": "ASR", "icon": "icons/wave.svg" },
+        { "key": "mt", "label": "Машинный перевод", "sub": "MT", "icon": "icons/translate.svg" },
+        { "key": "tts", "label": "Синтез речи", "sub": "TTS", "icon": "icons/volume.svg" },
         { "key": "packs", "label": "Языки", "sub": "Языковые пакеты", "icon": "icons/layers.svg" }
     ]
 
@@ -60,6 +60,17 @@ Item {
         if (m.state === "READY") return "Готова"
         if (m.installed) return "На диске"
         return "Не установлена"
+    }
+
+    // Выбрана ли модель для своей задачи. Выбор — не то же самое, что
+    // загрузка в память: выбранная модель может быть ещё не запущена.
+    function isSelected(m) {
+        if (m.type === "asr") return m.id === liveEngine.asrModel
+        if (m.type === "tts") return m.id === liveEngine.ttsEngine
+        if (m.type === "mt")
+            return String(m.direction || "").indexOf("ru->") === 0
+                   && String(m.direction).split("->")[1] === appState.targetLang
+        return false
     }
 
     function langText(list) {
@@ -330,14 +341,16 @@ Item {
                     Text {
                         width: parent.width
                         visible: page.tab !== "packs" && page.items().length === 0
-                        text: appState.engineState === "STOPPED"
-                              ? "Движок не запущен — запустите его, чтобы увидеть модели."
-                              : (appState.engineState !== "READY"
-                                 ? "Каталог загружается вместе с движком…"
-                                 : "Ничего не найдено.")
+                        text: (appState.engineState === "ERROR"
+                               && liveEngine.error !== "")
+                              ? liveEngine.error
+                              : (page.revision === 0
+                                 ? "Загружаю каталог моделей…"
+                                 : "Ничего не найдено. Обновите каталог в «Быстрых действиях».")
                         color: Theme.textMuted
                         font.family: Theme.fontFamilyText
                         font.pixelSize: 12
+                        wrapMode: Text.WordWrap
                     }
 
                     Repeater {
@@ -345,7 +358,7 @@ Item {
 
                         delegate: Card {
                             width: listColumn.width
-                            height: modelData.license_blocked === true ? 170 : 138
+                            height: modelData.license_blocked === true ? 188 : 156
                             padding: 16
 
                             Row {
@@ -459,6 +472,19 @@ Item {
                                         font.pixelSize: 10
                                     }
 
+                                    // Три независимые характеристики: на диске,
+                                    // выбрана для задачи, загружена в движок.
+                                    Text {
+                                        width: parent.width
+                                        text: "На диске: " + (modelData.installed ? "да" : "нет")
+                                              + "  ·  Выбрана: " + (page.isSelected(modelData) ? "да" : "нет")
+                                              + "  ·  Работает: " + (modelData.state === "READY" ? "да" : "нет")
+                                        color: modelData.state === "READY" ? Theme.success
+                                               : (modelData.installed ? Theme.textSecondary : Theme.textMuted)
+                                        font.family: Theme.fontFamilyMono
+                                        font.pixelSize: 10
+                                    }
+
                                     Text {
                                         width: parent.width
                                         visible: modelData.license_blocked === true
@@ -528,17 +554,23 @@ Item {
                                         // обратные пары (es->ru) движок берёт сам
                                         // для входящей речи, переключить на них нельзя.
                                         readonly property bool selectable:
-                                            modelData.type === "asr" && modelData.state !== "READY"
-                                            || (modelData.type === "mt"
-                                                && String(modelData.direction || "").indexOf("ru->") === 0)
+                                            modelData.installed === true
+                                            && !page.isSelected(modelData)
+                                            && (modelData.type === "asr"
+                                                || modelData.type === "tts"
+                                                || (modelData.type === "mt"
+                                                    && String(modelData.direction || "").indexOf("ru->") === 0))
                                         text: selectable ? "Выбрать" : "Проверить"
                                         iconSource: "icons/check.svg"
                                         onClicked: {
-                                            if (selectable && modelData.type === "mt")
+                                            if (!selectable)
+                                                liveEngine.verifyModel(modelData.id)
+                                            else if (modelData.type === "mt")
                                                 liveEngine.selectModel("mt", modelData.id)
-                                            else if (selectable)
-                                                liveEngine.selectModel("asr", modelData.id)
-                                            else liveEngine.verifyModel(modelData.id)
+                                            else if (modelData.type === "asr")
+                                                appState.setAsrModel(modelData.id)
+                                            else
+                                                appState.setTtsEngine(modelData.id)
                                         }
                                     }
                                     AppButton {
@@ -723,15 +755,11 @@ Item {
                         }
 
                         Repeater {
-                            model: [
-                                { "label": "ASR", "icon": "icons/wave.svg" },
-                                { "label": "Перевод", "icon": "icons/translate.svg" },
-                                { "label": "TTS", "icon": "icons/volume.svg" }
-                            ]
+                            model: liveEngine.modelStatus
 
                             delegate: Row {
                                 width: parent.width
-                                height: 24
+                                height: 26
                                 spacing: 10
 
                                 Icon {
@@ -740,20 +768,34 @@ Item {
                                     color: Theme.textSecondary
                                     size: 14
                                 }
-                                Text {
+                                Column {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: parent.width - 110
-                                    text: modelData.label
-                                    color: Theme.textSecondary
-                                    font.family: Theme.fontFamilyText
-                                    font.pixelSize: 12
+                                    spacing: 0
+
+                                    Text {
+                                        width: parent.width
+                                        text: modelData.label
+                                        color: Theme.textSecondary
+                                        font.family: Theme.fontFamilyText
+                                        font.pixelSize: 11
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        text: modelData.value
+                                        elide: Text.ElideRight
+                                        color: Theme.textPrimary
+                                        font.family: Theme.fontFamilyText
+                                        font.pixelSize: 10
+                                    }
                                 }
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: liveEngine.modelsLoaded ? "готов" : "нет"
-                                    color: liveEngine.modelsLoaded ? Theme.success : Theme.textMuted
+                                    text: modelData.state
+                                    color: modelData.running ? Theme.success
+                                           : (modelData.installed ? Theme.warning : Theme.textMuted)
                                     font.family: Theme.fontFamilyText
-                                    font.pixelSize: 12
+                                    font.pixelSize: 10
                                 }
                             }
                         }

@@ -65,13 +65,29 @@ class LiveTranslator:
         self._lock = threading.RLock()
 
     # ---------- запуск ----------
-    def start(self) -> bool:
-        """Запустить движок и загрузить модели."""
+    @property
+    def running(self) -> bool:
+        """Жив ли процесс движка (не обязательно с загруженными моделями)."""
+        return self.proc is not None and self.proc.poll() is None
+
+    def start(self, load: bool = True) -> bool:
+        """Запустить движок.
+
+        load=False поднимает только процесс управления моделями: каталог,
+        пакеты, загрузка и выбор — это состояние диска и настроек, для них
+        веса ASR/MT/TTS в память не нужны. Так Model Manager работает на
+        пустом профиле, где загружать пока нечего.
+        """
         with self._lock:
             self._stopping = False
             if self.proc is not None:
                 # процесс мог умереть (OOM, креш движка) — тогда перезапускаем
                 if self.proc.poll() is None:
+                    # Процесс уже поднят (например, для управления моделями
+                    # без весов): явный запуск перевода досылает load в него.
+                    if load and not self.ready and not self.loading:
+                        self._send({"cmd": "load"})
+                        self.loading = True
                     return True
                 self._diag_log("[gui] предыдущий движок уже завершился — перезапуск")
                 self.proc = None
@@ -155,8 +171,12 @@ class LiveTranslator:
             threading.Thread(target=self._read_err, args=(gen,),
                              daemon=True).start()
             self._diag_log(f"[gui] запуск: {self.engine_python} {self.script}")
-            self._send({"cmd": "load"})
-            self.loading = True
+            if load:
+                self._send({"cmd": "load"})
+                self.loading = True
+            else:
+                self.loading = False
+                self.ready = False
             return True
 
     def _diag_log(self, text: str) -> None:

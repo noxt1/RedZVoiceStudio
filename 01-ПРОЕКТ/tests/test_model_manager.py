@@ -10,6 +10,7 @@ import contextlib
 import io
 import os
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -84,8 +85,47 @@ class PackTests(unittest.TestCase):
 
 
 class CatalogTests(unittest.TestCase):
+    """Каталог и пакеты — на изолированном кэше HuggingFace.
+
+    Раньше тесты ждали модели, установленные на машине разработчика: на
+    чистом Windows-runner GitHub они падали. Теперь кэш создаётся во
+    временном каталоге (HF_HUB_CACHE), поэтому результат одинаков везде.
+    """
+
     def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._old_cache = os.environ.get("HF_HUB_CACHE")
+        os.environ["HF_HUB_CACHE"] = self._tmp.name
+        self.root = self._tmp.name
         self.engine = live_translate.Engine()
+
+    def tearDown(self):
+        if self._old_cache is None:
+            os.environ.pop("HF_HUB_CACHE", None)
+        else:
+            os.environ["HF_HUB_CACHE"] = self._old_cache
+        self._tmp.cleanup()
+
+    def install(self, repo: str, weights: bool = True,
+                size_mb: float = 1.0) -> str:
+        """Создать модель в тестовом кэше: без сети и без настоящих весов.
+
+        weights=False — «повреждённая» загрузка (конфиг есть, весов нет).
+        """
+        base = os.path.join(self.root, "models--" + repo.replace("/", "--"))
+        snap = os.path.join(base, "snapshots", "test")
+        blobs = os.path.join(base, "blobs")
+        os.makedirs(snap, exist_ok=True)
+        os.makedirs(blobs, exist_ok=True)
+        with open(os.path.join(snap, "config.json"), "w",
+                  encoding="utf-8") as fh:
+            fh.write("{}")
+        with open(os.path.join(blobs, "weights"), "wb") as fh:
+            fh.write(b"\0" * max(1, int(size_mb * 1024 * 1024)))
+        if weights:
+            with open(os.path.join(snap, "pytorch_model.bin"), "wb") as fh:
+                fh.write(b"\0")
+        return base
 
     def test_catalog_has_all_three_types(self):
         cat = self.engine.catalog()
@@ -93,11 +133,19 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(types, {"asr", "mt", "tts"})
 
     def test_catalog_marks_installed_es_ru(self):
+        self.install("Helsinki-NLP/opus-mt-es-ru", size_mb=2.0)
         row = next(m for m in self.engine.catalog()
                    if m["id"] == "Helsinki-NLP/opus-mt-es-ru")
         self.assertTrue(row["installed"])
         self.assertGreater(row["disk_mb"], 0)
         self.assertEqual(row["direction"], "es->ru")
+
+    def test_catalog_reports_absent_models(self):
+        """На пустом кэше ничего не выдаётся за установленное."""
+        for row in self.engine.catalog():
+            self.assertFalse(row["installed"], row["id"])
+            self.assertEqual(row["disk_mb"], 0)
+            self.assertEqual(row["state"], "NOT INSTALLED")
 
     def test_catalog_states_are_known(self):
         allowed = {"NOT INSTALLED", "STOPPED", "READY", "DOWNLOADING"}
@@ -110,11 +158,21 @@ class CatalogTests(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertTrue(res["missing"])
 
+    def test_verify_detects_corrupt_download(self):
+        # Оборванная загрузка: конфиг есть, весов нет — модель не готова.
+        self.install("Helsinki-NLP/opus-mt-es-ru", weights=False)
+        res = self.engine.verify_repo("Helsinki-NLP/opus-mt-es-ru")
+        self.assertFalse(res["ok"])
+        self.assertIn("модель не установлена", res["missing"])
+
     def test_packs_report_missing_models(self):
-        # тест не зависит от того, какие модели сейчас стоят на диске
+        # пустой кэш: пакет ничего не нашёл и честно говорит об этом
         packs = self.engine.packs()
         en = next(p for p in packs if p["code"] == "en")
-        self.assertIn(en["status"], {"PARTIAL", "READY"})
+        self.assertEqual(en["status"], "NOT INSTALLED")
+        self.assertFalse(en["asr_installed"])
+        self.assertFalse(en["tts_installed"])
+        self.assertTrue(en["missing"])
         for repo in en["missing"]:
             self.assertFalse(mreg.installed(repo))
         self.assertEqual(en["status"] == "READY", not en["missing"])
@@ -122,8 +180,27 @@ class CatalogTests(unittest.TestCase):
                          len(en["missing"]) * mreg.MT_REPO_SIZE_MB)
 
     def test_packs_share_installed_asr(self):
+        self.install(mreg.ASR_MODELS[0]["repo"])
         for pack in self.engine.packs():
             self.assertTrue(pack["asr_installed"])
+
+    def test_pack_partial_when_one_model_missing(self):
+        self.install(mreg.ASR_MODELS[0]["repo"])
+        self.install(mreg.TTS_MODELS[0]["repo"])
+        self.install("Helsinki-NLP/opus-mt-ru-en")
+        en = next(p for p in self.engine.packs() if p["code"] == "en")
+        self.assertEqual(en["status"], "PARTIAL")
+        self.assertEqual(en["missing"], ["Helsinki-NLP/opus-mt-en-ru"])
+
+    def test_pack_ready_when_complete(self):
+        self.install(mreg.ASR_MODELS[0]["repo"])
+        self.install(mreg.TTS_MODELS[0]["repo"])
+        self.install("Helsinki-NLP/opus-mt-ru-en")
+        self.install("Helsinki-NLP/opus-mt-en-ru")
+        en = next(p for p in self.engine.packs() if p["code"] == "en")
+        self.assertEqual(en["status"], "READY")
+        self.assertEqual(en["missing"], [])
+        self.assertEqual(en["missing_mb"], 0)
 
     def test_shared_pivot_model_is_visible_in_packs(self):
         # en-ru нужен и пакету en, и (через en) немецкому — общий ресурс.
@@ -134,6 +211,22 @@ class CatalogTests(unittest.TestCase):
         de_ids = [m["id"] for m in de["models"]]
         self.assertIn("Helsinki-NLP/opus-mt-en-ru", en_ids)
         self.assertIn("Helsinki-NLP/opus-mt-en-ru", de_ids)
+
+    def test_shared_model_counted_once_per_pack(self):
+        # en-ru — общий ресурс en и de: в missing он один, а не дважды.
+        self.install(mreg.ASR_MODELS[0]["repo"])
+        self.install(mreg.TTS_MODELS[0]["repo"])
+        self.install("Helsinki-NLP/opus-mt-ru-en")
+        packs = {p["code"]: p for p in self.engine.packs()}
+        self.assertEqual(packs["de"]["missing"],
+                         ["Helsinki-NLP/opus-mt-de-en",
+                          "Helsinki-NLP/opus-mt-en-ru",
+                          "Helsinki-NLP/opus-mt-en-de"])
+        self.assertEqual(packs["de"]["missing_mb"],
+                         3 * mreg.MT_REPO_SIZE_MB)
+        # Общий en-ru указан один раз, а не дважды за две роли.
+        self.assertEqual(packs["de"]["missing"].count(
+            "Helsinki-NLP/opus-mt-en-ru"), 1)
 
 
 class PeerLangTests(unittest.TestCase):
