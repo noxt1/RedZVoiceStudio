@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+import io
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -106,6 +107,25 @@ class FullRunTests(unittest.TestCase):
             self.assertIn("steam-marker", failures)
             self.assertNotIn("apache-default", failures)
             self.assertNotIn("xtts-gate", failures)
+
+
+class Utf8OutputTests(unittest.TestCase):
+    """Гейт не падает на кириллице в cp1252-консоли GitHub Actions."""
+
+    def test_cyrillic_on_cp1252_stream_does_not_raise(self):
+        out_buf, err_buf = io.BytesIO(), io.BytesIO()
+        out = io.TextIOWrapper(out_buf, encoding="cp1252")
+        err = io.TextIOWrapper(err_buf, encoding="cp1252")
+        old_out, old_err = sys.stdout, sys.stderr
+        sys.stdout, sys.stderr = out, err
+        try:
+            gate._force_utf8_stdout()
+            print("[PASS] xtts-gate: XTTS заблокирован без CPML — норма")
+            out.flush()
+        finally:
+            sys.stdout, sys.stderr = old_out, old_err
+        text = out_buf.getvalue().decode("utf-8")
+        self.assertIn("XTTS заблокирован", text)
 
 
 if __name__ == "__main__":

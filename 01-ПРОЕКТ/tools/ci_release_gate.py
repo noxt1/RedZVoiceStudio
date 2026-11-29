@@ -245,6 +245,7 @@ def run(bundle: str, policy_only: bool) -> list[Check]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    _force_utf8_stdout()
     parser = argparse.ArgumentParser(
         description="CI-гейт релизной схемы Auraloom (Steam)")
     parser.add_argument(
@@ -281,6 +282,22 @@ def main(argv: list[str] | None = None) -> int:
         passed = sum(1 for chk in checks if chk.ok)
         print(f"GATE: {'PASS' if ok else 'FAIL'} ({passed}/{len(checks)})")
     return 0 if ok else 1
+
+
+def _force_utf8_stdout() -> None:
+    """Печатать в UTF-8 даже в Windows-консоли с cp1252.
+
+    Первый запуск GitHub Actions упал на UnicodeEncodeError в этом файле:
+    кириллица в заголовках проверок не кодируется в cp1252, и гейт падал
+    до вердикта. `PYTHONIOENCODING` здесь не работает — его выставляет
+    только `tools/run_tests.py` для дочерних тестов, а не для отдельного
+    запуска гейта. Ошибки кодировки заменяются, а не скрываются.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == "__main__":
