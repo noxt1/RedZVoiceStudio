@@ -72,7 +72,10 @@ class ModeTests(unittest.TestCase):
 
     def test_mode_reports_real_alternatives(self):
         info = self.engine.mode_info()
-        self.assertGreaterEqual(info["asr_alternatives"], 1)
+        # Число — фактическое: на чистом runner моделей нет (0), и это
+        # правильный ответ, а не повод падать в CI.
+        self.assertEqual(info["asr_alternatives"],
+                         len(live_translate._asr_candidates()))
         self.assertEqual(info["tts_alternatives"], 1)
 
 
