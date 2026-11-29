@@ -51,7 +51,7 @@ FiveM), три функции в одном продукте:
 | Версия сборки | `app/branding.py` → `APP_VERSION = "2026.11.24"` |
 | Remote | `origin` = GitHub `noxt1/RedZVoiceStudio` (имя репозитория ещё содержит старый бренд — см. раздел O) |
 | Рабочая копия | чистая; TTS, политика лицензий, мастер первого запуска и CI-гейт закоммичены |
-| Тесты | `python -m unittest discover -s tests` → 263 теста, 6 падений (устаревшие, K13) |
+| Тесты | `python -m unittest discover -s tests` → 278 тестов, 4 FAIL + 1 ERROR (устаревшие, K13), 1 skip; baseline 29.11 — `RELIABILITY_2026-11-29.md` |
 | Компиляция | `python -m compileall app tools tests` → exit 0 |
 | Сборка EXE | `python -m PyInstaller --clean --noconfirm --distpath ../03-ТЕСТОВЫЙ-EXE app/auraloom_steam.spec` → `03-ТЕСТОВЫЙ-EXE/Auraloom/` |
 | Движок в бандле | `python tools/steam_package.py` → `engine/` рядом с EXE (5.46 ГБ), `--verify` печатает torch/CUDA |
