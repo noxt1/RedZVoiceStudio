@@ -698,7 +698,9 @@ class VoiceController(QObject):
             res = core.build_reference(samples, out)
             ok = bool(isinstance(res, dict) and res.get("ok"))
             if ok:
-                secs = float(res.get("seconds", 0) or 0)
+                # build_reference отдаёт ключ duration; пока читали
+                # "seconds", в отчёте всегда было «0.0 c».
+                secs = float(res.get("duration", 0) or 0)
                 note = f"reference готов ({secs:.1f} c)"
             else:
                 note = "не удалось собрать reference"

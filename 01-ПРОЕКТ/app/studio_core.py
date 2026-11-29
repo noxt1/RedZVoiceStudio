@@ -13,6 +13,7 @@ import queue
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -287,12 +288,18 @@ def estimate_snr(audio: np.ndarray, sr: int = SR) -> float:
 def build_reference(samples: list[str], out_path: str, max_seconds: float = 45.0) -> dict:
     """Собрать референс из записей.
 
-    Берём ВСЕ пригодные записи, а не только лучшие. Раньше лимит был
-    25 с и хвост молча отбрасывался — из 18 дублей в клонирование
-    попадало 8, и казалось, что «часть записей не воспроизводится».
+    Берём все ПРИГОДНЫЕ записи, а не только лучшие. Раньше лимит был 25 с,
+    и хвост молча отбрасывался — из 18 дублей в клонирование попадало 8.
 
-    Порядок: сначала пригодные (по качеству), потом остальные — чтобы
-    при явном переборе в reference всё же попало хоть что-то.
+    Непригодные записи (короче 1 с, тишина, почти полная тишина) больше не
+    идут в reference «чтобы хоть что-то было»: именно так в образец
+    попадали обрывки на 0.09–0.16 с, и движок честно отказывался с ним
+    работать. Если пригодных нет — сборка возвращает ошибку, а старый
+    reference остаётся нетронутым.
+
+    Запись идёт во временный файл рядом с целевым и подменяет его только
+    после проверки: кадры, частота, каналы и длительность совпадают с
+    тем, что собрали. Неудачная сборка не портит рабочий образец.
 
     max_seconds защищает от патологического случая (сотни записей):
     XTTS всё равно не использует больше ~30 с, но лучше отдать движку
@@ -304,18 +311,31 @@ def build_reference(samples: list[str], out_path: str, max_seconds: float = 45.0
         return {"ok": False, "reason": "нет записей"}
 
     scored = []
+    rejected: list[dict] = []
     for p in paths:
-        audio, sr = sf.read(p, dtype="float32", always_2d=False)
+        try:
+            audio, sr = sf.read(p, dtype="float32", always_2d=False)
+        except Exception as exc:  # noqa: BLE001
+            rejected.append({"path": p, "reason": f"не читается: {exc}"})
+            continue
         if audio.ndim > 1:
             audio = audio.mean(axis=1)
         # приводим к SR: дубли могли быть записаны на 48 кГц
         if sr and int(sr) != SR:
             audio = resample_linear(audio, int(sr), SR)
         rep = quality_report(audio)
+        if not rep["ok"]:
+            rejected.append({"path": p, "reason": rep["reason"]})
+            continue
         snr = estimate_snr(audio)
-        # приоритет: пригодность -> чистота -> уровень
-        rank = (1 if rep["ok"] else 0, snr, rep["rms"])
-        scored.append((rank, p, audio, snr))
+        # приоритет: чистота -> уровень
+        scored.append(((snr, rep["rms"]), p, audio, snr))
+    if not scored:
+        reasons = "; ".join(f"{os.path.basename(r['path'])}: {r['reason']}"
+                            for r in rejected[:3])
+        return {"ok": False, "reason": "нет пригодных записей" +
+                (f" ({reasons})" if reasons else ""),
+                "rejected": len(rejected), "total": len(paths)}
     scored.sort(key=lambda t: t[0], reverse=True)
 
     parts: list[np.ndarray] = []
@@ -334,18 +354,44 @@ def build_reference(samples: list[str], out_path: str, max_seconds: float = 45.0
         used += 1
 
     if not parts:
-        return {"ok": False, "reason": "нет пригодных записей"}
+        return {"ok": False, "reason": "нет пригодных записей",
+                "rejected": len(rejected), "total": len(paths)}
 
     ref = np.concatenate(parts)
     ref = trim_by_energy(ref)
+    duration = len(ref) / float(SR)
+    if duration < 1.0:
+        # Движок не примет образец короче секунды; не подменяем рабочий
+        # reference заведомо негодным файлом.
+        return {"ok": False,
+                "reason": f"образец слишком короткий ({duration:.2f} c)",
+                "rejected": len(rejected), "total": len(paths)}
     peak = float(np.abs(ref).max())
     if peak > 0:
         ref = ref / peak * 0.95
-    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-    sf.write(out_path, ref, SR, subtype="PCM_16")
-    return {"ok": True, "path": out_path, "duration": len(ref) / SR,
+    out_dir = os.path.dirname(out_path) or "."
+    os.makedirs(out_dir, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".reference-", suffix=".wav",
+                               dir=out_dir)
+    os.close(fd)
+    try:
+        sf.write(tmp, ref, SR, subtype="PCM_16")
+        info = sf.info(tmp)
+        if (int(info.frames) != len(ref) or int(info.samplerate) != int(SR)
+                or int(info.channels) != 1):
+            raise ValueError(
+                f"файл не совпадает с записью: {info.frames} кадров, "
+                f"{info.samplerate} Гц, {info.channels} канал(ов)")
+        os.replace(tmp, out_path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    return {"ok": True, "path": out_path, "duration": duration,
             "count": used, "total": len(paths), "skipped": skipped,
-            "snr": round(scored[0][3], 1)}
+            "rejected": len(rejected), "snr": round(scored[0][3], 1)}
 
 
 # --------------------------------------------------------------------------
