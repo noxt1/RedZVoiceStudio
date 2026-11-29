@@ -25,6 +25,7 @@ import audiodev
 import studio_paths as sp
 import studio_core as core
 import prompt_library as plib
+import voice_takes as vtakes
 
 
 class VoiceController(QObject):
@@ -367,6 +368,14 @@ class VoiceController(QObject):
             self.takeChanged.emit()
             return
 
+        try:
+            text = ""
+            if 0 <= self._index < len(self._items):
+                text = str(self._items[self._index].get("es")
+                           or self._items[self._index].get("ru") or "")
+            vtakes.append_manifest(path, self._index, text, dur)
+        except Exception:  # noqa: BLE001 — метаданные не должны терять дубль
+            pass
         self._records[self._index] = path
         self._take_ok = True
         self._take_duration = dur
@@ -408,10 +417,14 @@ class VoiceController(QObject):
         self._take_duration = 0.0
         self._error = ""
 
-    @staticmethod
-    def _take_path(index: int) -> str:
+    def _take_path(self, index: int) -> str:
+        """Новый уникальный файл дубля в сессии сегодняшней даты.
+
+        Раньше путь был фиксированным (`take_01.wav`), и вторая запись
+        молча затирала первую.
+        """
         d = sp.output_paths()["samples"]
-        return os.path.join(d, f"take_{index + 1:02d}.wav")
+        return vtakes.new_take_path(d, index)
 
     # ==================================================================
     # СЛОТЫ: прослушивание и сравнение
@@ -663,9 +676,16 @@ class VoiceController(QObject):
         dest = os.path.join(sp.profile_dir(name), "takes")
         os.makedirs(dest, exist_ok=True)
         rows = []
+        used: set[str] = set()
         for src in samples:
             try:
                 base = os.path.basename(src)
+                # Одинаковые имена из разных сессий не должны затирать друг
+                # друга: добавляем дату/сессию к имени файла.
+                if base in used:
+                    rel = os.path.relpath(src, sp.output_paths()["samples"])
+                    base = rel.replace(os.sep, "_")
+                used.add(base)
                 out = os.path.join(dest, base)
                 if os.path.abspath(src) != os.path.abspath(out):
                     shutil.copy2(src, out)
@@ -685,6 +705,7 @@ class VoiceController(QObject):
     def deleteSample(self, path: str) -> None:
         try:
             if path and os.path.exists(path):
+                vtakes.remove_manifest_entry(path)
                 os.remove(path)
         except Exception as exc:
             self.statusMessage.emit(f"не удалилось: {exc}", "err")
@@ -806,77 +827,83 @@ class VoiceController(QObject):
         return dur
 
     def _sample_rows(self) -> list[dict]:
-        """Все записи из voice_samples отдельными строками.
+        """Все дубли из voice_samples: новые сверху, с датой и сессией.
 
-        Раньше список на странице «Голос» строился только по take_NN.wav,
-        поэтому более старые записи (p01_take_*.wav) не показывались и
-        выбрать их галочкой было нельзя. Теперь в списке каждый файл,
-        а подпись — текст подсказки, если имя на неё указывает.
+        Читаются и новые сессии (`<дата>/session-<время>/prompt_NN_take_MM`),
+        и старые плоские файлы (`take_NN.wav`, `pNN_take_*.wav`): ничего не
+        перемещается и не переименовывается.
         """
-        out = []
         d = sp.output_paths()["samples"]
-        if not os.path.isdir(d):
-            return out
-        import re
-        for fn in sorted(os.listdir(d)):
-            if not fn.lower().endswith(".wav"):
-                continue
-            p = os.path.join(d, fn)
-            m = (re.match(r"^p(\d{1,2})_", fn.lower())
-                 or re.match(r"^take_(\d{1,2})", fn.lower()))
-            idx = int(m.group(1)) - 1 if m else -1
-            if 0 <= idx < len(self._items):
-                text = str(self._items[idx].get("es") or
-                           self._items[idx].get("ru") or fn)
-            else:
-                text = fn
-            dur = self._duration(p)
+        out = []
+        last_date = None
+        for row in vtakes.discover(d):
+            idx = int(row.get("index", -1))
+            text = str(row.get("text") or "")
+            if not text and 0 <= idx < len(self._items):
+                item = self._items[idx]
+                text = str(item.get("es") or item.get("ru") or "")
+            if not text:
+                text = row.get("name", "")
+            date = row.get("date") or "ранее"
+            dur = float(row.get("duration") or 0.0) or self._duration(
+                row["path"])
             out.append({
                 "index": idx,
-                "name": fn,
+                "name": row["name"],
                 "text": text,
-                "path": p,
+                "path": row["path"],
                 "duration": dur,
-                "selected": p in self._selected,
+                "selected": row["path"] in self._selected,
                 "ok": True,
+                "date": date,
+                "date_label": date,
+                "showDateHeader": date != last_date,
+                "session": row.get("session") or "",
+                "session_label": (row.get("session") or "").replace(
+                    "session-", ""),
+                "time": row.get("time") or "",
+                "take": int(row.get("take") or 1),
+                "has_metadata": bool(row.get("has_metadata")),
             })
+            last_date = date
         return out
 
     def _sample_model(self) -> list[dict]:
         out = []
-        d = sp.output_paths()["samples"]
-        if os.path.isdir(d):
-            for fn in sorted(os.listdir(d)):
-                if not fn.lower().endswith(".wav"):
-                    continue
-                p = os.path.join(d, fn)
-                dur = self._duration(p)
-                out.append({
-                    "path": p,
-                    "name": fn,
-                    "meta": f"{dur:.1f} c" if dur else "—",
-                    "duration": dur,
-                    "selected": p in self._selected,
-                })
+        for row in self._sample_rows():
+            dur = float(row.get("duration") or 0.0)
+            where = " ".join(x for x in (row.get("date"),
+                                         row.get("time")) if x)
+            meta = (f"дубль {row['take']} · {dur:.1f} c" if dur
+                    else f"дубль {row['take']}")
+            if where:
+                meta = where + " · " + meta
+            out.append({
+                "path": row["path"],
+                "name": row["name"],
+                "meta": meta,
+                "duration": dur,
+                "selected": row["path"] in self._selected,
+            })
         return out
 
     # ==================================================================
     # ЗАГРУЗКА
     # ==================================================================
     def _load_records(self) -> None:
-        d = sp.output_paths()["samples"]
+        """Последний дубль каждой подсказки — для отметки «записано».
+
+        Учитываются и старые take_NN.wav, и новые сессии: прогресс не
+        обнуляется после обновления.
+        """
         self._records = {}
-        if not os.path.isdir(d):
-            return
-        for fn in os.listdir(d):
-            low = fn.lower()
-            if not low.startswith("take_") or not low.endswith(".wav"):
-                continue
-            try:
-                num = int(low[5:7])
-            except Exception:
-                continue
-            self._records[num - 1] = os.path.join(d, fn)
+        d = sp.output_paths()["samples"]
+        rows = sorted(vtakes.discover(d),
+                      key=lambda r: r.get("recorded_at") or "")
+        for row in rows:
+            idx = int(row.get("index", -1))
+            if idx >= 0:
+                self._records[idx] = row["path"]
 
     def _load_phrases(self) -> None:
         try:

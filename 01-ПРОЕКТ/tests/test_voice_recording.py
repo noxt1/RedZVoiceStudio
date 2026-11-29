@@ -254,23 +254,42 @@ class ControllerRecordingTest(unittest.TestCase):
         self.ctrl._start_recording()
         self.ctrl._stop_recording()
 
+    def _takes(self) -> list[str]:
+        """Все WAV в samples, включая новые сессии по датам."""
+        out = []
+        for root, _dirs, files in os.walk(self.dir):
+            for name in files:
+                if name.lower().endswith(".wav"):
+                    out.append(os.path.join(root, name))
+        return sorted(out)
+
     def test_recording_is_saved_with_real_duration(self) -> None:
         self._record(tone(5.0))
-        path = os.path.join(self.dir, "take_01.wav")
-        self.assertTrue(os.path.exists(path), self.ctrl._error)
+        takes = self._takes()
+        self.assertEqual(len(takes), 1, self.ctrl._error)
+        path = takes[0]
+        # Новая раскладка: <дата>/session-<время>/prompt_01_take_01.wav
+        self.assertIn(os.sep + "session-", path)
+        self.assertTrue(path.endswith("prompt_01_take_01.wav"))
         info = sf.info(path)
         self.assertAlmostEqual(info.duration, 5.0, delta=0.01)
         self.assertEqual(info.samplerate, 16000)
         self.assertEqual(self.ctrl._records.get(0), path)
 
+    def test_second_recording_does_not_overwrite_the_first(self) -> None:
+        self._record(tone(5.0))
+        self.ctrl.selectPrompt(0)
+        self._record(tone(5.0))
+        self.assertEqual(len(self._takes()), 2, self.ctrl._error)
+
     def test_short_recording_is_not_saved(self) -> None:
         self._record(tone(0.16))
-        self.assertFalse(os.path.exists(os.path.join(self.dir, "take_01.wav")))
+        self.assertEqual(self._takes(), [])
         self.assertIn("коротко", self.ctrl._error)
 
     def test_silent_recording_is_not_saved(self) -> None:
         self._record(np.zeros(5 * 16000, dtype=np.float32))
-        self.assertFalse(os.path.exists(os.path.join(self.dir, "take_01.wav")))
+        self.assertEqual(self._takes(), [])
         self.assertIn("переделай", self.ctrl._error)
 
     def test_failed_recording_keeps_previous_take(self) -> None:

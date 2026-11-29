@@ -717,12 +717,33 @@ Item {
                     delegate: Item {
                         id: takeRow
                         width: ListView.view.width
-                        height: 34
+                        height: 34 + (modelData.showDateHeader ? 20 : 0)
 
                         readonly property bool picked: !!modelData.selected
+                        readonly property int headHeight:
+                            modelData.showDateHeader ? 20 : 0
+
+                        // Заголовок группы: дата и сессия. Без него список
+                        // дублей выглядел одинаковыми строками без контекста.
+                        Text {
+                            id: dateHead
+                            visible: modelData.showDateHeader
+                            width: parent.width
+                            height: parent.headHeight
+                            text: modelData.date_label
+                                  + (modelData.session_label
+                                     ? "  ·  сессия " + modelData.session_label
+                                       + (modelData.time ? ", " + modelData.time : "")
+                                     : "")
+                            color: Theme.accentCyan
+                            font.family: Theme.fontFamilyMono
+                            font.pixelSize: 10
+                            verticalAlignment: Text.AlignVCenter
+                        }
 
                         Rectangle {
                             anchors.fill: parent
+                            anchors.topMargin: takeRow.headHeight
                             radius: 7
                             color: takeRow.picked ? "#20180E" : "transparent"
                         }
@@ -731,6 +752,7 @@ Item {
                         // если запись привязана к подсказке
                         MouseArea {
                             anchors.fill: parent
+                            anchors.topMargin: takeRow.headHeight
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 if (modelData.index >= 0)
@@ -740,6 +762,7 @@ Item {
 
                         Row {
                             anchors.fill: parent
+                            anchors.topMargin: takeRow.headHeight
                             anchors.leftMargin: 6
                             anchors.rightMargin: 6
                             spacing: 8
@@ -782,11 +805,24 @@ Item {
                             }
                             Text {
                                 text: modelData.text
-                                width: parent.width - 186
+                                width: parent.width - 276
                                 elide: Text.ElideRight
                                 color: modelData.ok ? Theme.textPrimary : Theme.textSecondary
                                 font.family: Theme.fontFamilyText
                                 font.pixelSize: 13
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                            Text {
+                                // Какой это дубль подсказки и во сколько
+                                // записан: без этого варианты не различить.
+                                text: (modelData.time
+                                       ? modelData.time + " · " : "")
+                                      + "дубль " + modelData.take
+                                width: 96
+                                elide: Text.ElideRight
+                                color: Theme.textMuted
+                                font.family: Theme.fontFamilyMono
+                                font.pixelSize: 10
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                             Text {
