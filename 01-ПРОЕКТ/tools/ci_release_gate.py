@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""CI-гейт релизной схемы Auraloom.
+
+Проверяет то, что нельзя проверить линтером и что легко сломать случайно:
+
+1. Apache-дефолт: `DEFAULT_ENGINE` входит в Apache-список, у всех Apache-
+   движков лицензия Apache-2.0 и веса разрешено распространять.
+2. XTTS заблокирован без `cpml_acceptance.json`: политика не пускает движок,
+   `sanitize_engine` откатывает на дефолт, `tts_backends.create("xtts")`
+   бросает PermissionError; после принятия CPML — разрешает, после отзыва —
+   снова блокирует.
+3. Steam-маркер: в бандле есть `steam_release.flag` (в корне или в
+   `_internal/`, куда его кладёт PyInstaller) с содержимым `steam`, и
+   `AURALOOM_RELEASE=steam` даёт профиль `steam`.
+4. В Steam-бандле нет XTTS-весов: ни кэша `models--tts-hub--XTTS-v2`, ни
+   файлов весов с `xtts` в пути. Исходники (`tools/*xtts*.py`) допустимы.
+
+Запуск:
+    python tools/ci_release_gate.py                       # бандл по умолчанию
+    python tools/ci_release_gate.py --bundle ../03-ТЕСТОВЫЙ-EXE/Auraloom
+    python tools/ci_release_gate.py --policy-only         # без сборки
+    python tools/ci_release_gate.py --json
+
+Код возврата: 0 — все проверки прошли, 1 — есть провал, 2 — ошибка запуска.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_BUNDLE = os.path.normpath(os.path.join(
+    ROOT, "..", "03-ТЕСТОВЫЙ-EXE", "Auraloom"))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import release_policy as policy  # noqa: E402
+import tts_backends as tts  # noqa: E402
+
+WEIGHT_EXTENSIONS = (".pth", ".pt", ".bin", ".safetensors", ".ckpt",
+                     ".onnx", ".h5", ".msgpack", ".gguf")
+# Исходники и документация про XTTS не являются весами и остаются в бандле.
+ALLOWED_XTTS_SUFFIXES = (".py", ".pyc", ".pyo", ".md", ".txt", ".json",
+                         ".qml", ".png", ".svg", ".ico", ".html", ".spec")
+XTTS_CACHE_DIR = "models--tts-hub--xtts-v2"
+
+
+class Check:
+    def __init__(self, cid: str, title: str) -> None:
+        self.id = cid
+        self.title = title
+        self.ok = False
+        self.detail = ""
+
+    def pass_(self, detail: str) -> "Check":
+        self.ok = True
+        self.detail = detail
+        return self
+
+    def fail(self, detail: str) -> "Check":
+        self.ok = False
+        self.detail = detail
+        return self
+
+    def as_dict(self) -> dict:
+        return {"id": self.id, "title": self.title, "ok": self.ok,
+                "detail": self.detail}
+
+
+def check_apache_default() -> Check:
+    """Дефолт релиза — Apache-2.0, а не CPML-движок."""
+    chk = Check("apache-default", "Apache-2.0 — дефолт релиза")
+    problems: list[str] = []
+    if policy.DEFAULT_ENGINE not in policy.APACHE_ENGINES:
+        problems.append(
+            f"DEFAULT_ENGINE={policy.DEFAULT_ENGINE!r} не входит в APACHE_ENGINES")
+    if policy.DEFAULT_ENGINE == policy.CPML_ENGINE:
+        problems.append("дефолтом выбран CPML-движок XTTS")
+    for engine_id in policy.APACHE_ENGINES:
+        try:
+            spec = tts.engine_spec(engine_id)
+        except Exception as exc:  # noqa: BLE001
+            problems.append(f"{engine_id}: нет спецификации ({exc})")
+            continue
+        license_name = str(spec.get("license") or "")
+        if "apache" not in license_name.lower():
+            problems.append(f"{engine_id}: лицензия {license_name!r}, не Apache-2.0")
+        if not spec.get("weights_redistributable"):
+            problems.append(f"{engine_id}: weights_redistributable=False")
+    if problems:
+        return chk.fail("; ".join(problems))
+    spec = tts.engine_spec(policy.DEFAULT_ENGINE)
+    return chk.pass_(
+        f"{policy.DEFAULT_ENGINE} ({spec['license']}), "
+        f"Apache-движков: {len(policy.APACHE_ENGINES)}")
+
+
+def check_xtts_gate() -> Check:
+    """XTTS включается только файлом принятия CPML."""
+    chk = Check("xtts-gate", "XTTS заблокирован без cpml_acceptance.json")
+    old = os.environ.get("AURALOOM_WORKSPACE")
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["AURALOOM_WORKSPACE"] = tmp
+        try:
+            problems: list[str] = []
+            if policy.cpml_accepted(tmp):
+                problems.append("свежий workspace считается принявшим CPML")
+            if policy.engine_allowed(policy.CPML_ENGINE, tmp):
+                problems.append("engine_allowed('xtts') без принятия = True")
+            sanitized = policy.sanitize_engine(policy.CPML_ENGINE, tmp)
+            if sanitized != policy.DEFAULT_ENGINE:
+                problems.append(
+                    f"sanitize_engine('xtts') -> {sanitized!r}, "
+                    f"ожидался {policy.DEFAULT_ENGINE!r}")
+            try:
+                tts.create(policy.CPML_ENGINE)
+            except PermissionError:
+                pass
+            except Exception as exc:  # noqa: BLE001
+                problems.append(
+                    f"create('xtts') дал {type(exc).__name__}, ожидался PermissionError")
+            else:
+                problems.append("create('xtts') создал бэкенд без принятия CPML")
+            if not policy.blocked_reason(policy.CPML_ENGINE, tmp):
+                problems.append("blocked_reason('xtts') пуст без принятия CPML")
+            if problems:
+                return chk.fail("; ".join(problems))
+
+            # Обратная сторона: принятие действительно открывает XTTS,
+            # а отзыв снова закрывает — файл является единственным ключом.
+            policy.accept_cpml(tmp, method="ci-gate")
+            try:
+                if not policy.cpml_accepted(tmp):
+                    return chk.fail("accept_cpml() не создал валидный файл")
+                backend = tts.create(policy.CPML_ENGINE)
+                if type(backend).__name__ != "XttsBackend":
+                    return chk.fail(
+                        f"после принятия создан {type(backend).__name__}")
+            finally:
+                policy.revoke_cpml(tmp)
+            if policy.cpml_accepted(tmp):
+                return chk.fail("revoke_cpml() не убрал принятие")
+        finally:
+            if old is None:
+                os.environ.pop("AURALOOM_WORKSPACE", None)
+            else:
+                os.environ["AURALOOM_WORKSPACE"] = old
+    return chk.pass_("без файла — PermissionError; с файлом — XttsBackend; "
+                     "после отзыва — снова блок")
+
+
+def find_steam_marker(bundle: str) -> str:
+    for rel in (policy.STEAM_MARKER,
+                os.path.join("_internal", policy.STEAM_MARKER)):
+        path = os.path.join(bundle, rel)
+        if os.path.isfile(path):
+            return path
+    return ""
+
+
+def check_steam_marker(bundle: str) -> Check:
+    """Steam-бандл обязан нести маркер профиля."""
+    chk = Check("steam-marker", "steam_release.flag в бандле")
+    if not bundle:
+        return chk.fail("не задан путь к бандлу")
+    marker = find_steam_marker(bundle)
+    if not marker:
+        return chk.fail(
+            f"{policy.STEAM_MARKER} не найден ни в корне, ни в _internal/ "
+            f"({bundle})")
+    try:
+        with open(marker, encoding="utf-8") as fh:
+            content = fh.read().strip()
+    except OSError as exc:
+        return chk.fail(f"маркер не читается: {exc}")
+    if content != "steam":
+        return chk.fail(f"маркер содержит {content!r}, ожидалось 'steam'")
+
+    old = os.environ.get("AURALOOM_RELEASE")
+    os.environ["AURALOOM_RELEASE"] = "steam"
+    try:
+        label = policy.release_label()
+    finally:
+        if old is None:
+            os.environ.pop("AURALOOM_RELEASE", None)
+        else:
+            os.environ["AURALOOM_RELEASE"] = old
+    if label != "steam":
+        return chk.fail(f"AURALOOM_RELEASE=steam дал профиль {label!r}")
+    return chk.pass_(os.path.relpath(marker, bundle).replace(os.sep, "/"))
+
+
+def looks_like_xtts_weights(rel_path: str) -> bool:
+    """Файл — это веса XTTS, а не код/демо с XTTS в имени.
+
+    Пакет Coqui TTS везёт примеры вроде demos/xtts_ft_demo/*.ipynb и
+    исходники с xtts в пути: это не веса, и бандл из-за них не блокируется.
+    """
+    low = rel_path.replace("\\", "/").lower()
+    base = low.rsplit("/", 1)[-1]
+    if "xtts" not in low:
+        return False
+    if XTTS_CACHE_DIR in low:
+        return True
+    if any(seg.startswith("models--") and "xtts" in seg
+           for seg in low.split("/")):
+        return True
+    return base.endswith(WEIGHT_EXTENSIONS)
+
+
+def scan_bundle_for_xtts(bundle: str) -> tuple[list[str], int]:
+    hits: list[str] = []
+    scanned = 0
+    for root, _dirs, files in os.walk(bundle):
+        for name in files:
+            scanned += 1
+            rel = os.path.relpath(os.path.join(root, name), bundle)
+            if looks_like_xtts_weights(rel):
+                hits.append(rel.replace(os.sep, "/"))
+    return hits, scanned
+
+
+def check_no_xtts_weights(bundle: str) -> Check:
+    """В Steam-бандле не должно быть весов XTTS."""
+    chk = Check("no-xtts-weights", "в бандле нет XTTS-весов")
+    if not bundle or not os.path.isdir(bundle):
+        return chk.fail(f"бандл не найден: {bundle!r}")
+    hits, scanned = scan_bundle_for_xtts(bundle)
+    if hits:
+        shown = ", ".join(hits[:5])
+        more = f" (+{len(hits) - 5})" if len(hits) > 5 else ""
+        return chk.fail(f"найдено {len(hits)} XTTS-файлов: {shown}{more}")
+    return chk.pass_(f"проверено файлов: {scanned}; XTTS-весов нет")
+
+
+def run(bundle: str, policy_only: bool) -> list[Check]:
+    checks = [check_apache_default(), check_xtts_gate()]
+    if not policy_only:
+        checks.append(check_steam_marker(bundle))
+        checks.append(check_no_xtts_weights(bundle))
+    return checks
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="CI-гейт релизной схемы Auraloom (Steam)")
+    parser.add_argument(
+        "--bundle", default=DEFAULT_BUNDLE,
+        help="папка ONEDIR-сборки (по умолчанию ../03-ТЕСТОВЫЙ-EXE/Auraloom)")
+    parser.add_argument(
+        "--policy-only", action="store_true",
+        help="только лицензионные проверки, без осмотра бандла")
+    parser.add_argument("--json", action="store_true",
+                        help="вывести результат JSON-ом (для CI)")
+    args = parser.parse_args(argv)
+
+    try:
+        checks = run(os.path.abspath(args.bundle), args.policy_only)
+    except Exception as exc:  # noqa: BLE001
+        if args.json:
+            print(json.dumps({"ok": False,
+                              "error": f"{type(exc).__name__}: {exc}"},
+                             ensure_ascii=False))
+        else:
+            print(f"GATE ERROR: {type(exc).__name__}: {exc}")
+        return 2
+
+    ok = all(chk.ok for chk in checks)
+    if args.json:
+        print(json.dumps({"ok": ok, "bundle": None if args.policy_only
+                          else os.path.abspath(args.bundle),
+                          "checks": [chk.as_dict() for chk in checks]},
+                         ensure_ascii=False, indent=2))
+    else:
+        for chk in checks:
+            mark = "PASS" if chk.ok else "FAIL"
+            print(f"[{mark}] {chk.id}: {chk.title} — {chk.detail}")
+        passed = sum(1 for chk in checks if chk.ok)
+        print(f"GATE: {'PASS' if ok else 'FAIL'} ({passed}/{len(checks)})")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

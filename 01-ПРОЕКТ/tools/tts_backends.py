@@ -1,0 +1,1208 @@
+"""Единый слой TTS-движков Auraloom.
+
+Зачем отдельный модуль: XTTS-v2 и Qwen3-TTS устроены по-разному (разные
+библиотеки, способы клонирования голоса, формат reference и параметры
+синтеза), но живой перевод должен работать с ними одинаково.
+
+Контракт движка (класс `TtsBackend`):
+
+    load(reference, device)      — загрузить веса и подготовить голос;
+    unload()                     — выгрузить модель, освободить RAM/VRAM;
+    warmup(lang)                 — прогреть (первый синтез выбрасывается);
+    stream(text, lang, params)   — итератор numpy float32 чанков 24 кГц;
+    synth(text, lang, params)    — то же, но одним массивом;
+    set_reference(reference)     — сменить голос без перезагрузки весов;
+    supports(lang)               — поддерживает ли движок язык синтеза;
+    stats()                      — время загрузки, VRAM, параметры.
+
+Важно: reference пользователя НИКОГДА не перезаписывается. Для Qwen
+готовится отдельный адаптированный wav в подпапке `tts_ref/`.
+
+Лицензии:
+  * XTTS-v2 — Coqui Public Model License (некоммерческая), веса не
+    распространяются вместе с Auraloom, качаются из официального кэша HF.
+  * Qwen3-TTS 0.6B/1.7B — Apache-2.0 (код и веса), распространение разрешено;
+    модель всё равно ставится через официальный репозиторий с проверкой
+    целостности, чтобы совпадала версия.
+  * ZONOS3-Mini — Apache-2.0 (веса), код рантайма MIT; HF-сборка грузится
+    обычным `transformers` (AutoModel, trust_remote_code).
+  * MOSS-TTS-Realtime — Apache-2.0 (веса), но для работы нужен отдельный
+    кодек MOSS-Audio-Tokenizer (тоже Apache-2.0) и пакет из GitHub
+    OpenMOSS/MOSS-TTS: путь задаётся AURALOOM_MOSS_TTS_DIR.
+"""
+
+from __future__ import annotations
+
+import base64
+import gc
+import glob
+import json
+import os
+import queue
+import subprocess
+import sys
+import threading
+import time
+from typing import Iterator
+
+import numpy as np
+
+try:
+    import release_policy as policy
+except Exception:  # noqa: BLE001
+    policy = None
+
+SAMPLE_RATE = 24_000
+# Qwen обучался на клонировании с 3+ секунд речи; берём с запасом, но не
+# тащим в промпт полминуты (это только замедляет загрузку).
+QWEN_REF_MAX_SEC = 20.0
+QWEN_REF_MIN_SEC = 1.0
+
+
+# ---------------------------------------------------------------------------
+# Описание движков (единый источник правды для движка и Model Manager)
+# ---------------------------------------------------------------------------
+
+ENGINE_SPECS: dict[str, dict] = {
+    "xtts": {
+        "id": "xtts",
+        "title": "XTTS-v2",
+        "short": "XTTS-v2",
+        "repo": "tts-hub/XTTS-v2",
+        "kind": "xtts",
+        "vendor": "Coqui",
+        "license": "Coqui Public Model License (некоммерческая)",
+        "weights_redistributable": False,
+        "languages": ["ru", "en", "es", "de", "fr", "it", "pt", "pl", "tr",
+                      "nl", "cs", "ar", "zh", "hu", "ko", "ja", "hi"],
+        "streaming": True,
+        "clone": True,
+        "size_mb": 1900,
+        "ram_mb": 2600,
+        "vram_mb": 2400,
+        "devices": ["CUDA", "CPU"],
+        "note": "Основной движок: клон голоса, потоковый синтез.",
+    },
+    "qwen3-tts-0.6b": {
+        "id": "qwen3-tts-0.6b",
+        "title": "Qwen3-TTS 0.6B",
+        "short": "Qwen 0.6B",
+        "repo": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+        "kind": "qwen",
+        "vendor": "Alibaba Qwen",
+        "license": "Apache-2.0",
+        "weights_redistributable": True,
+        "languages": ["ru", "en", "es", "de", "fr", "it", "pt", "zh", "ja", "ko"],
+        "streaming": False,
+        "clone": True,
+        "size_mb": 1400,
+        "ram_mb": 2600,
+        "vram_mb": 2200,
+        "devices": ["CUDA", "CPU"],
+        "extra_repos": ["Qwen/Qwen3-TTS-Tokenizer-12Hz"],
+        "note": "Лёгкая версия Qwen3-TTS: клон по 3-секундному образцу.",
+    },
+    "qwen3-tts-1.7b": {
+        "id": "qwen3-tts-1.7b",
+        "title": "Qwen3-TTS 1.7B",
+        "short": "Qwen 1.7B",
+        "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+        "kind": "qwen",
+        "vendor": "Alibaba Qwen",
+        "license": "Apache-2.0",
+        "weights_redistributable": True,
+        "languages": ["ru", "en", "es", "de", "fr", "it", "pt", "zh", "ja", "ko"],
+        "streaming": False,
+        "clone": True,
+        "size_mb": 3900,
+        "ram_mb": 5200,
+        "vram_mb": 3800,
+        "devices": ["CUDA", "CPU"],
+        "extra_repos": ["Qwen/Qwen3-TTS-Tokenizer-12Hz"],
+        "note": "Старшая версия Qwen3-TTS: лучше интонация, больше VRAM.",
+    },
+    "zonos3-mini": {
+        "id": "zonos3-mini",
+        "title": "ZONOS3-Mini",
+        "short": "ZONOS3",
+        "repo": "Zyphra/ZONOS3-Mini-hf",
+        "kind": "zonos3",
+        "vendor": "Zyphra",
+        "license": "Apache-2.0",
+        "weights_redistributable": True,
+        "languages": ["ru", "en", "es", "de", "fr", "it", "pt", "zh", "ja",
+                      "ko", "ar", "hi", "pl", "cs", "da", "el", "fi", "hu",
+                      "id", "nl", "no", "ro", "sk", "sv", "tr", "uk", "vi",
+                      "he", "bn", "ka", "th", "ms", "tl", "ur"],
+        # Потокового декода в HF-сборке нет: адаптер отдаёт готовую фразу
+        # кусками по 0,5 с, как Qwen.
+        "streaming": False,
+        "clone": True,
+        "size_mb": 2300,
+        "ram_mb": 3600,
+        "vram_mb": 3200,
+        "devices": ["CUDA", "CPU"],
+        "note": "Компактная MoE-модель (100M активных параметров): клон по "
+                "образцу, 44,1 кГц, 43 языка, Apache-2.0.",
+    },
+    "moss-tts-realtime": {
+        "id": "moss-tts-realtime",
+        "title": "MOSS-TTS-Realtime",
+        "short": "MOSS RT",
+        "repo": "OpenMOSS-Team/MOSS-TTS-Realtime",
+        "kind": "moss",
+        "vendor": "OpenMOSS",
+        "license": "Apache-2.0",
+        "weights_redistributable": True,
+        "languages": ["ru", "en", "es", "de", "fr", "it", "pt", "zh", "ja",
+                      "ko", "ar", "fa", "pl", "cs", "da", "sv", "el", "tr",
+                      "hu"],
+        "streaming": False,
+        "clone": True,
+        "size_mb": 11300,
+        "ram_mb": 14000,
+        "vram_mb": 11000,
+        "devices": ["CUDA", "CPU"],
+        "extra_repos": ["OpenMOSS-Team/MOSS-Audio-Tokenizer"],
+        "note": "1,7B диалоговая модель с контекстом: клон по образцу, "
+                "24 кГц, 20 языков; требует кодек MOSS-Audio-Tokenizer "
+                "(~6,8 ГБ) и пакет из GitHub OpenMOSS/MOSS-TTS.",
+    },
+}
+
+# Apache-2.0 идут первыми: это дефолтный набор релиза. XTTS остаётся
+# последним и включается только после принятия CPML.
+ENGINE_IDS = tuple(k for k in ENGINE_SPECS if k != "xtts") + ("xtts",)
+
+# Языки Auraloom -> названия языков в API Qwen3-TTS.
+QWEN_LANGS = {
+    "ru": "Russian",
+    "en": "English",
+    "es": "Spanish",
+    "de": "German",
+    "fr": "French",
+    "it": "Italian",
+    "pt": "Portuguese",
+    "zh": "Chinese",
+    "ja": "Japanese",
+    "ko": "Korean",
+}
+
+XTTS_LANG_CODES = {"zh": "zh-cn"}
+
+# Языки Auraloom -> коды грамматик ZONOS3 (config.generation.languages).
+ZONOS3_LANGS = {
+    "en": "en_us",
+    "fr": "fr_fr",
+    "pt": "pt_br",
+    "zh": "cmn",
+    "ru": "ru",
+    "es": "es",
+    "de": "de",
+    "it": "it",
+    "ja": "ja",
+    "ko": "ko",
+    "ar": "ar",
+    "hi": "hi",
+    "pl": "pl",
+    "cs": "cs",
+    "da": "da",
+    "el": "el",
+    "fi": "fi",
+    "hu": "hu",
+    "id": "id",
+    "nl": "nl",
+    "no": "no",
+    "ro": "ro",
+    "sk": "sk",
+    "sv": "sv",
+    "tr": "tr",
+    "uk": "uk",
+    "vi": "vi",
+    "he": "he",
+    "bn": "bn",
+    "ka": "ka",
+    "th": "th",
+    "ms": "ms",
+    "tl": "tl",
+    "ur": "ur",
+}
+
+# MOSS-TTS-Realtime использует двухбуквенные коды как есть.
+MOSS_LANGS = {"zh", "en", "de", "es", "fr", "ja", "it", "hu", "ko", "ru",
+              "fa", "ar", "pl", "pt", "cs", "da", "sv", "el", "tr"}
+
+
+def engine_spec(engine_id: str) -> dict:
+    spec = ENGINE_SPECS.get(engine_id)
+    if spec is None:
+        raise RuntimeError(f"неизвестный TTS-движок: {engine_id!r}")
+    return spec
+
+
+def engine_ids() -> list[str]:
+    return list(ENGINE_IDS)
+
+
+def hf_hub_dir() -> str:
+    env = os.environ.get("HF_HUB_CACHE") or os.environ.get("HUGGINGFACE_HUB_CACHE")
+    if env:
+        return os.path.expanduser(env)
+    home = os.environ.get("HF_HOME")
+    if home:
+        return os.path.join(os.path.expanduser(home), "hub")
+    return os.path.expanduser(r"~\.cache\huggingface\hub")
+
+
+def hf_snapshot(repo: str) -> str:
+    """Локальная папка снапшота модели или пустая строка."""
+    base = os.path.join(hf_hub_dir(), "models--" + repo.replace("/", "--"))
+    snaps = sorted(glob.glob(os.path.join(base, "snapshots", "*")))
+    for snap in reversed(snaps):
+        if os.path.isdir(snap) and os.listdir(snap):
+            return snap
+    return ""
+
+
+def model_installed(engine_id: str) -> bool:
+    spec = engine_spec(engine_id)
+    repos = [spec["repo"]] + list(spec.get("extra_repos") or [])
+    return all(bool(hf_snapshot(repo)) for repo in repos)
+
+
+def languages_for(engine_id: str) -> list[str]:
+    return list(engine_spec(engine_id)["languages"])
+
+
+# ---------------------------------------------------------------------------
+# Reference
+# ---------------------------------------------------------------------------
+
+def _resample(audio: np.ndarray, src: int, dst: int) -> np.ndarray:
+    if src == dst or audio.size == 0:
+        return audio.astype(np.float32, copy=False)
+    n = max(1, int(round(len(audio) * dst / float(src))))
+    x_old = np.linspace(0.0, 1.0, num=len(audio), endpoint=False)
+    x_new = np.linspace(0.0, 1.0, num=n, endpoint=False)
+    return np.interp(x_new, x_old, audio).astype(np.float32)
+
+
+def _resample_hq(audio: np.ndarray, src: int, dst: int) -> np.ndarray:
+    """Качественный ресемплинг (torchaudio), с запасным линейным.
+
+    Для 44,1 -> 24 кГц линейная интерполяция даёт слышимые артефакты,
+    поэтому основной путь — polyphase-ресемплер из torchaudio.
+    """
+    if src == dst or audio.size == 0:
+        return audio.astype(np.float32, copy=False)
+    try:
+        import torch
+        import torchaudio
+        t = torch.from_numpy(np.ascontiguousarray(audio, dtype=np.float32))
+        return torchaudio.functional.resample(t, int(src), int(dst)).numpy()
+    except Exception:  # noqa: BLE001
+        return _resample(audio, src, dst)
+
+
+def _chunks(audio: np.ndarray, seconds: float = 0.5) -> Iterator[np.ndarray]:
+    """Резать готовый массив на куски (движку нужен поток чанков)."""
+    step = max(1, int(SAMPLE_RATE * seconds))
+    for start in range(0, len(audio), step):
+        yield audio[start:start + step]
+
+
+def _energy_trim(audio: np.ndarray, sr: int) -> np.ndarray:
+    """Срезать тишину по краям (Qwen не любит длинные паузы в промпте)."""
+    if audio.size == 0:
+        return audio
+    frame = max(1, int(sr * 0.02))
+    n = len(audio) // frame
+    if n <= 2:
+        return audio
+    rms = np.sqrt(np.mean(audio[: n * frame].reshape(n, frame) ** 2, axis=1))
+    peak = float(rms.max()) if rms.size else 0.0
+    if peak <= 0:
+        return audio
+    mask = rms >= max(peak * 0.03, 1e-4)
+    idx = np.flatnonzero(mask)
+    if idx.size == 0:
+        return audio
+    start = max(0, int(idx[0]) * frame - frame)
+    end = min(len(audio), (int(idx[-1]) + 2) * frame)
+    return audio[start:end]
+
+
+def read_reference_text(path: str) -> str:
+    """Текст, произнесённый в reference (если он сохранён рядом).
+
+    Voice Studio не хранит расшифровку автоматически, поэтому:
+      1. `<reference>.txt` рядом с образцом;
+      2. `reference.txt` в той же папке;
+      3. пустая строка — тогда Qwen клонирует только по эмбеддингу.
+    """
+    for candidate in (path + ".txt", os.path.join(os.path.dirname(path),
+                                                  "reference.txt")):
+        try:
+            if os.path.isfile(candidate):
+                with open(candidate, encoding="utf-8") as fh:
+                    text = fh.read().strip()
+                if text:
+                    return text
+        except Exception:
+            continue
+    return ""
+
+
+def prepare_reference(src: str, engine_id: str,
+                      max_seconds: float = QWEN_REF_MAX_SEC) -> dict:
+    """Привести пользовательский образец к виду, который ждёт движок.
+
+    Оригинал не изменяется. Результат — отдельный wav в `<папка>/tts_ref/`.
+    Возвращает {"path", "text", "seconds", "adapted"} или бросает понятную
+    ошибку, если образец непригоден.
+    """
+    import soundfile as sf
+
+    if not src or not os.path.isfile(src):
+        raise RuntimeError("нет файла образца голоса")
+    audio, sr = sf.read(src, dtype="float32", always_2d=False)
+    if audio.ndim > 1:
+        audio = audio.mean(axis=1)
+    audio = np.asarray(audio, dtype=np.float32).reshape(-1)
+    if audio.size == 0 or int(sr or 0) <= 0:
+        raise RuntimeError("образец голоса пустой или повреждён")
+    audio = _resample(audio, int(sr), SAMPLE_RATE)
+    audio = _energy_trim(audio, SAMPLE_RATE)
+    seconds = len(audio) / float(SAMPLE_RATE)
+    if seconds < QWEN_REF_MIN_SEC:
+        raise RuntimeError(
+            f"образец слишком короткий: {seconds:.2f} с, нужно не меньше "
+            f"{QWEN_REF_MIN_SEC:.0f} с чистой речи")
+    peak = float(np.abs(audio).max()) if audio.size else 0.0
+    if peak < 1e-4:
+        raise RuntimeError("в образце нет звука (тишина)")
+    limit = int(max_seconds * SAMPLE_RATE)
+    clipped = len(audio) > limit
+    if clipped:
+        audio = audio[:limit]
+    # Нормализуем, чтобы Qwen не зависел от громкости записи.
+    audio = audio / max(peak, 1e-6) * 0.92
+    out_dir = os.path.join(os.path.dirname(src) or ".", "tts_ref")
+    os.makedirs(out_dir, exist_ok=True)
+    out = os.path.join(out_dir, f"{engine_id}_reference.wav")
+    sf.write(out, audio, SAMPLE_RATE, subtype="PCM_16")
+    return {"path": out, "text": read_reference_text(src),
+            "seconds": len(audio) / float(SAMPLE_RATE), "adapted": True,
+            "source": src, "clipped": clipped}
+
+
+def _ref_sig(path: str) -> tuple:
+    try:
+        st = os.stat(path)
+        return (os.path.abspath(path), int(st.st_size), int(st.st_mtime))
+    except OSError:
+        return ("", 0, 0)
+
+
+# ---------------------------------------------------------------------------
+# Базовый класс
+# ---------------------------------------------------------------------------
+
+class TtsBackend:
+    """Общий контракт. Наследники реализуют load/stream/set_reference."""
+
+    kind = "base"
+
+    def __init__(self, engine_id: str) -> None:
+        self.spec = engine_spec(engine_id)
+        self.id = engine_id
+        self.title = self.spec["title"]
+        self.sample_rate = SAMPLE_RATE
+        self.model = None
+        self.reference = ""
+        self.reference_sig: tuple = ("", 0, 0)
+        self.reference_seconds = 0.0
+        self.reference_text = ""
+        self.load_ms = 0
+        self.unload_ms = 0
+        self.warmup_ms = 0
+        self.last_synth_ms = 0
+        self.last_first_chunk_ms = 0
+        self.last_audio_seconds = 0.0
+        self._loaded = False
+
+    # -- состояние ---------------------------------------------------------
+    @property
+    def loaded(self) -> bool:
+        return bool(self._loaded and self.model is not None)
+
+    def supports(self, lang: str) -> bool:
+        return (lang or "") in self.spec["languages"]
+
+    def stats(self) -> dict:
+        vram = 0.0
+        vram_alloc = 0.0
+        try:
+            import torch
+            if torch.cuda.is_available():
+                vram = torch.cuda.memory_reserved() / (1024.0 * 1024.0)
+                vram_alloc = torch.cuda.memory_allocated() / (1024.0 * 1024.0)
+        except Exception:
+            pass
+        return {
+            "engine": self.id,
+            "loaded": self.loaded,
+            "load_ms": self.load_ms,
+            "unload_ms": self.unload_ms,
+            "warmup_ms": self.warmup_ms,
+            "last_synth_ms": self.last_synth_ms,
+            "first_chunk_ms": self.last_first_chunk_ms,
+            "audio_seconds": round(self.last_audio_seconds, 2),
+            "vram_mb": round(vram, 1),
+            "vram_allocated_mb": round(vram_alloc, 1),
+            "reference_seconds": round(self.reference_seconds, 2),
+            "reference_text": bool(self.reference_text),
+            "streaming": bool(self.spec.get("streaming")),
+        }
+
+    # -- обязательные методы ----------------------------------------------
+    def load(self, reference: str, device: str = "cuda") -> None:
+        raise NotImplementedError
+
+    def stream(self, text: str, lang: str, params: dict | None = None
+               ) -> Iterator[np.ndarray]:
+        raise NotImplementedError
+
+    def synth(self, text: str, lang: str, params: dict | None = None
+              ) -> np.ndarray:
+        parts = list(self.stream(text, lang, params))
+        if not parts:
+            return np.zeros(0, dtype=np.float32)
+        return np.concatenate(parts).astype(np.float32)
+
+    def set_reference(self, reference: str) -> bool:
+        raise NotImplementedError
+
+    def warmup(self, lang: str) -> None:
+        return None
+
+    # -- общее -------------------------------------------------------------
+    def _free(self) -> None:
+        self.model = None
+        gc.collect()
+        try:
+            import torch
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+                torch.cuda.ipc_collect()
+        except Exception:
+            pass
+
+    def unload(self) -> None:
+        t0 = time.time()
+        self._release()
+        # Вернуть драйверу зарезервированную память: иначе следующая модель
+        # (особенно отдельный процесс MOSS) не влезает в VRAM.
+        self._free()
+        self.unload_ms = int((time.time() - t0) * 1000)
+        self._loaded = False
+
+    def _release(self) -> None:
+        self.model = None
+        gc.collect()
+
+
+# ---------------------------------------------------------------------------
+# XTTS-v2
+# ---------------------------------------------------------------------------
+
+class XttsBackend(TtsBackend):
+    """Coqui XTTS-v2: клон голоса по reference.wav, потоковый синтез."""
+
+    kind = "xtts"
+
+    def __init__(self) -> None:
+        super().__init__("xtts")
+        self.gpt_latent = None
+        self.spk_emb = None
+        self._stream_chunk = 10
+
+    def load(self, reference: str, device: str = "cuda") -> None:
+        # COQUI_TOS_AGREED — технический флаг библиотеки, а не согласие
+        # пользователя. Проверка принятия CPML уже выполнена в create().
+        os.environ["COQUI_TOS_AGREED"] = "1"
+        import glob as _glob
+        from TTS.tts.configs.xtts_config import XttsConfig
+        from TTS.tts.models.xtts import Xtts
+
+        t0 = time.time()
+        hf = hf_hub_dir()
+        snaps = _glob.glob(os.path.join(
+            hf, "models--tts-hub--XTTS-v2", "snapshots", "*"))
+        if not snaps:
+            raise RuntimeError(
+                f"нет модели XTTS-v2 в кэше HuggingFace ({hf}). "
+                "Установите модель на странице «Модели».")
+        snap = snaps[0]
+        try:
+            import xtts_clone
+            xtts_clone.patch_torchaudio()
+        except Exception:
+            pass
+        cfg = XttsConfig()
+        cfg.load_json(os.path.join(snap, "config.json"))
+        self.model = Xtts.init_from_config(cfg)
+        self.model.load_checkpoint(cfg, checkpoint_dir=snap,
+                                   vocab_path=os.path.join(snap, "vocab.json"))
+        try:
+            import torch
+            if torch.cuda.is_available():
+                self.model.cuda()
+            else:
+                self.model.to("cpu")
+        except Exception:
+            pass
+        self._apply_reference(reference)
+        self.load_ms = int((time.time() - t0) * 1000)
+        self._loaded = True
+
+    def _apply_reference(self, reference: str) -> None:
+        if not reference or not os.path.isfile(reference):
+            raise RuntimeError(f"reference не найден: {reference}")
+        self.gpt_latent, self.spk_emb = self.model.get_conditioning_latents(
+            audio_path=[reference])
+        self.reference = reference
+        self.reference_sig = _ref_sig(reference)
+        try:
+            import soundfile as sf
+            info = sf.info(reference)
+            self.reference_seconds = float(info.frames) / float(info.samplerate)
+        except Exception:
+            self.reference_seconds = 0.0
+        self.reference_text = read_reference_text(reference)
+
+    def set_reference(self, reference: str) -> bool:
+        if not reference or not os.path.isfile(reference):
+            return False
+        if _ref_sig(reference) == self.reference_sig and self.spk_emb is not None:
+            return True
+        self._apply_reference(reference)
+        return True
+
+    def warmup(self, lang: str) -> None:
+        t0 = time.time()
+        try:
+            code = XTTS_LANG_CODES.get(lang, lang or "es")
+            for _chunk in self.model.inference_stream(
+                    "Hola, ¿qué tal?", code, self.gpt_latent, self.spk_emb,
+                    stream_chunk_size=self._stream_chunk,
+                    overlap_wav_len=2048,
+                    temperature=0.75, top_p=0.86, top_k=50,
+                    speed=1.0, repetition_penalty=10.0):
+                break
+        finally:
+            self.warmup_ms = int((time.time() - t0) * 1000)
+
+    def stream(self, text: str, lang: str, params: dict | None = None
+               ) -> Iterator[np.ndarray]:
+        if not self.loaded:
+            raise RuntimeError("XTTS-v2 не загружен")
+        code = XTTS_LANG_CODES.get(lang, lang or "es")
+        kwargs = dict(params or {})
+        t0 = time.time()
+        first = None
+        produced = 0
+        for chunk in self.model.inference_stream(
+                text, code, self.gpt_latent, self.spk_emb,
+                stream_chunk_size=self._stream_chunk,
+                overlap_wav_len=2048, **kwargs):
+            audio = chunk.detach().cpu().numpy().astype(np.float32)
+            if first is None:
+                first = int((time.time() - t0) * 1000)
+            produced += len(audio)
+            yield audio
+        self.last_first_chunk_ms = first or int((time.time() - t0) * 1000)
+        self.last_synth_ms = int((time.time() - t0) * 1000)
+        self.last_audio_seconds = produced / float(self.sample_rate)
+
+    def _release(self) -> None:
+        self.gpt_latent = None
+        self.spk_emb = None
+        super()._release()
+
+
+# ---------------------------------------------------------------------------
+# Qwen3-TTS
+# ---------------------------------------------------------------------------
+
+class QwenBackend(TtsBackend):
+    """Qwen3-TTS Base: клон голоса через общий промпт.
+
+    Официальный API: `Qwen3TTSModel.generate_voice_clone`. Если рядом с
+    reference есть текст (`reference.txt`), используется точный режим;
+    иначе — `x_vector_only_mode` (только эмбеддинг говорящего).
+    """
+
+    kind = "qwen"
+
+    def __init__(self, engine_id: str) -> None:
+        super().__init__(engine_id)
+        self._prompt = None
+        self._device = "cuda"
+        # В qwen-tts 0.1.1 публичного потокового API нет: generate_voice_clone
+        # возвращает готовый массив, поэтому отдаём его кусками по 0,5 с.
+        self._supports_stream = False
+
+    def load(self, reference: str, device: str = "cuda") -> None:
+        try:
+            from qwen_tts import Qwen3TTSModel
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(
+                "пакет qwen-tts не установлен в окружении движка: "
+                f"{type(exc).__name__}: {exc}") from exc
+        import torch
+
+        t0 = time.time()
+        self._device = device
+        use_cuda = device != "cpu" and torch.cuda.is_available()
+        dtype = torch.bfloat16 if use_cuda else torch.float32
+        repo = self.spec["repo"]
+        local = hf_snapshot(repo)
+        kwargs = {"device_map": "cuda:0" if use_cuda else "cpu", "dtype": dtype}
+        try:
+            self.model = Qwen3TTSModel.from_pretrained(local or repo, **kwargs)
+        except TypeError:
+            kwargs.pop("device_map", None)
+            self.model = Qwen3TTSModel.from_pretrained(local or repo, **kwargs)
+        prepared = prepare_reference(reference, self.id)
+        self._apply_prompt(prepared)
+        self.load_ms = int((time.time() - t0) * 1000)
+        self._loaded = True
+
+    def _apply_prompt(self, prepared: dict) -> None:
+        text = prepared.get("text") or ""
+        kwargs = {
+            "ref_audio": prepared["path"],
+            "x_vector_only_mode": not bool(text),
+        }
+        if text:
+            kwargs["ref_text"] = text
+        try:
+            self._prompt = self.model.create_voice_clone_prompt(**kwargs)
+        except TypeError:
+            # В старых сборках пакета аргумента x_vector_only_mode нет.
+            kwargs.pop("x_vector_only_mode", None)
+            if not text:
+                raise RuntimeError(
+                    "Qwen3-TTS требует текст образца: положите "
+                    "reference.txt рядом с reference.wav")
+            self._prompt = self.model.create_voice_clone_prompt(**kwargs)
+        self.reference = prepared["path"]
+        self.reference_sig = _ref_sig(prepared["path"])
+        self.reference_seconds = prepared.get("seconds") or 0.0
+        self.reference_text = text
+
+    def set_reference(self, reference: str) -> bool:
+        try:
+            prepared = prepare_reference(reference, self.id)
+            self._apply_prompt(prepared)
+            return True
+        except Exception:
+            return False
+
+    def warmup(self, lang: str) -> None:
+        code = QWEN_LANGS.get(lang)
+        if not code:
+            return
+        t0 = time.time()
+        try:
+            for _ in self.stream("Hola, ¿qué tal?", lang,
+                                 {"temperature": 0.7, "top_p": 0.9}):
+                break
+        except Exception:
+            pass
+        finally:
+            self.warmup_ms = int((time.time() - t0) * 1000)
+
+    def stream(self, text: str, lang: str, params: dict | None = None
+               ) -> Iterator[np.ndarray]:
+        if not self.loaded or self._prompt is None:
+            raise RuntimeError(f"{self.title} не загружен")
+        code = QWEN_LANGS.get(lang)
+        if not code:
+            raise RuntimeError(
+                f"{self.title} не поддерживает язык «{lang}»: доступны "
+                + ", ".join(sorted(QWEN_LANGS)))
+        kwargs = _qwen_params(params)
+        t0 = time.time()
+        first = None
+        produced = 0
+        # Официальный API поддерживает потоковую генерацию. Флаг `stream`
+        # появился в определённой версии пакета, поэтому проверяем его
+        # один раз и при отсутствии откатываемся на целый синтез.
+        streamed = False
+        if self._supports_stream is not False:
+            try:
+                chunks = self.model.generate_voice_clone(
+                    text=text, language=code, voice_clone_prompt=self._prompt,
+                    stream=True, **kwargs)
+                if hasattr(chunks, "__iter__") and not isinstance(chunks, tuple):
+                    streamed = True
+                    self._supports_stream = True
+                    for item in chunks:
+                        audio = _as_audio(item)
+                        if audio is None:
+                            continue
+                        if first is None:
+                            first = int((time.time() - t0) * 1000)
+                        produced += len(audio)
+                        yield audio
+            except TypeError:
+                self._supports_stream = False
+            except Exception:
+                self._supports_stream = False
+        if not streamed:
+            wavs, sr = self.model.generate_voice_clone(
+                text=text, language=code, voice_clone_prompt=self._prompt,
+                **kwargs)
+            audio = _as_audio((wavs[0] if isinstance(wavs, (list, tuple))
+                               else wavs))
+            if audio is not None:
+                audio = _resample(audio, int(sr or self.sample_rate),
+                                  self.sample_rate)
+                # Отдаём кусками по 0,5 с, чтобы существующая очередь
+                # аудиочанков работала одинаково для обоих движков.
+                step = max(1, int(self.sample_rate * 0.5))
+                first = int((time.time() - t0) * 1000)
+                for start in range(0, len(audio), step):
+                    part = audio[start:start + step]
+                    produced += len(part)
+                    yield part
+        self.last_first_chunk_ms = first or int((time.time() - t0) * 1000)
+        self.last_synth_ms = int((time.time() - t0) * 1000)
+        self.last_audio_seconds = produced / float(self.sample_rate)
+
+    def _release(self) -> None:
+        self._prompt = None
+        super()._release()
+
+
+def _qwen_params(params: dict | None) -> dict:
+    """Оставить только параметры, которые понимает Qwen/Transformers."""
+    out: dict = {}
+    for key in ("temperature", "top_p", "top_k", "repetition_penalty",
+                "max_new_tokens"):
+        if params and params.get(key) is not None:
+            out[key] = params[key]
+    return out
+
+
+def _as_audio(item) -> np.ndarray | None:
+    """Достать numpy-массив из ответа Qwen (ndarray/tuple/tensor)."""
+    if item is None:
+        return None
+    if isinstance(item, tuple):
+        for part in item:
+            audio = _as_audio(part)
+            if audio is not None:
+                return audio
+        return None
+    if hasattr(item, "detach"):
+        item = item.detach().cpu().numpy()
+    audio = np.asarray(item, dtype=np.float32).reshape(-1)
+    return audio if audio.size else None
+
+
+# ---------------------------------------------------------------------------
+# ZONOS3-Mini (Zyphra, HF-сборка для transformers)
+# ---------------------------------------------------------------------------
+
+class Zonos3Backend(TtsBackend):
+    """ZONOS3-Mini: клон по speaker-эмбеддингу, 44,1 кГц на выходе.
+
+    HF-сборка (`Zyphra/ZONOS3-Mini-hf`) грузится без отдельного рантайма:
+    AutoModel + trust_remote_code, только torch и transformers. Потокового
+    декода в ней нет, поэтому фраза синтезируется целиком, ресемплится в
+    24 кГц (общий формат движка) и отдаётся кусками по 0,5 с.
+    """
+
+    kind = "zonos3"
+
+    def __init__(self) -> None:
+        super().__init__("zonos3-mini")
+        self._emb = None
+        self._device = "cuda"
+        self.sample_rate = SAMPLE_RATE
+
+    def load(self, reference: str, device: str = "cuda") -> None:
+        import torch
+        from transformers import AutoModel
+
+        t0 = time.time()
+        self._device = "cuda" if device != "cpu" and torch.cuda.is_available() \
+            else "cpu"
+        path = hf_snapshot(self.spec["repo"]) or self.spec["repo"]
+        dtype = torch.bfloat16 if self._device == "cuda" else torch.float32
+        try:
+            model = AutoModel.from_pretrained(path, trust_remote_code=True,
+                                              dtype=dtype)
+        except TypeError:
+            model = AutoModel.from_pretrained(path, trust_remote_code=True,
+                                              torch_dtype=dtype)
+        model = model.to(self._device)
+        model.eval()
+        self.model = model
+        self._apply_reference(reference)
+        self.load_ms = int((time.time() - t0) * 1000)
+        self._loaded = True
+
+    def _apply_reference(self, reference: str) -> None:
+        import soundfile as sf
+        import torch
+
+        prepared = prepare_reference(reference, self.id, max_seconds=30.0)
+        wav, sr = sf.read(prepared["path"], dtype="float32", always_2d=True)
+        self._emb = self.model.embed_speaker(
+            torch.from_numpy(wav.T.copy()), int(sr))
+        self.reference = prepared["path"]
+        self.reference_sig = _ref_sig(prepared["path"])
+        self.reference_seconds = prepared["seconds"]
+        self.reference_text = prepared.get("text") or ""
+
+    def set_reference(self, reference: str) -> bool:
+        try:
+            self._apply_reference(reference)
+            return True
+        except Exception:
+            return False
+
+    def _code(self, lang: str) -> str:
+        code = ZONOS3_LANGS.get(lang or "")
+        if not code:
+            raise RuntimeError(
+                f"{self.title} не поддерживает язык «{lang}»: доступны "
+                + ", ".join(sorted(ZONOS3_LANGS)))
+        return code
+
+    def warmup(self, lang: str) -> None:
+        if not self.loaded:
+            return
+        t0 = time.time()
+        try:
+            try:
+                self.model.generate("Hola, ¿qué tal?",
+                                    speaker_embedding=self._emb,
+                                    language=self._code(lang), seed=0,
+                                    max_new_frames=40)
+            except Exception:  # noqa: BLE001
+                self.model.generate("Hola.", speaker_embedding=self._emb,
+                                    language="es", seed=0)
+        finally:
+            self.warmup_ms = int((time.time() - t0) * 1000)
+
+    def stream(self, text: str, lang: str, params: dict | None = None
+               ) -> Iterator[np.ndarray]:
+        if not self.loaded or self._emb is None:
+            raise RuntimeError(f"{self.title} не загружен")
+        kwargs = _zonos_params(params)
+        t0 = time.time()
+        out = self.model.generate(text, speaker_embedding=self._emb,
+                                  language=self._code(lang), **kwargs)
+        first = int((time.time() - t0) * 1000)
+        audio = np.asarray(out.waveform.detach().cpu(), dtype=np.float32)
+        audio = audio.reshape(-1)
+        audio = _resample_hq(audio, int(out.sampling_rate or 44100),
+                             SAMPLE_RATE)
+        produced = 0
+        for part in _chunks(audio):
+            produced += len(part)
+            yield part
+        self.last_first_chunk_ms = first
+        self.last_synth_ms = int((time.time() - t0) * 1000)
+        self.last_audio_seconds = produced / float(SAMPLE_RATE)
+
+    def _release(self) -> None:
+        self._emb = None
+        super()._release()
+
+
+def _zonos_params(params: dict | None) -> dict:
+    """Параметры Auraloom -> аргументы generate ZONOS3."""
+    out: dict = {}
+    mapping = {
+        "temperature": "temperature",
+        "top_p": "top_p",
+        "top_k": "topk",
+        "min_p": "min_p",
+        "repetition_penalty": "repetition_penalty",
+        "repetition_window": "repetition_window",
+    }
+    for src, dst in mapping.items():
+        value = (params or {}).get(src)
+        if value is not None:
+            out[dst] = value
+    # seed не фиксируем: у каждой фразы своя выборка, иначе речь звучит
+    # одинаково (и повторяет интонацию предыдущей фразы).
+    return out
+
+
+# ---------------------------------------------------------------------------
+# MOSS-TTS-Realtime (OpenMOSS)
+# ---------------------------------------------------------------------------
+
+def _moss_repo_dir() -> str:
+    """Папка пакета MOSS-TTS (та, где лежит moss_tts_realtime/).
+
+    Официального wheel нет: модель ставится из GitHub OpenMOSS/MOSS-TTS.
+    Ищем по AURALOOM_MOSS_TTS_DIR и типовым местам, ничего не качая.
+    """
+    candidates = []
+    env = os.environ.get("AURALOOM_MOSS_TTS_DIR")
+    if env:
+        candidates.append(env)
+    local = os.environ.get("LOCALAPPDATA")
+    here = os.path.dirname(os.path.abspath(__file__))
+    if local:
+        candidates.append(os.path.join(local, "Auraloom", "models", "MOSS-TTS"))
+    candidates.append(os.path.join(os.path.dirname(here), "models", "MOSS-TTS"))
+    home = os.path.expanduser("~")
+    candidates.extend([os.path.join(home, "MOSS-TTS"),
+                       os.path.join(home, "Downloads", "MOSS-TTS")])
+    for path in candidates:
+        if path and os.path.isfile(os.path.join(path, "moss_tts_realtime",
+                                                "inferencer.py")):
+            return path
+    raise RuntimeError(
+        "MOSS-TTS-Realtime: не найден пакет из GitHub OpenMOSS/MOSS-TTS. "
+        "Склонируйте репозиторий и укажите путь в AURALOOM_MOSS_TTS_DIR "
+        "(например C:\\MOSS-TTS) или положите его в "
+        "%LOCALAPPDATA%\\Auraloom\\models\\MOSS-TTS")
+
+
+class MossRealtimeBackend(TtsBackend):
+    """MOSS-TTS-Realtime через отдельный процесс-воркер.
+
+    Модели нужен transformers 5.0, а движок живёт на 4.57 (XTTS/Qwen).
+    Поэтому модель и кодек загружает `tools/moss_tts_worker.py` со своим
+    `PYTHONPATH` (папка `moss-py`), а адаптер общается с ним по JSON-строкам.
+    Для движка это обычный backend: load/stream/unload и горячая замена.
+    """
+
+    kind = "moss"
+
+    def __init__(self) -> None:
+        super().__init__("moss-tts-realtime")
+        self._proc = None
+        self._log = None
+        self._q: "queue.Queue" = queue.Queue()
+        self._vram_mb = 0.0
+        self._device = "cuda"
+
+    # -- процесс -----------------------------------------------------------
+    @staticmethod
+    def _py_dir() -> str:
+        """Папка с transformers 5 (pip install --target)."""
+        env = os.environ.get("AURALOOM_MOSS_PY")
+        if env:
+            return env
+        local = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+        return os.path.join(local, "Auraloom", "moss-py")
+
+    def _read_loop(self, proc: subprocess.Popen) -> None:
+        try:
+            for line in proc.stdout or []:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    self._q.put(json.loads(line))
+                except Exception:  # noqa: BLE001
+                    self._q.put({"event": "error", "message": line[:500]})
+        finally:
+            self._q.put(None)
+
+    def _next(self, timeout: float) -> dict:
+        try:
+            item = self._q.get(timeout=timeout)
+        except queue.Empty:
+            raise RuntimeError(
+                f"{self.title}: воркер не ответил за {int(timeout)} с") \
+                from None
+        if item is None:
+            raise RuntimeError(
+                f"{self.title}: воркер завершился. Лог: "
+                f"{getattr(self._log, 'name', '—')}")
+        return item
+
+    def _send(self, msg: dict) -> None:
+        if self._proc is None or self._proc.stdin is None:
+            raise RuntimeError(f"{self.title}: воркер не запущен")
+        self._proc.stdin.write(json.dumps(msg, ensure_ascii=False) + "\n")
+        self._proc.stdin.flush()
+
+    # -- контракт ----------------------------------------------------------
+    def load(self, reference: str, device: str = "cuda") -> None:
+        import torch
+
+        t0 = time.time()
+        root = _moss_repo_dir()
+        py_dir = self._py_dir()
+        if not os.path.isdir(os.path.join(py_dir, "transformers")):
+            raise RuntimeError(
+                "MOSS-TTS-Realtime: нет transformers 5 в "
+                f"{py_dir}. Установите его отдельно от движка: "
+                f"pip install --target {py_dir} transformers==5.0.0 "
+                "(или задайте AURALOOM_MOSS_PY)")
+        prepared = prepare_reference(reference, self.id, max_seconds=30.0)
+        self.reference = prepared["path"]
+        self.reference_sig = _ref_sig(prepared["path"])
+        self.reference_seconds = prepared["seconds"]
+        self.reference_text = prepared.get("text") or ""
+
+        repo = hf_snapshot(self.spec["repo"]) or self.spec["repo"]
+        codec_repo = (self.spec.get("extra_repos") or [""])[0]
+        codec_path = hf_snapshot(codec_repo) or codec_repo
+        worker = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              "moss_tts_worker.py")
+        logs = os.path.join(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))), "logs")
+        os.makedirs(logs, exist_ok=True)
+        self._log = open(os.path.join(logs, "moss_tts.log"), "a",
+                         encoding="utf-8")
+        env = os.environ.copy()
+        old = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = py_dir + (os.pathsep + old if old else "")
+        use_cuda = device != "cpu" and torch.cuda.is_available()
+        self._device = "cuda" if use_cuda else "cpu"
+        self._proc = subprocess.Popen(
+            [sys.executable, worker, "--root", root, "--model", repo,
+             "--codec", codec_path, "--reference", prepared["path"],
+             "--device", "cuda" if use_cuda else "cpu"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=self._log, text=True, encoding="utf-8", bufsize=1,
+            env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self._q = queue.Queue()
+        threading.Thread(target=self._read_loop, args=(self._proc,),
+                         daemon=True).start()
+        ready = self._next(900)
+        if ready.get("event") != "ready":
+            self._stop()
+            raise RuntimeError(
+                f"{self.title}: воркер не загрузился: "
+                f"{ready.get('message', ready)}")
+        self._vram_mb = float(ready.get("vram_mb") or 0)
+        self.model = True   # веса живут в воркере
+        self.load_ms = int((time.time() - t0) * 1000)
+        self._loaded = True
+
+    def set_reference(self, reference: str) -> bool:
+        try:
+            prepared = prepare_reference(reference, self.id, max_seconds=30.0)
+            self.reference = prepared["path"]
+            self.reference_sig = _ref_sig(prepared["path"])
+            self.reference_seconds = prepared["seconds"]
+            self.reference_text = prepared.get("text") or ""
+            # Путь образца передаётся с каждой фразой: перезапуск не нужен.
+            return True
+        except Exception:
+            return False
+
+    def warmup(self, lang: str) -> None:
+        if not self.loaded:
+            return
+        t0 = time.time()
+        try:
+            self._send({"cmd": "speak", "text": "Hola.",
+                        "max_length": 80})
+            ev = self._next(600)
+            if ev.get("event") == "error":
+                raise RuntimeError(ev.get("message", ""))
+        except Exception:
+            pass
+        finally:
+            self.warmup_ms = int((time.time() - t0) * 1000)
+
+    def stream(self, text: str, lang: str, params: dict | None = None
+               ) -> Iterator[np.ndarray]:
+        if not self.loaded:
+            raise RuntimeError(f"{self.title} не загружен")
+        if lang not in MOSS_LANGS:
+            raise RuntimeError(
+                f"{self.title} не поддерживает язык «{lang}»: доступны "
+                + ", ".join(sorted(MOSS_LANGS)))
+        p = params or {}
+        msg = {"cmd": "speak", "text": text, "reference": self.reference}
+        for key in ("temperature", "top_p", "top_k", "repetition_penalty"):
+            if p.get(key) is not None:
+                msg[key] = p[key]
+        self._send(msg)
+        ev = self._next(600)
+        if ev.get("event") != "audio":
+            raise RuntimeError(f"{self.title}: {ev.get('message', ev)}")
+        pcm = np.frombuffer(base64.b64decode(ev.get("pcm") or ""),
+                            dtype=np.int16)
+        audio = pcm.astype(np.float32) / 32768.0
+        self.last_synth_ms = int(ev.get("ms") or 0)
+        self.last_audio_seconds = float(ev.get("audio_seconds") or 0)
+        self.last_first_chunk_ms = self.last_synth_ms
+        for part in _chunks(audio):
+            yield part
+
+    def stats(self) -> dict:
+        data = super().stats()
+        data.update({"vram_mb": round(self._vram_mb, 1),
+                     "vram_allocated_mb": round(self._vram_mb, 1),
+                     "worker_pid": (self._proc.pid if self._proc else 0)})
+        return data
+
+    def _stop(self) -> None:
+        proc, self._proc = self._proc, None
+        self._vram_mb = 0.0
+        if proc is None:
+            return
+        try:
+            if proc.stdin:
+                proc.stdin.write('{"cmd": "quit"}\n')
+                proc.stdin.flush()
+            proc.wait(timeout=8)
+        except Exception:
+            try:
+                proc.terminate()
+                proc.wait(timeout=8)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+        if self._log is not None:
+            try:
+                self._log.close()
+            except Exception:
+                pass
+            self._log = None
+
+    def _release(self) -> None:
+        self._stop()
+        super()._release()
+
+
+# ---------------------------------------------------------------------------
+# Фабрика
+# ---------------------------------------------------------------------------
+
+def create(engine_id: str) -> TtsBackend:
+    spec = engine_spec(engine_id)
+    if policy is not None and not policy.engine_allowed(
+            engine_id, os.environ.get("AURALOOM_WORKSPACE")):
+        raise PermissionError(policy.blocked_reason(
+            engine_id, os.environ.get("AURALOOM_WORKSPACE")) or
+            f"движок {engine_id} запрещён лицензионной политикой")
+    if spec["kind"] == "xtts":
+        return XttsBackend()
+    if spec["kind"] == "qwen":
+        return QwenBackend(engine_id)
+    if spec["kind"] == "zonos3":
+        return Zonos3Backend()
+    if spec["kind"] == "moss":
+        return MossRealtimeBackend()
+    raise RuntimeError(f"движок {engine_id} не реализован")
