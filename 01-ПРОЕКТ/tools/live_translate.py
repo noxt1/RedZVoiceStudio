@@ -34,6 +34,7 @@ import queue
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -657,18 +658,32 @@ def _download_script() -> str:
                         "download_model.py")
 
 
-def _pump_lines(stream, sink) -> None:
-    """Читать поток построчно до EOF, не блокируя родителя."""
+def _read_new_lines(path: str, offset: int):
+    """Прочитать новые строки файла с позиции offset: (новая позиция, события)."""
+    events = []
     try:
-        for line in stream:
-            sink((line or "").rstrip("\r\n"))
-    except Exception:  # noqa: BLE001 — поток мог закрыться
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            fh.seek(offset)
+            for line in fh:
+                if not line.endswith(chr(10)):
+                    break            # недописанная строка — прочитаем позже
+                parsed = _parse_download_line(line)
+                if parsed:
+                    events.append(parsed)
+            offset = fh.tell()
+    except OSError:
         pass
-    finally:
-        try:
-            stream.close()
-        except Exception:  # noqa: BLE001
-            pass
+    return offset, events
+
+
+def _tail_text(path: str, limit: int = 400) -> str:
+    """Последняя непустая строка stderr загрузчика (для сообщения об ошибке)."""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            lines = [line.strip() for line in fh if line.strip()]
+    except OSError:
+        return ""
+    return lines[-1][:limit] if lines else ""
 
 
 def _parse_download_line(line: str):
@@ -1475,99 +1490,95 @@ class Engine:
             hub = ""
         if hub:
             argv += ["--cache-dir", hub]
+        # Вывод загрузчика идёт в файлы, а не в pipe. Pipe-вариант дважды
+        # подводил: незакрытый stderr блокировал ребёнка на 64 КБ полос
+        # tqdm, а при запуске движка с pipe-овым stdin/stdout прогресс
+        # вообще не доходил до родителя. Файл читается с текущей позиции,
+        # поэтому ни GUI, ни IPC не блокируются.
+        stamp = f"{os.getpid()}_{abs(hash((repo, request))) % 10 ** 8}"
+        out_path = os.path.join(tempfile.gettempdir(),
+                                f"auraloom_dl_{stamp}.jsonl")
+        err_path = os.path.join(tempfile.gettempdir(),
+                                f"auraloom_dl_{stamp}.err")
+        out_pos = 0
+        total_mb = float(expected or 0)
+        last_emit = 0.0
         try:
-            proc = subprocess.Popen(
-                argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                text=True, encoding="utf-8", errors="replace", bufsize=1,
-                creationflags=flags, env=env)
+            with open(out_path, "w", encoding="utf-8") as out_fh,                     open(err_path, "w", encoding="utf-8") as err_fh:
+                proc = subprocess.Popen(argv, stdout=out_fh, stderr=err_fh,
+                                        stdin=subprocess.DEVNULL,
+                                        creationflags=flags, env=env)
+                while proc.poll() is None:
+                    if request in self._cancel_requests:
+                        self._cancel_requests.discard(request)
+                        self._download_cancelled.add(request)
+                        _terminate_proc(proc)
+                        log(f"[engine] загрузка {repo} отменена")
+                        emit({"event": "download", "request": request,
+                              "id": repo, "state": "CANCELLED",
+                              "percent": 0, "label": label})
+                        return False
+                    out_pos, events = _read_new_lines(out_path, out_pos)
+                    for event in events:
+                        kind = event.get("event")
+                        if kind == "total":
+                            total = float(event.get("total_bytes") or 0)
+                            if total:
+                                total_mb = round(total / (1024.0 * 1024.0), 1)
+                        elif kind == "progress":
+                            total_mb = float(event.get("total_mb")
+                                             or total_mb or 0)
+                            emit({"event": "download", "request": request,
+                                  "id": repo, "state": "DOWNLOADING",
+                                  "percent": int(event.get("percent") or 0),
+                                  "mb": float(event.get("mb") or 0),
+                                  "expected_mb": total_mb, "label": label})
+                            last_emit = time.time()
+                    if time.time() - last_emit >= 1.0:
+                        cur = mreg.disk_size_mb(repo) if mreg else 0.0
+                        pct = (int(min(99, cur * 100.0 / total_mb))
+                               if total_mb else 0)
+                        emit({"event": "download", "request": request,
+                              "id": repo, "state": "DOWNLOADING",
+                              "percent": pct, "mb": round(cur, 1),
+                              "expected_mb": total_mb, "label": label})
+                        last_emit = time.time()
+                    time.sleep(0.2)
+            returncode = proc.returncode
+            _out_pos, events = _read_new_lines(out_path, out_pos)
+            # Последние строки могли появиться между опросом и выходом:
+            # показываем финальный измеренный объём, прежде чем «установка».
+            last = None
+            for event in events:
+                if event.get("event") == "progress":
+                    total_mb = float(event.get("total_mb") or total_mb or 0)
+                    last = event
+            if last is not None:
+                emit({"event": "download", "request": request, "id": repo,
+                      "state": "DOWNLOADING",
+                      "percent": int(last.get("percent") or 0),
+                      "mb": float(last.get("mb") or 0),
+                      "expected_mb": total_mb, "label": label})
+            if returncode != 0:
+                msg = _tail_text(err_path) or "неизвестная ошибка"
+                log(f"[engine] {repo} не скачалась: {msg}")
+                emit({"event": "download", "request": request, "id": repo,
+                      "state": "ERROR", "percent": 0, "label": label,
+                      "message": msg[:300]})
+                return False
         except Exception as exc:  # noqa: BLE001
             self._download_ids.discard(repo)
             emit({"event": "download", "request": request, "id": repo,
                   "state": "ERROR", "label": label,
                   "message": f"{type(exc).__name__}: {exc}"})
             return False
-        # stdout и stderr читаются сразу и параллельно. Раньше оба pipe
-        # читались только после выхода: на большой модели буфер stderr
-        # (64 КБ полос tqdm) заполнялся, ребёнок вставал на записи, а
-        # движок вечно ждал его завершения — «загрузка не начинается».
-        lines: "queue.Queue" = queue.Queue()
-        err_tail: "deque" = deque(maxlen=20)
-        pumps = [
-            threading.Thread(target=_pump_lines, args=(proc.stdout, lines.put),
-                             daemon=True),
-            threading.Thread(target=_pump_lines, args=(proc.stderr, err_tail.append),
-                             daemon=True),
-        ]
-        for thread in pumps:
-            thread.start()
-        total_mb = float(expected or 0)
-        last_emit = 0.0
-        while proc.poll() is None:
-            if request in self._cancel_requests:
-                self._cancel_requests.discard(request)
-                self._download_cancelled.add(request)
-                _terminate_proc(proc)
-                for thread in pumps:
-                    thread.join(timeout=2)
-                self._download_ids.discard(repo)
-                log(f"[engine] загрузка {repo} отменена")
-                emit({"event": "download", "request": request, "id": repo,
-                      "state": "CANCELLED", "percent": 0, "label": label})
-                return False
-            try:
-                line = lines.get(timeout=0.4)
-            except queue.Empty:
-                line = None
-            while line is not None:
-                event = _parse_download_line(line)
-                if event:
-                    kind = event.get("event")
-                    if kind == "total":
-                        total = float(event.get("total_bytes") or 0)
-                        if total:
-                            total_mb = round(total / (1024.0 * 1024.0), 1)
-                    elif kind == "progress":
-                        total_mb = float(event.get("total_mb") or total_mb or 0)
-                        emit({"event": "download", "request": request,
-                              "id": repo, "state": "DOWNLOADING",
-                              "percent": int(event.get("percent") or 0),
-                              "mb": float(event.get("mb") or 0),
-                              "expected_mb": total_mb, "label": label})
-                        last_emit = time.time()
+        finally:
+            for path in (out_path, err_path):
                 try:
-                    line = lines.get_nowait()
-                except queue.Empty:
-                    line = None
-            # Страховка: если загрузчик молчит, объём всё равно растёт —
-            # показываем фактические мегабайты из кэша.
-            if time.time() - last_emit >= 1.0:
-                cur = mreg.disk_size_mb(repo) if mreg else 0.0
-                pct = int(min(99, cur * 100.0 / total_mb)) if total_mb else 0
-                emit({"event": "download", "request": request, "id": repo,
-                      "state": "DOWNLOADING", "percent": pct,
-                      "mb": round(cur, 1), "expected_mb": total_mb,
-                      "label": label})
-                last_emit = time.time()
-        returncode = proc.returncode
-        for thread in pumps:
-            thread.join(timeout=3)
-        while True:
-            try:
-                leftover = lines.get_nowait()
-            except queue.Empty:
-                break
-            event = _parse_download_line(leftover)
-            if event and event.get("event") == "progress":
-                total_mb = float(event.get("total_mb") or total_mb or 0)
+                    os.remove(path)
+                except OSError:
+                    pass
         self._download_ids.discard(repo)
-        if returncode != 0:
-            msg = [line for line in err_tail if line.strip()]
-            msg = msg[-1] if msg else "неизвестная ошибка"
-            log(f"[engine] {repo} не скачалась: {msg}")
-            emit({"event": "download", "request": request, "id": repo,
-                  "state": "ERROR", "percent": 0, "label": label,
-                  "message": msg[:300]})
-            return False
         emit({"event": "download", "request": request, "id": repo,
               "state": "INSTALLING", "percent": 100,
               "expected_mb": total_mb, "label": label})
