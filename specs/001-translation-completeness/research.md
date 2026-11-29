@@ -117,6 +117,22 @@ ES (1): ¡Estoy bien!
 - Контрольный набор `tools/fixtures/mt_cases.json` (10 записей, 29 предложений):
   `TranslationCompletenessTest` даёт 10/10 записей с полнотой ≥ 90%.
 
+## Повторная проверка 2026-11-29
+
+Всё на закоммиченном состоянии (`7ae2e79`), машина разработчика, HF-кэш тёплый.
+
+| Проверка | Результат |
+|---|---|
+| `tests.test_translation_completeness` + `test_mt_quality` + `test_mt_cache_glossary` (интерпретатор движка, настоящие модели) | **31 тест, OK**, 12.4 с; контрольный набор 10/10 |
+| `unittest discover -s tests` (`C:\Python314`, PySide6 есть, torch нет) | 278 тестов, 14.1 с: **4 падения, 1 ошибка, 1 пропуск** — только известные устаревшие `test_phrase_context` ×2, `test_realtime_pipeline` ×2, `test_protocol_report`; тест набора пропущен без torch |
+| `app/qtapp/test_launch.py` offscreen | окно создано, **QML OK** (1600×960) |
+| Сквозной прогон кодом из бандла (`_internal/tools/live_translate.py`) | READY 17.3 с, ASR 806 мс, MT 128 мс, **3/3**, `partial=False` |
+| `tools/ci_release_gate.py` | **PASS 4/4**, проверено 59 470 файлов, XTTS-весов нет |
+
+Тест `TranslationCompletenessTest` на этом Python пропускается (нет torch) — поэтому
+набор проверялся дважды: здесь с пропуском, в первом прогоне — интерпретатором
+движка с реальным переводом 10 записей.
+
 ### Бандл (T017)
 
 `Auraloom.exe` пересобран, движок снова рядом (56 031 файл, 5.46 ГБ,
