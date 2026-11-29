@@ -99,7 +99,8 @@ def main() -> int:
     tts_info: dict[str, str] = {}
 
     def on_text(ru: str, es: str, tone: str = "",
-                partial: bool = False) -> None:
+                partial: bool = False, translated: int = 0,
+                total: int = 0) -> None:
         if ru.strip():
             marks.setdefault("text", time.time())
 

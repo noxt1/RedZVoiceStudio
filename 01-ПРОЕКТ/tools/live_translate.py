@@ -77,12 +77,31 @@ except Exception:  # noqa: BLE001
 
 
 _SENTENCE_END = re.compile(r"[.!?…]+[»”\"')\]]*(?=\s|$)")
-_SPLIT_MAX_PARTS = 6
+# Строк модели за один вызов generate(). Это НЕ предел длины реплики:
+# длинная реплика уходит несколькими батчами (11 предложений — 6+5).
+MAX_BATCH_SIZE = 6
 # Точки в сокращениях — не конец предложения. Держим их заменителем,
-# чтобы нарезка не резала «т.е.» посередине.
+# чтобы нарезка не резала «т.е.» или «Mr. Smith» посередине.
 _ABBREV = re.compile(
-    r"\b(т\.е\.|т\.д\.|т\.п\.|т\.к\.|т\.н\.|т\.ч\.|др\.|г\.|ул\.|им\.|см\.)")
+    r"\b(т\.е\.|т\.д\.|т\.п\.|т\.к\.|т\.н\.|т\.ч\.|др\.|г\.|ул\.|им\.|см\.|"
+    r"Mr\.|Mrs\.|Ms\.|Dr\.|Prof\.|St\.|Jr\.|Sr\.|vs\.|etc\.|e\.g\.|i\.e\.)",
+    re.IGNORECASE)
+# Инициалы: «А. С. Пушкин» — точка после одиночной буквы не граница.
+_INITIAL = re.compile(r"(?<![\wА-Яа-яЁё])([А-ЯЁA-Z])\.(?=\s*[А-ЯЁA-Z])")
 _DOT_HOLD = "\u2024"
+# Кавычки: внутри парной кавычки предложение не заканчивается.
+_QUOTE_OPEN = "«„“"
+_QUOTE_CLOSE = "»”"
+
+
+def _quote_depth(text: str, depth: int) -> int:
+    """Глубина парных кавычек после прочтения куска текста."""
+    for ch in text:
+        if ch in _QUOTE_CLOSE:
+            depth = max(0, depth - 1)
+        elif ch in _QUOTE_OPEN:
+            depth += 1
+    return depth
 
 
 def split_sentences(text: str) -> list[str]:
@@ -93,26 +112,30 @@ def split_sentences(text: str) -> list[str]:
     хорошо!» превращалось в одно предложение.
 
     Границы — `. ! ? …`; закрывающие кавычки и скобки остаются с
-    предложением, точки в сокращениях («т.е.», «др.») границей не
-    считаются.
+    предложением, точки в сокращениях («т.е.», «Mr.», «3.14») и после
+    инициалов границей не считаются, внутри парных кавычек предложение
+    не режется.
 
     Короткие предложения НЕ приклеиваются к соседям, хотя план это
-    допускал. Замер на наборе 28.11 показал, что склейка возвращает
-    тот же баг: «Сегодня жарко. Давай поедем к реке.» снова уходит во
-    фрагмент из двух предложений, и модель теряет второе — 5 записей
-    из 10 на контрольном наборе. Одно предложение — одна строка батча.
-
-    Частей не больше шести: длинный хвост склеивается в последнюю
-    часть, чтобы батч не рос без пользы.
+    допускал: замер 28.11 показал, что склейка возвращает тот же баг.
+    Одно предложение — одна строка батча. Число предложений в реплике
+    не ограничивается: лимит касается только размера батча модели.
     """
     src = (text or "").strip()
     if not src:
         return []
     src = _ABBREV.sub(
         lambda m: m.group(0).replace(".", _DOT_HOLD), src)
+    src = _INITIAL.sub(lambda m: m.group(1) + _DOT_HOLD, src)
     parts: list[str] = []
     start = 0
+    cursor = 0
+    depth = 0
     for m in _SENTENCE_END.finditer(src):
+        depth = _quote_depth(src[cursor:m.start()], depth)
+        cursor = m.start()
+        if depth > 0:
+            continue
         chunk = src[start:m.end()].strip()
         if chunk:
             parts.append(chunk)
@@ -120,34 +143,24 @@ def split_sentences(text: str) -> list[str]:
     tail = src[start:].strip()
     if tail:
         parts.append(tail)
-
-    if len(parts) > _SPLIT_MAX_PARTS:
-        head = parts[:_SPLIT_MAX_PARTS - 1]
-        head.append(" ".join(parts[_SPLIT_MAX_PARTS - 1:]))
-        parts = head
     return [part.replace(_DOT_HOLD, ".") for part in parts]
 
 
 def join_translations(parts: list[str]) -> str:
-    """Склеить переводы фрагментов в одну реплику без соседних повторов.
+    """Склеить переводы фрагментов в одну реплику.
 
-    Дубль появляется, если ASR отдал одну и ту же фразу дважды — пауза
-    разрезала запись, и оба куска распознались одинаково. Повторять это
-    собеседнику незачем.
+    Соседние повторы НЕ удаляются: «Стой! Стой!» — это намеренный повтор
+    пользователя, а не дефект. Удалять дубль можно только на уровне ASR,
+    где у сегментов есть проверяемые границы; здесь таких данных нет.
+    Пустые фрагменты (сбой перевода) пропускаются — их считает partial.
     """
-    out: list[str] = []
-    last = ""
-    for part in parts:
-        text = (part or "").strip()
-        if not text:
-            continue
-        norm = " ".join(text.lower().split())
-        if norm == last:
-            continue
-        out.append(text)
-        last = norm
-    return " ".join(out)
+    return " ".join(
+        (part or "").strip() for part in parts if (part or "").strip())
 
+
+
+class ChainAlignmentError(RuntimeError):
+    """Модель вернула не столько строк, сколько получила."""
 
 
 def _lang_info(code: str) -> dict:
@@ -1717,15 +1730,26 @@ class Engine:
             tok = AutoTokenizer.from_pretrained(name)
             # float16 и на CPU: вдвое меньше RAM (критично для цепочек
             # вроде ru->en->ka, где две модели ~600 МБ в float32).
-            dtype = torch.float16
-            try:
-                model = AutoModelForSeq2SeqLM.from_pretrained(
-                    name, dtype=dtype, low_cpu_mem_usage=True).to(self.mt_device).eval()
-            except Exception:
-                # не все CPU поддерживают fp16-матмулы — откатываемся
-                model = AutoModelForSeq2SeqLM.from_pretrained(
-                    name, dtype=torch.float32,
-                    low_cpu_mem_usage=True).to(self.mt_device).eval()
+            # Порядок попыток: fp16 с низкой памятью, fp32 с низкой
+            # памятью, обычная загрузка. Третья нужна там, где
+            # low_cpu_mem_usage оставляет веса на meta-устройстве
+            # (transformers 4.57 + torch 2.11 без accelerate): тогда
+            # .to() падает с «Cannot copy out of meta tensor».
+            attempts = (
+                dict(dtype=torch.float16, low_cpu_mem_usage=True),
+                dict(dtype=torch.float32, low_cpu_mem_usage=True),
+                dict(dtype=torch.float32),
+            )
+            last_exc: Exception | None = None
+            for kwargs in attempts:
+                try:
+                    model = AutoModelForSeq2SeqLM.from_pretrained(
+                        name, **kwargs).to(self.mt_device).eval()
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    last_exc = exc
+            else:
+                raise last_exc if last_exc else RuntimeError("модель не загружена")
             if target:
                 chain.append((tok, model, target))
             else:
@@ -1988,10 +2012,12 @@ class Engine:
             self._text_cache_lock = threading.Lock()
         if not hasattr(self, "_text_cache_max"):
             self._text_cache_max = 512
-        if not hasattr(self, "_partial_cache"):
-            self._partial_cache = OrderedDict()
         if not hasattr(self, "_last_partial"):
             self._last_partial = False
+        if not hasattr(self, "_last_partial_detail"):
+            self._last_partial_detail = self._empty_partial_detail()
+        if not hasattr(self, "_last_chain_failures"):
+            self._last_chain_failures = []
         if not hasattr(self, "cache_hits"):
             self.cache_hits = 0
         if not hasattr(self, "cache_misses"):
@@ -2015,44 +2041,112 @@ class Engine:
                     self.glossary = False
         return self.glossary or None
 
-    def _cache_get(self, key: tuple) -> str | None:
+    @staticmethod
+    def _empty_partial_detail() -> dict:
+        return {"partial": False, "translated": 0, "total": 0,
+                "failed_indices": [], "reason": ""}
+
+    def _cache_get(self, key: tuple) -> tuple[str, dict] | None:
+        """Запись кэша целиком: текст и его метаданные (partial и пр.).
+
+        Раньше перевод и признак частичности жили в двух LRU, и при
+        вытеснении они рассинхронизировались: текст оставался, а флаг
+        терялся. Теперь это одна запись.
+        """
         self._ensure_state()
         with self._text_cache_lock:
-            val = self._text_cache.get(key)
-            if val is None:
+            entry = self._text_cache.get(key)
+            if entry is None:
                 self.cache_misses += 1
                 return None
             self._text_cache.move_to_end(key)
             self.cache_hits += 1
-            return val
+            return entry
 
-    def _cache_put(self, key: tuple, value: str) -> None:
+    def _cache_put(self, key: tuple, value: str,
+                   meta: dict | None = None) -> None:
         if not value:
             return
         self._ensure_state()
         with self._text_cache_lock:
-            self._text_cache[key] = value
+            self._text_cache[key] = (value, dict(meta or {}))
             self._text_cache.move_to_end(key)
             while len(self._text_cache) > self._text_cache_max:
                 self._text_cache.popitem(last=False)
+
+    def _generate_batch(self, tok, model, texts: list[str], beam: int,
+                        target: str | None) -> list[str]:
+        """Один вызов generate() для небольшого батча строк.
+
+        Возвращает ровно столько строк, сколько получила; несходство —
+        ChainAlignmentError, а не молчаливое обрезание через zip().
+        """
+        try:
+            import torch
+            infer = torch.inference_mode()
+        except Exception:  # noqa: BLE001
+            # Без torch живёт только тестовый фейковый backend; реальный
+            # перевод без него невозможен и падает выше, при загрузке модели.
+            import contextlib
+            infer = contextlib.nullcontext()
+        batch = tok(texts, return_tensors="pt", padding=True).to(
+            getattr(model, "device", MT_DEVICE))
+        gen_kwargs = {}
+        if target:
+            try:
+                tid = tok.convert_tokens_to_ids(target)
+                if tid is not None and tid != tok.unk_token_id:
+                    gen_kwargs["forced_bos_token_id"] = tid
+            except Exception:
+                pass
+        with infer:
+            # Лимит длины — от самого длинного фрагмента батча: одно
+            # значение на все строки, иначе хвост длинного режется.
+            words = max((len(t.split()) for t in texts), default=1)
+            max_tokens = max(128, min(512, 4 * words + 32))
+            out = model.generate(**batch, max_new_tokens=max_tokens,
+                                 num_beams=max(1, int(beam)),
+                                 **gen_kwargs)
+        decoded = [t.strip() for t in tok.batch_decode(
+            out, skip_special_tokens=True)]
+        if len(decoded) != len(texts):
+            raise ChainAlignmentError(
+                f"batch_decode вернул {len(decoded)} строк на "
+                f"{len(texts)} входов")
+        if target:
+            # Мультиязычная модель оставляет префикс цели — убираем
+            prefix = target.strip(">")
+            cleaned = []
+            for t in decoded:
+                if t.startswith(prefix):
+                    t = t.split(None, 1)[1] if " " in t else ""
+                cleaned.append(t)
+            decoded = cleaned
+        return decoded
 
     def _run_chain(self, text: str | list[str], chain: list[tuple],
                    beam: int = 1, dst: str = "",
                    use_glossary: bool = True):
         """Прогнать текст по цепочке моделей перевода.
 
-        Принимает одну реплику или список её фрагментов. Список уходит в
-        модель одним батчем (`padding=True`), поэтому нарезка на
-        предложения не добавляет вызовов: порядок сохраняется, а хвост
-        реплики больше не теряется на EOS после первой точки.
+        Принимает одну реплику или список её фрагментов. Список режется
+        на батчи по MAX_BATCH_SIZE, а не склеивается: длина реплики не
+        ограничена, порядок и число сегментов сохраняются на каждом шаге.
+
+        Сбой одного батча не сдвигает остальные: его строки помечаются
+        пустыми, индексы и причина — в self._last_chain_failures. Для
+        одиночной строки (обратный перевод) ошибка поднимается, как раньше.
 
         Элемент цепочки — пара (токенизатор, модель) либо
         (токенизатор, модель, target_токен). Target-токен нужен для
         мультиязычных моделей (opus-mt-en-mul): >>kat<< = грузинский.
         """
-        import torch
         single = isinstance(text, str)
         items = [text] if single else [str(t) for t in text]
+        failures: list[tuple[int, str]] = []
+        self._last_chain_failures = failures
+        if not items:
+            return "" if single else []
         # Имена и термины прячем за метками, чтобы модель их не переводила
         used: list[list[dict]] = []
         g = self._glossary() if use_glossary else None
@@ -2063,51 +2157,68 @@ class Engine:
                 prepared.append(part)
                 used.append(marks)
             items = prepared
-        for item in chain:
-            tok, model = item[0], item[1]
-            target = item[2] if len(item) > 2 else None
-            batch = tok(items, return_tensors="pt", padding=True).to(
-                getattr(model, "device", MT_DEVICE))
-            gen_kwargs = {}
-            if target:
+        for step_i, spec in enumerate(chain):
+            tok, model = spec[0], spec[1]
+            target = spec[2] if len(spec) > 2 else None
+            out_items = [""] * len(items)
+            for start in range(0, len(items), MAX_BATCH_SIZE):
+                window = items[start:start + MAX_BATCH_SIZE]
+                live = [(start + off, t) for off, t in enumerate(window)
+                        if t.strip()]
+                if not live:
+                    continue
+                texts = [t for _, t in live]
                 try:
-                    tid = tok.convert_tokens_to_ids(target)
-                    if tid is not None and tid != tok.unk_token_id:
-                        gen_kwargs["forced_bos_token_id"] = tid
-                except Exception:
-                    pass
-            with torch.inference_mode():
-                # Лимит длины — от самого длинного фрагмента батча: одно
-                # значение на все строки, иначе хвост длинного режется.
-                words = max((len(t.split()) for t in items), default=1)
-                max_tokens = max(128, min(512, 4 * words + 32))
-                out = model.generate(**batch, max_new_tokens=max_tokens,
-                                     num_beams=max(1, int(beam)),
-                                     **gen_kwargs)
-            items = [t.strip() for t in tok.batch_decode(
-                out, skip_special_tokens=True)]
-            # Мультиязычная модель оставляет префикс цели — убираем
-            if target:
-                prefix = target.strip(">")
-                cleaned = []
-                for t in items:
-                    if t.startswith(prefix):
-                        t = t.split(None, 1)[1] if " " in t else ""
-                    cleaned.append(t)
-                items = cleaned
+                    decoded = self._generate_batch(tok, model, texts,
+                                                   beam, target)
+                except Exception as exc:  # noqa: BLE001
+                    reason = f"{type(exc).__name__}: {exc}"
+                    if single:
+                        raise ChainAlignmentError(
+                            f"перевод, шаг {step_i}: {reason}") from exc
+                    log(f"[engine] перевод, шаг {step_i}, строки "
+                        f"{live[0][0]}–{live[-1][0]}: {reason}")
+                    for idx, _ in live:
+                        failures.append((idx, reason))
+                    continue
+                for (idx, _), translated in zip(live, decoded):
+                    out_items[idx] = translated
+            items = out_items
         if used:
+            if len(items) != len(used):
+                raise ChainAlignmentError(
+                    f"после цепочки {len(items)} строк на {len(used)} "
+                    f"исходных")
             items = [g.restore(t, marks, dst)
                      for t, marks in zip(items, used)]
         return items[0] if single else items
 
+    def _reset_partial(self, reason: str = "") -> None:
+        """Забыть пометку прошлой реплики: она не относится к новой."""
+        self._last_partial = bool(reason)
+        self._last_partial_detail = {
+            "partial": bool(reason), "translated": 0, "total": 0,
+            "failed_indices": [], "reason": reason}
+
     def translate_text(self, ru: str) -> str:
-        if not ru.strip():
+        src = (ru or "").strip()
+        if not src:
+            # Пустой вход не должен показывать пометку предыдущей реплики.
+            self._reset_partial()
             return ""
-        key = ("out", self.lang, ru.strip())
+        key = ("out", self.lang, src)
         hit = self._cache_get(key)
         if hit is not None:
-            self._last_partial = self._partial_cache.get(key, False)
-            return hit
+            text, meta = hit
+            self._last_partial = bool(meta.get("partial", False))
+            self._last_partial_detail = {
+                "partial": self._last_partial,
+                "translated": int(meta.get("translated", 0)),
+                "total": int(meta.get("total", 0)),
+                "failed_indices": list(meta.get("failed_indices", [])),
+                "reason": str(meta.get("reason", "")),
+            }
+            return text
         chain = self._mt_for(self.lang)
         # Термины защищаем на всей реплике до нарезки: метки не должны
         # разъехаться по фрагментам.
@@ -2118,30 +2229,57 @@ class Engine:
             protected, used = g.protect(ru)
         parts = split_sentences(protected)
         if not parts:
+            self._reset_partial()
             return ""
-        translated = self._run_chain(parts, chain, beam=MT_BEAMS_FORWARD,
-                                     dst=self.lang, use_glossary=False)
-        delivered = sum(1 for t in translated if (t or "").strip())
+        try:
+            translated = self._run_chain(
+                parts, chain, beam=MT_BEAMS_FORWARD,
+                dst=self.lang, use_glossary=False)
+        except Exception as exc:  # noqa: BLE001
+            # Реплика не переведена: пустая пометка предыдущей реплики
+            # не должна переехать на эту.
+            reason = f"{type(exc).__name__}: {exc}"
+            log(f"[engine] перевод не удался: {reason}")
+            self._reset_partial(reason)
+            return ""
+        failures = list(getattr(self, "_last_chain_failures", []) or [])
+        if len(translated) < len(parts):
+            failures.extend((i, "нет результата")
+                            for i in range(len(translated), len(parts)))
+        translated = list(translated)[:len(parts)]
+        empty = [i for i, t in enumerate(translated)
+                 if not (t or "").strip()]
+        delivered = len(translated) - len(empty)
         text = join_translations(translated)
         if used:
             text = g.restore(text, used, self.lang)
-        self._last_partial = delivered < len(parts)
+        failed_indices = sorted({i for i, _ in failures} | set(empty))
+        reasons = [r for _, r in failures]
+        self._last_partial = bool(failed_indices) or delivered < len(parts)
+        detail = {
+            "partial": self._last_partial,
+            "translated": delivered,
+            "total": len(parts),
+            "failed_indices": failed_indices,
+            "reason": "; ".join(dict.fromkeys(reasons)),
+        }
+        if not text.strip():
+            # Пустой ответ — потеря при любом раскладе, даже если все
+            # элементы формально вернулись пустыми строками.
+            detail["partial"] = self._last_partial = True
+            if not detail["reason"]:
+                detail["reason"] = "пустой перевод"
+        self._last_partial_detail = detail
         # Олдвест: это английский, переписанный словами ковбойской речи.
         # Лишней модели и задержки это не добавляет.
         if self.lang == "ow" and voice_lang is not None:
             text = voice_lang.to_oldwest(text)
-        self._cache_put(key, text)
-        self._note_partial(key, self._last_partial)
+        # Неполный ответ тоже кэшируется, но вместе с пометкой — как
+        # частичный, а не как успешный полный перевод.
+        self._cache_put(key, text, detail)
         if MT_LOG_TEXT:
             log(f"[mt] ru->{self.lang}: {ru.strip()!r} -> {text!r}")
         return text
-
-    def _note_partial(self, key: tuple, partial: bool) -> None:
-        """Запомнить признак частичности вместе с кэшем перевода."""
-        with self._text_cache_lock:
-            self._partial_cache[key] = bool(partial)
-            while len(self._partial_cache) > self._text_cache_max:
-                self._partial_cache.popitem(last=False)
 
     def translate_text_to(self, text: str, src: str, dst: str) -> str:
         """Перевести чужую речь src -> dst (входящий канал).
@@ -2156,7 +2294,7 @@ class Engine:
         key = ("rev", src, dst, text.strip())
         hit = self._cache_get(key)
         if hit is not None:
-            return hit
+            return hit[0]
         chain = self._mt_between(src, dst)
         if not chain:
             return ""
@@ -2169,7 +2307,9 @@ class Engine:
             log(f"[engine] перевод {src}->{dst} не удался: "
                 f"{type(exc).__name__}: {exc}")
             return ""
-        self._cache_put(key, out)
+        self._cache_put(key, out, {"partial": False, "translated": 1,
+                                   "total": 1, "failed_indices": [],
+                                   "reason": ""})
         if MT_LOG_TEXT:
             log(f"[mt] {src}->{dst}: {text.strip()!r} -> {out!r}")
         return out
@@ -3391,9 +3531,12 @@ def main() -> None:
                     tone = voice_tone.detect_tone_pair(ru, es)
                 except Exception:
                     tone = "neutral"
+                detail = getattr(engine, "_last_partial_detail", {}) or {}
                 emit({"event": "text", "ru": ru, "es": es, "tone": tone,
                       "partial": bool(getattr(engine, "_last_partial",
                                               False)),
+                      "translated": int(detail.get("translated", 0)),
+                      "total": int(detail.get("total", 0)),
                       "asr_ms": t_asr, "tr_ms": t_tr})
                 # русский текст передаём, чтобы тон определялся по нему:
                 # перевод эмоцию смягчает («ублюдки» -> «¿Qué tal mi juego?»)

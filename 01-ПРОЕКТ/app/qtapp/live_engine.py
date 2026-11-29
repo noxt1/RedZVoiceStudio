@@ -271,6 +271,8 @@ class LiveEngine(QObject):
         self._last_in: tuple[str, str] = ("", "")
         # перевод неполный (часть предложений не дошла) — для пометки в UI
         self._last_partial = False
+        # сколько сегментов доставлено из сколько — «переведено N из M»
+        self._last_counts: tuple[int, int] = (0, 0)
 
         # --- повтор из истории переводов ---
         self._replay_seq = 0
@@ -622,6 +624,16 @@ class LiveEngine(QObject):
     def lastOutPartial(self) -> bool:
         """Движок не смог перевести всю реплику (FR-003)."""
         return self._last_partial
+
+    @Property(int, notify=lastPhraseChanged)
+    def lastOutTranslated(self) -> int:
+        """Сколько сегментов реплики дошло до собеседника."""
+        return self._last_counts[0]
+
+    @Property(int, notify=lastPhraseChanged)
+    def lastOutTotal(self) -> int:
+        """Сколько сегментов было в исходной реплике."""
+        return self._last_counts[1]
 
     @Property(str, notify=lastPhraseChanged)
     def lastInOriginal(self) -> str:
@@ -2410,9 +2422,11 @@ class LiveEngine(QObject):
             self._set_state("ERROR", str(data))
 
     def _on_text(self, ru: str, es: str, tone: str = "",
-                 partial: bool = False) -> None:
+                 partial: bool = False, translated: int = 0,
+                 total: int = 0) -> None:
         self._last_out = (ru, es)
         self._last_partial = bool(partial)
+        self._last_counts = (int(translated), int(total))
         self.lastPhraseChanged.emit()
         self.textReady.emit(ru, es, tone)
         self._set_busy(False)

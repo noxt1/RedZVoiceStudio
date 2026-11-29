@@ -367,7 +367,11 @@ Item {
                         Text {
                             width: parent.width
                             visible: liveEngine.lastOutPartial
-                            text: "перевод частичный — часть фразы не переведена"
+                            text: liveEngine.lastOutTotal > 0
+                                  ? "перевод частичный — переведено "
+                                    + liveEngine.lastOutTranslated
+                                    + " из " + liveEngine.lastOutTotal
+                                  : "перевод частичный — часть фразы не переведена"
                             color: Theme.warning
                             font.family: Theme.fontFamilyText
                             font.pixelSize: Theme.fontTinyPx
