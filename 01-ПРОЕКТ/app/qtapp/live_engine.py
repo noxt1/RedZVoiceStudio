@@ -552,11 +552,26 @@ class LiveEngine(QObject):
 
     @Slot(str)
     def downloadModel(self, model_id: str) -> None:
-        if model_id:
-            self._download_error = ""
+        if not model_id:
+            return
+        self._download_error = ""
+        # Карточка реагирует сразу: до первого события движка показываем
+        # подключение. Иначе клик по «Скачать» выглядит как «ничего не
+        # произошло» — именно так владелец и воспринял RC1.
+        self._downloads[model_id] = {
+            "id": model_id, "request": model_id, "state": "CONNECTING",
+            "percent": 0, "mb": 0.0, "expected_mb": 0.0, "label": "",
+            "message": "",
+        }
+        self.downloadsChanged.emit()
+        sent = self._send_cmd({"cmd": "model_download", "id": model_id,
+                               "request": model_id})
+        if not sent:
+            self._downloads.pop(model_id, None)
+            self._download_error = ("команда загрузки не отправлена: "
+                                    "движок не запущен")
+            self.errorMessage.emit(self._download_error)
             self.downloadsChanged.emit()
-            self._send_cmd({"cmd": "model_download", "id": model_id,
-                            "request": model_id})
 
     @Slot(str)
     def cancelDownload(self, request: str) -> None:
@@ -2530,6 +2545,15 @@ class LiveEngine(QObject):
             self._dl_busy = True
         else:
             self._dl_busy = False
+            # Загрузка целиком закончилась, а карточка осталась в
+            # «подключении»: модель не успела отправить своё событие.
+            # Иначе кнопка «Отменить» висела бы вечно.
+            for model_id, item in list(self._downloads.items()):
+                if item.get("state") == "CONNECTING":
+                    self._downloads.pop(model_id, None)
+            if state == "ERROR" and not self._download_error:
+                self._download_error = "загрузка не завершилась"
+                self.errorMessage.emit(self._download_error)
         self.downloadsChanged.emit()
 
     def _apply_download(self, data) -> None:

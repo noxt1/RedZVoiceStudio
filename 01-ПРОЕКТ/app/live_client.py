@@ -307,11 +307,14 @@ class LiveTranslator:
                 self.on_event("package", msg)
             elif kind == "auto_download":
                 self.on_event("auto_download", msg)
-            elif kind in ("catalog", "download", "verify", "model_removed",
-                          "model_selected", "packs", "pack", "pack_verify",
-                          "peer_lang", "peer_lang_detected", "unloaded",
-                          "mode", "peer_partial", "metrics", "stats",
-                          "reference", "tts_state", "tts_ready"):
+            elif kind in ("catalog", "catalog_refreshed", "download",
+                          "download_run", "verify", "model_removed",
+                          "model_selected", "models_missing", "packs",
+                          "pack", "pack_verify", "peer_lang",
+                          "peer_lang_detected", "incoming_lang",
+                          "unloaded", "mode", "peer_partial", "metrics",
+                          "stats", "reference", "tts_state", "tts_ready",
+                          "tts_error"):
                 # управление моделями и языковые пакеты
                 self.on_event(kind, msg)
             elif kind == "src_lang":

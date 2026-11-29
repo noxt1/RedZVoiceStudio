@@ -44,19 +44,48 @@ Item {
 
     function pillState(state) {
         if (state === "READY") return "ready"
-        if (state === "DOWNLOADING" || state === "INSTALLING") return "loading"
+        if (state === "CONNECTING" || state === "DOWNLOADING"
+                || state === "INSTALLING") return "loading"
         if (state === "ERROR") return "error"
         if (state === "STOPPED") return "warn"
         return "idle"
     }
 
+    function downloadStateWord(state) {
+        if (state === "CONNECTING") return "Подключение"
+        if (state === "DOWNLOADING") return "Загрузка"
+        if (state === "INSTALLING") return "Установка"
+        if (state === "READY") return "Готово"
+        if (state === "ERROR") return "Ошибка"
+        if (state === "CANCELLED") return "Отменено"
+        return state
+    }
+
+    // Подробная строка загрузки: состояние, текущая модель, объём.
+    // Процент показываем только когда общий размер известен — выдуманный
+    // прогресс хуже его отсутствия.
+    function downloadLine(m) {
+        var d = page.downloadOf(m.id)
+        if (!d) return ""
+        var word = page.downloadStateWord(d.state)
+        var mb = Number(d.mb || 0)
+        var total = Number(d.expected_mb || 0)
+        var line = word
+        if (d.state === "DOWNLOADING" || d.state === "INSTALLING") {
+            line += ": " + mb.toFixed(1) + " МБ"
+            if (total > 0)
+                line += " из " + total.toFixed(0) + " МБ · " + d.percent + "%"
+            else
+                line += " · общий размер уточняется"
+        } else if (d.state === "ERROR" && d.message) {
+            line += ": " + d.message
+        }
+        return line
+    }
+
     function stateText(m) {
         var d = page.downloadOf(m.id)
-        if (d) {
-            var s = d.state
-            if (d.percent > 0) s += " " + d.percent + "%"
-            return s
-        }
+        if (d) return page.downloadStateWord(d.state)
         if (m.state === "READY") return "Готова"
         if (m.installed) return "На диске"
         return "Не установлена"
@@ -474,6 +503,22 @@ Item {
 
                                     // Три независимые характеристики: на диске,
                                     // выбрана для задачи, загружена в движок.
+                                    Text {
+                                        width: parent.width
+                                        visible: page.downloadOf(modelData.id) !== null
+                                        text: page.downloadLine(modelData)
+                                        wrapMode: Text.WordWrap
+                                        color: {
+                                            var d = page.downloadOf(modelData.id)
+                                            if (!d) return Theme.textMuted
+                                            if (d.state === "ERROR") return Theme.danger
+                                            if (d.state === "READY") return Theme.success
+                                            return Theme.accentCyan
+                                        }
+                                        font.family: Theme.fontFamilyMono
+                                        font.pixelSize: 10
+                                    }
+
                                     Text {
                                         width: parent.width
                                         text: "На диске: " + (modelData.installed ? "да" : "нет")

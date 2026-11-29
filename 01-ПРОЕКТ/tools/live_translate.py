@@ -29,7 +29,7 @@ import base64
 import json
 import os
 import re
-from collections import OrderedDict
+from collections import OrderedDict, deque
 import queue
 import shutil
 import subprocess
@@ -648,6 +648,59 @@ def is_hallucination(text: str) -> bool:
 _emit_lock = threading.Lock()
 
 
+def _download_script() -> str:
+    """Путь к скрипту загрузчика (тесты подменяют через окружение)."""
+    override = os.environ.get("AURALOOM_DOWNLOAD_SCRIPT", "")
+    if override:
+        return override
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "download_model.py")
+
+
+def _pump_lines(stream, sink) -> None:
+    """Читать поток построчно до EOF, не блокируя родителя."""
+    try:
+        for line in stream:
+            sink((line or "").rstrip("\r\n"))
+    except Exception:  # noqa: BLE001 — поток мог закрыться
+        pass
+    finally:
+        try:
+            stream.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _parse_download_line(line: str):
+    """JSON-строка прогресса загрузчика; всё остальное — не наше."""
+    text = (line or "").strip()
+    if not text.startswith("{"):
+        return None
+    try:
+        data = json.loads(text)
+    except Exception:  # noqa: BLE001
+        return None
+    return data if isinstance(data, dict) and data.get("event") else None
+
+
+def _terminate_proc(proc, timeout: float = 8.0) -> None:
+    """Остановить дочерний процесс загрузки вместе с его детьми."""
+    try:
+        proc.terminate()
+    except Exception:  # noqa: BLE001
+        return
+    try:
+        proc.wait(timeout=timeout)
+        return
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        proc.kill()
+        proc.wait(timeout=5)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def emit(obj: dict) -> None:
     """Отправить JSON-строку в stdout (и сразу.flush — GUI ждёт построчно).
 
@@ -842,6 +895,9 @@ class Engine:
         self.reference = ""
         self._reference_sig: tuple = ("", 0, 0)
         self._cancel_requests: set[str] = set()
+        # Отмена — это не ошибка: download_run должен получить CANCELLED,
+        # иначе GUI показывает «ошибка загрузки» после штатной отмены.
+        self._download_cancelled: set[str] = set()
         self._download_ids: set[str] = set()
         self._chain_repos: dict[str, list[str]] = {}
         # Подтверждённый язык собеседника (режим auto, фаза 4).
@@ -1388,7 +1444,10 @@ class Engine:
                           "label": label})
                     return False
                 if not self._download_one(repo, request, label):
-                    outcome = "ERROR"
+                    outcome = ("CANCELLED"
+                               if request in self._download_cancelled
+                               else "ERROR")
+                    self._download_cancelled.discard(request)
                     return False
             return True
         finally:
@@ -1396,52 +1455,113 @@ class Engine:
                   "state": outcome, "total": len(pending)})
 
     def _download_one(self, repo: str, request: str, label: str) -> bool:
-        script = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                              "download_model.py")
+        script = _download_script()
         expected = self._expected_mb(repo)
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         self._download_ids = getattr(self, "_download_ids", set())
         self._download_ids.add(repo)
         emit({"event": "download", "request": request, "id": repo,
-              "state": "DOWNLOADING", "percent": 0, "label": label,
+              "state": "CONNECTING", "percent": 0, "label": label,
               "expected_mb": expected})
         log(f"[engine] загрузка {repo} (~{expected} МБ)")
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUTF8"] = "1"
+        env["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
+        argv = [sys.executable, script, "--repo", repo]
+        try:
+            hub = mreg.hf_hub_dir() if mreg else ""
+        except Exception:  # noqa: BLE001
+            hub = ""
+        if hub:
+            argv += ["--cache-dir", hub]
         try:
             proc = subprocess.Popen(
-                [sys.executable, script, "--repo", repo],
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                text=True, encoding="utf-8", errors="replace",
-                creationflags=flags)
+                argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, encoding="utf-8", errors="replace", bufsize=1,
+                creationflags=flags, env=env)
         except Exception as exc:  # noqa: BLE001
             self._download_ids.discard(repo)
             emit({"event": "download", "request": request, "id": repo,
                   "state": "ERROR", "label": label,
                   "message": f"{type(exc).__name__}: {exc}"})
             return False
+        # stdout и stderr читаются сразу и параллельно. Раньше оба pipe
+        # читались только после выхода: на большой модели буфер stderr
+        # (64 КБ полос tqdm) заполнялся, ребёнок вставал на записи, а
+        # движок вечно ждал его завершения — «загрузка не начинается».
+        lines: "queue.Queue" = queue.Queue()
+        err_tail: "deque" = deque(maxlen=20)
+        pumps = [
+            threading.Thread(target=_pump_lines, args=(proc.stdout, lines.put),
+                             daemon=True),
+            threading.Thread(target=_pump_lines, args=(proc.stderr, err_tail.append),
+                             daemon=True),
+        ]
+        for thread in pumps:
+            thread.start()
+        total_mb = float(expected or 0)
+        last_emit = 0.0
         while proc.poll() is None:
             if request in self._cancel_requests:
                 self._cancel_requests.discard(request)
-                proc.terminate()
-                try:
-                    proc.wait(timeout=8)
-                except Exception:
-                    proc.kill()
+                self._download_cancelled.add(request)
+                _terminate_proc(proc)
+                for thread in pumps:
+                    thread.join(timeout=2)
                 self._download_ids.discard(repo)
                 log(f"[engine] загрузка {repo} отменена")
                 emit({"event": "download", "request": request, "id": repo,
                       "state": "CANCELLED", "percent": 0, "label": label})
                 return False
-            cur = mreg.disk_size_mb(repo) if mreg else 0.0
-            pct = int(min(99, cur * 100.0 / expected)) if expected else 0
-            emit({"event": "download", "request": request, "id": repo,
-                  "state": "DOWNLOADING", "percent": pct,
-                  "mb": round(cur, 1), "expected_mb": expected,
-                  "label": label})
-            time.sleep(0.5)
-        out, err = proc.communicate()
+            try:
+                line = lines.get(timeout=0.4)
+            except queue.Empty:
+                line = None
+            while line is not None:
+                event = _parse_download_line(line)
+                if event:
+                    kind = event.get("event")
+                    if kind == "total":
+                        total = float(event.get("total_bytes") or 0)
+                        if total:
+                            total_mb = round(total / (1024.0 * 1024.0), 1)
+                    elif kind == "progress":
+                        total_mb = float(event.get("total_mb") or total_mb or 0)
+                        emit({"event": "download", "request": request,
+                              "id": repo, "state": "DOWNLOADING",
+                              "percent": int(event.get("percent") or 0),
+                              "mb": float(event.get("mb") or 0),
+                              "expected_mb": total_mb, "label": label})
+                        last_emit = time.time()
+                try:
+                    line = lines.get_nowait()
+                except queue.Empty:
+                    line = None
+            # Страховка: если загрузчик молчит, объём всё равно растёт —
+            # показываем фактические мегабайты из кэша.
+            if time.time() - last_emit >= 1.0:
+                cur = mreg.disk_size_mb(repo) if mreg else 0.0
+                pct = int(min(99, cur * 100.0 / total_mb)) if total_mb else 0
+                emit({"event": "download", "request": request, "id": repo,
+                      "state": "DOWNLOADING", "percent": pct,
+                      "mb": round(cur, 1), "expected_mb": total_mb,
+                      "label": label})
+                last_emit = time.time()
+        returncode = proc.returncode
+        for thread in pumps:
+            thread.join(timeout=3)
+        while True:
+            try:
+                leftover = lines.get_nowait()
+            except queue.Empty:
+                break
+            event = _parse_download_line(leftover)
+            if event and event.get("event") == "progress":
+                total_mb = float(event.get("total_mb") or total_mb or 0)
         self._download_ids.discard(repo)
-        if proc.returncode != 0:
-            msg = (err or out or "").strip().splitlines()
+        if returncode != 0:
+            msg = [line for line in err_tail if line.strip()]
             msg = msg[-1] if msg else "неизвестная ошибка"
             log(f"[engine] {repo} не скачалась: {msg}")
             emit({"event": "download", "request": request, "id": repo,
@@ -1449,7 +1569,8 @@ class Engine:
                   "message": msg[:300]})
             return False
         emit({"event": "download", "request": request, "id": repo,
-              "state": "INSTALLING", "percent": 100, "label": label})
+              "state": "INSTALLING", "percent": 100,
+              "expected_mb": total_mb, "label": label})
         check = self.verify_repo(repo)
         if not check["ok"]:
             emit({"event": "download", "request": request, "id": repo,
