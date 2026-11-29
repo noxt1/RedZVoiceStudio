@@ -49,9 +49,14 @@ for src, dest in (
             for dirpath, dirnames, filenames in os.walk(src):
                 # archive/ — одноразовые скрипты и закрытые исследования:
                 # лежат в репозитории, но в бандл не едут.
+                # logs/ — журналы запусков движка (пути машины), им не место
+                # в поставке: однажды tools/logs/live_engine.log уже уехал
+                # в бандл вместе с путями разработчика.
                 dirnames[:] = [d for d in dirnames
-                               if d not in ("__pycache__", "archive")]
+                               if d not in ("__pycache__", "archive", "logs")]
                 for fn in filenames:
+                    if fn.endswith(".log"):
+                        continue
                     full = os.path.join(dirpath, fn)
                     rel = os.path.relpath(full, src)
                     sub = os.path.dirname(rel)

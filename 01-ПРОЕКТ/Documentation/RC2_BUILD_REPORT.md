@@ -11,8 +11,8 @@
 | Базовый коммит | `a53d956e227254eba01add5211a1147b9d5c34bd` |
 | Версия | `2026.11.30-rc2` (прочитана из PYZ собранного EXE) |
 | Бандл | `03-ТЕСТОВЫЙ-EXE/Auraloom/` (ONEDIR) |
-| `Auraloom.exe` | 197 545 156 Б |
-| SHA-256 EXE | `7efae3db22f7db17521e383b53920830450da1ddb0694869cd94f66091e033b5` |
+| `Auraloom.exe` | 197 546 531 Б |
+| SHA-256 EXE | `57eee801f82bde2874f2ce45c9bc817015fa24e4449e171e48fa7a5084b45666` |
 | Файлов в бандле | 59 465 |
 | Движок | `engine/python` (портативный, torch 2.11.0+cu128, CUDA True) |
 
