@@ -157,18 +157,26 @@ def _link_or_copy(src: str, dst: str) -> None:
 def materialize_app(dst: str) -> int:
     """Скопировать бандл в payload/app без engine — жёсткими ссылками."""
     count = 0
+    skipped = 0
     for root, dirs, files in os.walk(BUNDLE):
         rel = os.path.relpath(root, BUNDLE)
         if rel == "engine" or rel.startswith("engine" + os.sep):
             dirs[:] = []
             continue
-        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        # Логи движка пишутся рядом с reference (voices/prompts/logs) и
+        # содержат пути машины разработчика. В дистрибутив они не идут.
+        dirs[:] = [d for d in dirs if d not in ("__pycache__", "logs")]
         out_dir = dst if rel == "." else os.path.join(dst, rel)
         os.makedirs(out_dir, exist_ok=True)
         for name in files:
+            if name.endswith(".log"):
+                skipped += 1
+                continue
             _link_or_copy(os.path.join(root, name),
                           os.path.join(out_dir, name))
             count += 1
+    if skipped:
+        log(f"payload/app: пропущено логов: {skipped}")
     return count
 
 

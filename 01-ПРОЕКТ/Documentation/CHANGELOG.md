@@ -8,6 +8,18 @@
 
 ## 2026-11-29 (Model Manager без инференса, Development CI, диагностика задержки)
 
+## 2026-11-29 (Beta Release Candidate 1 — сборка 2026.11.29-rc1)
+
+- `APP_VERSION` поднят до `2026.11.29-rc1`: версия читается из PYZ
+  собранного EXE и попадает в отчёт поддержки.
+- `tools/build_installer.py` не кладёт в payload логи (`*.log`, папки
+  `logs`): раньше `voices/prompts/logs` с путями машины разработчика
+  попадали в установщик.
+- Установщик RC1: 6 561 573 098 Б, SHA-256 `99f23803…`; exe
+  `07508418…`; гейт 4/4, `--check` PASS, установка/удаление в temp PASS.
+- Комплект тестеров: `01-ПРОЕКТ/dist/beta/Auraloom-Beta-RC/`
+  (README, CHANGELOG, план тестирования, SHA256SUMS).
+
 Ветка `work/auraloom-model-manager-ci-diagnostics-2026-11-29`.
 
 - **Model Manager работает без запущенных AI-моделей.** Раньше любая
