@@ -58,6 +58,12 @@ XTTS; Qwen — для сравнения качества и озвучки го
   • Логи: %LOCALAPPDATA%\Auraloom\workspace\logs\
     (live_engine.log, diagnostics.log, gui_crash.log).
   • В приложении: «Настройки» → «Собрать отчёт» — создаёт zip для отправки.
+    Внутри уже есть preflight.json с проверкой окружения.
+  • Проверить окружение вручную (ничего не меняет, только читает):
+      "%LOCALAPPDATA%\Auraloom\engine\python\python.exe" ^
+        "%LOCALAPPDATA%\Auraloom\workspace\tools\preflight.py"
+    PASS — работает; WARN — запустится, но часть функций недоступна
+    (например, нет VB-CABLE); FAIL — работать не сможет, причина в строке.
   • Удаление: «Удалить Auraloom» в меню Пуск. Профили сохраняются;
     полное удаление — Uninstall.exe --purge.
 

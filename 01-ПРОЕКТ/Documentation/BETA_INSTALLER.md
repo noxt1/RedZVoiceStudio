@@ -45,8 +45,8 @@ engine/Lib/site-packages  torch 2.11.0+cu128, coqui-tts, faster-whisper, …
 | | |
 |---|---|
 | Файл | `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Setup-Beta.exe` |
-| Размер | 6 561 453 712 Б (6,11 ГиБ) |
-| SHA-256 | `3615fdf34f192a1bfa8bae609b740a5793e00208a610d8f92dd1175923b6ee97` |
+| Размер | 6 561 455 596 Б (6,11 ГиБ) |
+| SHA-256 | `55d5c4e248db8ad735f33db827c2749b3f3286993e852a98bb975bbb207a01b5` |
 | Формат | 7-Zip SFX (self-extracting), внутри `setup.exe`, `app/`, `engine/` |
 
 Установщик не требует Python, PyTorch, Coqui TTS или прав администратора.
