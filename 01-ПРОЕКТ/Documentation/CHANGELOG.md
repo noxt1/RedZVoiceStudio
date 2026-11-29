@@ -43,6 +43,17 @@ EOS. Увеличение `max_new_tokens` не помогало.
 Тесты: `test_translation_completeness` + `test_mt_quality` +
 `test_mt_cache_glossary` — 24/24 OK, набор 10/10 записей с полнотой ≥ 90%.
 
+**Сборка под тестеров**
+
+- `Auraloom.exe` пересобран (`app/auraloom_steam.spec`): 197 460 112 Б,
+  `_internal/tools/live_translate.py` содержит новую нарезку.
+- `steam_package.py`: движок 56 031 файл / 5.46 ГБ, `torch 2.11.0+cu128 True`.
+- `ci_release_gate.py`: PASS 4/4 (59 461 файл, XTTS-весов нет).
+- Проверка тем же кодом из бандла: READY 26.5 с, ASR 966 мс, MT 151 мс,
+  3 предложения из 3, `partial=False`.
+- SFX-установщик в `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ` не пересобирался — это отдельный
+  ручной шаг (рецепт в `BETA_INSTALLER.md`).
+
 ## 2026-11-28 (сквозной прогон бандла, установки и движка)
 
 Ветка `docs/audit-2026-11-16`, коммит `ee416be` (раскладка на четыре папки).

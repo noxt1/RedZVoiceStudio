@@ -90,7 +90,7 @@
 
 - [x] T016 [P] Обновить `01-ПРОЕКТ/Documentation/AI_HANDOFF.md` (K9/K11: закрыто или
   уточнено) и `ROADMAP.md`
-- [ ] T017 Прогнать `01-ПРОЕКТ/tools/ci_release_gate.py` и сборку бандла в
+- [x] T017 Прогнать `01-ПРОЕКТ/tools/ci_release_gate.py` и сборку бандла в
   `03-ТЕСТОВЫЙ-EXE` (`steam_package.py` + `--verify`), если движок попал в бандл commit'ом
 
 ---
