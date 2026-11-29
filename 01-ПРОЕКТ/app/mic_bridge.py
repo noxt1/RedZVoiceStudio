@@ -24,6 +24,11 @@ STREAM_MAX_SEC = 30.0
 
 # Порог мягкого лимитера: выше начинается плавное сжатие.
 LIMIT_THRESHOLD = 0.90
+# Асимптота лимитера. Раньше она была ровно 1.0, и при большом перегрузе
+# float32 округлялся к 1.0 → int16 давал 32767, то есть цифровой клип
+# (замер: 1584 клипованных отсчёта на outgoing_ru.wav ×4). Потолок ниже
+# единицы оставляет запас на округление.
+LIMIT_CEILING = 0.98
 
 
 def _soft_limit(x: np.ndarray, threshold: float = LIMIT_THRESHOLD) -> np.ndarray:
@@ -41,7 +46,7 @@ def _soft_limit(x: np.ndarray, threshold: float = LIMIT_THRESHOLD) -> np.ndarray
     out = x.copy()
     over = a > threshold
     exc = a[over] - threshold
-    headroom = max(1.0 - threshold, 1e-6)
+    headroom = max(LIMIT_CEILING - threshold, 1e-6)
     compressed = threshold + headroom * np.tanh(exc / headroom)
     out[over] = np.sign(x[over]) * compressed
     return out

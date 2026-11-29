@@ -1297,46 +1297,127 @@ class LiveTab:
         """Сменился режим захвата — обновить список устройств."""
         self._refresh_capture_devices()
 
+    def _capture_entries(self, mode: CaptureMode) -> list[dict]:
+        """Устройства указанного режима БЕЗ побочных эффектов.
+
+        Возвращает список {"index", "name", "loopback_index", "label"}.
+        Раньше список строил сам `_refresh_capture_devices`, а
+        `get_capture_devices` переключал текущий режим только чтобы
+        прочитать список — простое чтение меняло настройки пользователя.
+        """
+        entries: list[dict] = []
+        if mode == CaptureMode.LEGACY_INPUT:
+            for d in list_input_devices():
+                entries.append({"index": int(d["index"]), "name": str(d["name"]),
+                                "loopback_index": None,
+                                "label": f"{d['index']}: {d['name']}"})
+        elif mode == CaptureMode.WASAPI_ENDPOINT:
+            for d in list_output_devices_with_loopback():
+                lb = d.get("loopback_index")
+                label = (f"{d['index']}: {d['name']} → Loopback [{lb}]"
+                         if lb is not None else
+                         f"{d['index']}: {d['name']} (нет loopback)")
+                entries.append({"index": int(d["index"]), "name": str(d["name"]),
+                                "loopback_index": lb, "label": label})
+        elif mode == CaptureMode.PROCESS_LOOPBACK:
+            for p in list_running_processes()[:20]:
+                entries.append({"index": int(p["pid"]), "name": str(p["name"]),
+                                "loopback_index": None,
+                                "label": f"{p['name']} (PID {p['pid']})"})
+        return entries
+
+    @staticmethod
+    def _label_name(label: str) -> str:
+        """Имя устройства из подписи списка, без индекса и пометок."""
+        text = (label or "").split(":", 1)[-1].strip()
+        for marker in (" → Loopback [", " (нет loopback)"):
+            if marker in text:
+                text = text.split(marker, 1)[0].strip()
+        return text
+
+    def _capture_memory_path(self) -> str:
+        """Файл с последним выбранным устройством захвата."""
+        return os.path.join(sp.workspace(), "last_capture.json")
+
+    def _remember_capture(self, mode: CaptureMode, name: str) -> None:
+        """Запомнить устройство по ИМЕНИ, а не по индексу.
+
+        Индекс устройства меняется после перезапуска Windows и смены
+        состава устройств; имя — устойчивый идентификатор.
+        """
+        if not name:
+            return
+        import json
+        try:
+            with open(self._capture_memory_path(), "w", encoding="utf-8") as fh:
+                json.dump({"mode": mode.value, "name": name}, fh,
+                          ensure_ascii=False)
+        except Exception:
+            pass
+
+    def _recall_capture(self, mode: CaptureMode) -> str:
+        """Имя сохранённого устройства для этого режима (или "")."""
+        import json
+        try:
+            with open(self._capture_memory_path(), encoding="utf-8") as fh:
+                data = json.load(fh)
+        except Exception:
+            return ""
+        if not isinstance(data, dict) or data.get("mode") != mode.value:
+            return ""
+        return str(data.get("name") or "")
+
     def _refresh_capture_devices(self) -> None:
-        """Обновить список устройств/процессов для выбранного режима захвата."""
+        """Обновить список устройств/процессов для выбранного режима захвата.
+
+        Ранее выбранное устройство сохраняется по имени (индекс может
+        измениться после перезапуска Windows); после перезапуска берётся
+        последнее сохранённое для этого режима. Если устройства больше нет,
+        выбор не подменяется молча первым элементом: список остаётся пустым,
+        а в подсказке сказано, что устройство недоступно.
+        """
         mode = CaptureMode(self.capture_mode.get())
-        self.capture_device_combo["values"] = []
+        try:
+            previous = self.capture_device_combo.get() or ""
+        except Exception:
+            previous = ""
+        if not previous:
+            previous = self._recall_capture(mode)
+        entries = self._capture_entries(mode)
+        labels = [e["label"] for e in entries]
+        self.capture_device_combo["values"] = labels
         self.capture_device_combo.set("")
 
-        if mode == CaptureMode.LEGACY_INPUT:
-            devices = list_input_devices()
-            self.capture_device_combo["values"] = [
-                f"{d['index']}: {d['name']}" for d in devices
-            ]
-            self.capture_info.config(
-                text="Захват с реального input устройства (Stereo Mix, CABLE Output). "
-                     "Оригинальный звук остаётся в наушниках."
-            )
-        elif mode == CaptureMode.WASAPI_ENDPOINT:
-            devices = list_output_devices_with_loopback()
-            self.capture_device_combo["values"] = [
-                f"{d['index']}: {d['name']} → Loopback [{d['loopback_index']}]"
-                if d["loopback_index"] is not None else
-                f"{d['index']}: {d['name']} (нет loopback)"
-                for d in devices
-            ]
-            self.capture_info.config(
-                text="WASAPI Endpoint Loopback через PyAudioWPatch. "
-                     "Захват копии звука с устройства вывода. "
-                     "Оригинальный звук остаётся в наушниках."
-            )
-        elif mode == CaptureMode.PROCESS_LOOPBACK:
-            procs = list_running_processes()
-            self.capture_device_combo["values"] = [
-                f"{p['name']} (PID {p['pid']})" for p in procs[:20]
-            ]
-            self.capture_info.config(
-                text="Process Loopback для выбранного процесса. Требует нативного C++ helper. "
-                     "Оригинальный звук остаётся в наушниках."
-            )
+        info = {
+            CaptureMode.LEGACY_INPUT:
+                "Захват с реального input устройства (Stereo Mix, CABLE Output). "
+                "Оригинальный звук остаётся в наушниках.",
+            CaptureMode.WASAPI_ENDPOINT:
+                "WASAPI Endpoint Loopback через PyAudioWPatch. "
+                "Захват копии звука с устройства вывода. "
+                "Оригинальный звук остаётся в наушниках.",
+            CaptureMode.PROCESS_LOOPBACK:
+                "Process Loopback для выбранного процесса. Требует нативного "
+                "C++ helper. Оригинальный звук остаётся в наушниках.",
+        }.get(mode, "")
 
-        if self.capture_device_combo["values"]:
-            self.capture_device_combo.current(0)
+        wanted = self._label_name(previous)
+        restored = False
+        for i, entry in enumerate(entries):
+            if wanted and entry["name"] == wanted:
+                self.capture_device_combo.current(i)
+                restored = True
+                break
+        if restored:
+            self._remember_capture(mode, wanted)
+        if not restored:
+            if not previous and labels:
+                # первый показ списка — разумно предложить первое устройство
+                self.capture_device_combo.current(0)
+            elif previous:
+                info += (f" Прежнее устройство «{wanted}» недоступно — "
+                         f"выбери другое.")
+        self.capture_info.config(text=info)
 
     def _toggle_capture(self) -> None:
         """Включить/выключить захват входящего звука."""
@@ -1373,6 +1454,8 @@ class LiveTab:
         # WASAPI Endpoint использует loopback индекс, Legacy — физический
         capture_idx = loopback_idx if mode == CaptureMode.WASAPI_ENDPOINT else device_idx
         self._loopback_capture.set_device(capture_idx)
+        if value:
+            self._remember_capture(mode, self._label_name(value))
 
         if self._loopback_capture.start():
             self.capture_on.set(True)
@@ -1460,33 +1543,17 @@ class LiveTab:
 
         Каждый элемент: {"index": int, "name": str,
         "loopback_index": int | None}.
+
+        Чтение списка не переключает активный режим захвата: раньше
+        `capture_mode.set(mode)` здесь менял настройку пользователя.
         """
         try:
-            self.capture_mode.set(mode)
+            parsed = CaptureMode(mode)
         except Exception:
-            pass
-        self._refresh_capture_devices()
-        values = self.capture_device_combo["values"]
-        result: list[dict] = []
-        for v in values:
-            try:
-                idx = int(v.split(":")[0])
-            except Exception:
-                continue
-            name = v.split(":", 1)[1].strip() if ":" in v else v
-            loopback_idx = None
-            if "Loopback [" in v:
-                try:
-                    lb_part = v.split("Loopback [")[1].split("]")[0]
-                    loopback_idx = int(lb_part)
-                except Exception:
-                    pass
-            result.append({
-                "index": idx,
-                "name": name,
-                "loopback_index": loopback_idx,
-            })
-        return result
+            return []
+        return [{"index": e["index"], "name": e["name"],
+                 "loopback_index": e["loopback_index"]}
+                for e in self._capture_entries(parsed)]
 
     def set_capture_mode(self, mode: str) -> None:
         """Установить режим захвата из настроек."""
@@ -1497,9 +1564,18 @@ class LiveTab:
         self._on_capture_mode_change()
 
     def set_capture_device(self, device_index: int,
-                           loopback_idx: int | None = None) -> None:
-        """Установить устройство захвата из настроек."""
+                           loopback_idx: int | None = None
+                           ) -> tuple[bool, str]:
+        """Установить устройство захвата из настроек.
+
+        Возвращает (ok, message). Раньше обращение к ещё не созданному
+        `_loopback_capture` падало с AttributeError.
+        """
         mode = CaptureMode(self.capture_mode.get())
+        if self._loopback_capture is None:
+            self._ensure_engine()
+        if self._loopback_capture is None:
+            return False, "захват ещё не инициализирован"
         self._loopback_capture.set_mode(mode)
         capture_idx = (loopback_idx
                        if mode == CaptureMode.WASAPI_ENDPOINT
@@ -1514,6 +1590,7 @@ class LiveTab:
                     break
         except Exception:
             pass
+        return True, ""
 
     def start_capture(self) -> tuple[bool, str]:
         """Запустить захват входящего звука.
@@ -1533,9 +1610,15 @@ class LiveTab:
         return True, "захват запущен"
 
     def stop_capture(self) -> None:
-        """Остановить захват входящего звука."""
-        if self.capture_on.get():
-            self._toggle_capture()
+        """Остановить захват входящего звука.
+
+        Останавливаем поток и тогда, когда флаг уже снят: иначе поток,
+        запущенный до сброса флага, продолжал жить до закрытия приложения.
+        """
+        cap = self._loopback_capture
+        running = bool(cap is not None and cap.is_running())
+        if self.capture_on.get() or running:
+            self._stop_capture()
 
     def get_capture_status(self) -> dict:
         """Вернуть статус захвата для UI."""

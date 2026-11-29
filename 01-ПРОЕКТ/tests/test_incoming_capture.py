@@ -725,3 +725,93 @@ class TestIncomingCaptureLifecycle(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ============================================================================
+# Захват: жизненный цикл и список устройств (spec 004)
+# ============================================================================
+
+class TestCaptureDevicesAndLifecycle(unittest.TestCase):
+    """Чтение списка не меняет режим; выбор не сбрасывается; stop идемпотентен."""
+
+    def setUp(self):
+        self.studio = make_mock_studio()
+        self.live = make_real_livetab(self.studio)
+
+    def test_reading_devices_does_not_change_mode(self):
+        self.live.capture_mode.set(CaptureMode.LEGACY_INPUT.value)
+        self.live._capture_entries = lambda mode: []
+        self.live.get_capture_devices("wasapi_endpoint")
+        self.assertEqual(self.live.capture_mode.get(),
+                         CaptureMode.LEGACY_INPUT.value)
+
+    def test_set_capture_device_without_capture_is_reported(self):
+        self.live._loopback_capture = None
+        self.live._ensure_engine = lambda: None
+        ok, msg = self.live.set_capture_device(1)
+        self.assertFalse(ok)
+        self.assertIn("не инициализирован", msg)
+
+    def test_refresh_keeps_selected_device_by_name(self):
+        entries = [
+            {"index": 5, "name": "Mic B", "loopback_index": None,
+             "label": "5: Mic B"},
+            {"index": 7, "name": "Mic A", "loopback_index": None,
+             "label": "7: Mic A"},
+        ]
+        self.live._capture_entries = lambda mode: entries
+        self.live.capture_device_combo.get.return_value = "0: Mic A"
+        self.live._refresh_capture_devices()
+        self.live.capture_device_combo.current.assert_called_with(1)
+
+    def test_missing_device_is_not_replaced_silently(self):
+        entries = [{"index": 2, "name": "Mic C", "loopback_index": None,
+                    "label": "2: Mic C"}]
+        self.live._capture_entries = lambda mode: entries
+        self.live.capture_device_combo.get.return_value = "9: Ушедший микрофон"
+        self.live.capture_device_combo.current = MagicMock()
+        self.live._refresh_capture_devices()
+        self.live.capture_device_combo.current.assert_not_called()
+        text = self.live.capture_info.config.call_args
+        self.assertIn("недоступно", str(text))
+
+    def test_stop_capture_stops_stream_even_if_flag_is_clear(self):
+        cap = MagicMock()
+        cap.is_running.return_value = True
+        self.live._loopback_capture = cap
+        self.live.capture_on.get.return_value = False
+        self.live.stop_capture()
+        cap.stop.assert_called_once()
+
+    def test_capture_choice_survives_restart_by_name(self):
+        """Устройство запоминается по имени и восстанавливается после
+        перезапуска, даже если индекс изменился."""
+        import tempfile
+        from unittest.mock import patch
+
+        entries = [
+            {"index": 4, "name": "Mic A", "loopback_index": None,
+             "label": "4: Mic A"},
+            {"index": 9, "name": "Mic B", "loopback_index": None,
+             "label": "9: Mic B"},
+        ]
+        self.live._capture_entries = lambda mode: entries
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch("studio_paths.workspace", return_value=tmp):
+                self.live.capture_device_combo.get.return_value = "4: Mic A"
+                self.live._refresh_capture_devices()
+                self.live.capture_device_combo.get.return_value = "9: Mic B"
+                self.live._refresh_capture_devices()
+                self.assertEqual(
+                    self.live._recall_capture(CaptureMode.LEGACY_INPUT), "Mic B")
+                # «перезапуск»: пустой выбор, индекс B уже другой
+                moved = [
+                    {"index": 2, "name": "Mic B", "loopback_index": None,
+                     "label": "2: Mic B"},
+                    {"index": 4, "name": "Mic A", "loopback_index": None,
+                     "label": "4: Mic A"},
+                ]
+                self.live._capture_entries = lambda mode: moved
+                self.live.capture_device_combo.get.return_value = ""
+                self.live._refresh_capture_devices()
+                self.live.capture_device_combo.current.assert_called_with(0)
