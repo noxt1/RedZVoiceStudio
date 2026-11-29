@@ -93,6 +93,16 @@ def collect(diag_text: str = "", workspace_dir: str | None = None) -> str:
 
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("report.txt", build_report_text(diag_text))
+        # Preflight без импорта torch: отчёт не должен ждать десяток секунд
+        # и не должен падать из-за окружения.
+        try:
+            import json as _json
+            import preflight as _preflight
+            zf.writestr("preflight.json", _json.dumps(
+                _preflight.run_checks(with_engine=False),
+                ensure_ascii=False, indent=2))
+        except Exception:
+            pass
         logs = os.path.join(workspace, "logs")
         for name in LOG_NAMES:
             src = os.path.join(logs, name)

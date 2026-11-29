@@ -523,3 +523,66 @@ PASS: чистый профиль, путь с пробелами и кирил�
 ### Следующий этап
 
 Этап 7 — диагностика и preflight (`specs/007-preflight-diagnostics`).
+
+---
+
+## ЭТАП 7 — PREFLIGHT И ДИАГНОСТИКА
+
+**Статус: PASS (CLI, отчёт, тесты)**
+
+**Базовый commit:** `451c7a2`
+
+### Что сделано
+
+- `app/preflight.py`: проверки окружения без GUI и без изменений на диске.
+- `tools/preflight.py`: CLI со статусами, `--json`, `--no-engine`; код 1 при
+  `FAIL`.
+- `app/reports.py`: в zip отчёта добавлен `preflight.json` (без импорта torch,
+  чтобы сборка отчёта не ждала и не падала).
+
+| Проверка | FAIL | WARN |
+|---|---|---|
+| движок / Python движка / site-packages | нет движка или он неполный | — |
+| импорт torch | не импортируется | — |
+| запись в workspace | нет прав | — |
+| место на диске | <3 ГБ | 3–10 ГБ (мало для моделей) |
+| виртуальный кабель | — | не установлен |
+| устройства ввода | — | микрофона нет |
+| другие экземпляры | — | приложение уже запущено |
+
+### Фактический прогон
+
+```
+PASS engine     C:\Users\cyril\AppData\Local\Auraloom\engine\Scripts
+WARN app        запущено не из бандла (исходники)
+PASS torch      2.11.0+cu128 True
+PASS workspace  запись разрешена: …\Auraloom\workspace
+PASS disk       127.9 ГБ свободно
+PASS cable      устройств кабеля: 2
+PASS devices    устройств ввода: 18
+PASS instance   других экземпляров нет
+итог: WARN
+```
+
+Найдено по ходу: первая версия считала venv-раскладку движка «неполной»
+(`engine/python/python.exe` есть только в бандле) — добавлено распознавание
+`engine/Scripts/python.exe`.
+
+### Проверки
+
+| Команда | Результат |
+|---|---|
+| `tools/preflight.py --no-engine` | WARN, код 0 |
+| `tools/preflight.py` | torch `2.11.0+cu128 True` |
+| `tests/test_preflight.py` | 10 тестов, OK |
+| отчёт `reports.collect()` | в zip есть `preflight.json` |
+| полный набор | 342 теста, OK (skipped=1) |
+
+### Что не проверено
+
+- Ветка «кабель не установлен» — **UNVERIFIED**: здесь VB-Cable установлен.
+- Проверка на машине без CUDA — **UNVERIFIED**.
+
+### Следующий этап
+
+Этап 8 — релизная готовность (`specs/008-release-readiness`).
