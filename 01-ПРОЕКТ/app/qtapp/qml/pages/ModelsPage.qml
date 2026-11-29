@@ -523,7 +523,11 @@ Item {
                                         width: parent.width
                                         text: "На диске: " + (modelData.installed ? "да" : "нет")
                                               + "  ·  Выбрана: " + (page.isSelected(modelData) ? "да" : "нет")
-                                              + "  ·  Работает: " + (modelData.state === "READY" ? "да" : "нет")
+                                              + "  ·  Работает: "
+                                              + (modelData.type === "tts"
+                                                 ? (liveEngine.ttsActiveEngine === modelData.id
+                                                    && liveEngine.ttsState === "READY" ? "да" : "нет")
+                                                 : (modelData.state === "READY" ? "да" : "нет"))
                                         color: modelData.state === "READY" ? Theme.success
                                                : (modelData.installed ? Theme.textSecondary : Theme.textMuted)
                                         font.family: Theme.fontFamilyMono

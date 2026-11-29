@@ -207,7 +207,11 @@ class LiveEngine(QObject):
         self._asr_model = ""
         self._tts_models: list[dict] = []
         self._tts_model = ""
+        # Выбор пользователя и реально работающий движок — разные вещи.
+        # Раньше события движка (catalog/models) перезаписывали _tts_engine,
+        # и «Выбрана» откатывалась к старому движку сразу после клика.
         self._tts_engine = lic.DEFAULT_ENGINE
+        self._tts_active = ""
         self._tts_state = "STOPPED"
         self._tts_error = ""
         self._mt_info: list[dict] = []
@@ -764,7 +768,13 @@ class LiveEngine(QObject):
 
     @Property(str, notify=ttsChanged)
     def ttsEngine(self) -> str:
+        """Выбранный (сохранённый) движок — не то же, что работающий."""
         return self._tts_engine
+
+    @Property(str, notify=ttsChanged)
+    def ttsActiveEngine(self) -> str:
+        """Движок, который движок-процесс реально держит в памяти."""
+        return self._tts_active
 
     @Property(str, notify=ttsStateChanged)
     def ttsState(self) -> str:
@@ -785,6 +795,10 @@ class LiveEngine(QObject):
                                   or "модель не установлена (озвучка выключена)")
         if self._tts_state == "ERROR":
             return name + ": " + (self._tts_error or "ошибка")
+        if self._tts_state == "SELECTED":
+            return name + ": выбрана, загрузится при запуске движка"
+        if self._tts_active and self._tts_active != self._tts_engine:
+            return name + ": выбрана; сейчас работает " + self._tts_active
         return name + ": не загружен"
 
     @Slot(str)
@@ -800,11 +814,15 @@ class LiveEngine(QObject):
                 self._tts_state in ("READY", "LOADING", "WARMING"):
             return
         self._tts_engine = engine_id
-        self._tts_state = "LOADING"
         self._tts_error = ""
+        running = (self._translator is not None
+                   and bool(getattr(self._translator, "ready", False)))
+        # Пока движок не поднят, честное состояние — «выбрана»: нельзя
+        # показывать LOADING там, где ничего не загружается.
+        self._tts_state = "LOADING" if running else "SELECTED"
         self.ttsChanged.emit()
         self.ttsStateChanged.emit()
-        if self._translator is None or not getattr(self._translator, "ready", False):
+        if not running:
             self.logLine.emit("TTS: " + engine_id + " будет загружен вместе с движком")
             return
         self._send_cmd({"cmd": "set_tts", "id": engine_id})
@@ -869,6 +887,10 @@ class LiveEngine(QObject):
             self._tts_engine = lic.sanitize_engine(
                 str(getattr(state_obj, "ttsEngine", self._tts_engine)
                     or lic.DEFAULT_ENGINE))
+            # После перезапуска сохранённый выбор ещё не загружен.
+            self._tts_active = ""
+            if self._tts_state not in ("LOADING", "WARMING"):
+                self._tts_state = "SELECTED"
         except Exception:
             pass
         # Подтягиваем reference активного профиля, если он уже выбран.
@@ -2307,7 +2329,9 @@ class LiveEngine(QObject):
             self._apply_models(data)
             self.logLine.emit(f"модели: распознавание — {self._asr_model}")
         elif kind == "tts_state":
-            self._tts_engine = str(data.get("engine") or self._tts_engine)
+            # Движок сообщает, что у него в памяти, а не что выбрал
+            # пользователь: выбор перезаписывать нельзя.
+            self._tts_active = str(data.get("engine") or self._tts_active)
             self._tts_state = str(data.get("state") or "STOPPED")
             self._tts_error = str(data.get("error") or "")
             self.ttsChanged.emit()
@@ -2324,7 +2348,7 @@ class LiveEngine(QObject):
             else:
                 self.logLine.emit(f"TTS {title}: {self._tts_state}")
         elif kind == "tts_ready":
-            self._tts_engine = str(data.get("engine") or self._tts_engine)
+            self._tts_active = str(data.get("engine") or self._tts_active)
             self._tts_state = "READY"
             self._tts_error = ""
             self.ttsChanged.emit()
@@ -2340,6 +2364,9 @@ class LiveEngine(QObject):
         elif kind == "tts_error":
             message = str(data.get("message") or "TTS не готов")
             self._tts_error = message
+            # Ошибка загрузки не должна оставлять движок «READY»: иначе
+            # выбранная модель выглядит работающей, хотя синтеза нет.
+            self._tts_state = "ERROR"
             self.ttsStateChanged.emit()
             self.errorMessage.emit(message)
         elif kind == "package":
@@ -2675,7 +2702,9 @@ class LiveEngine(QObject):
         self._tts_model = str(data.get("tts_current") or "")
         cur_engine = str(data.get("tts_engine") or "")
         if cur_engine:
-            self._tts_engine = cur_engine
+            self._tts_active = cur_engine
+            if not self._tts_engine:
+                self._tts_engine = cur_engine
         cur_state = str(data.get("tts_state") or "")
         if cur_state:
             self._tts_state = cur_state
