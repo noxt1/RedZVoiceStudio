@@ -112,3 +112,68 @@ class LanguageDirectionCase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PackCancelEvent(unittest.TestCase):
+    """Отмена загрузки пакета — это CANCELLED, а не ERROR."""
+
+    def setUp(self):
+        try:
+            import live_translate as lt
+        except Exception as exc:  # noqa: BLE001
+            self.skipTest(f"нет движка: {exc}")
+        self.lt = lt
+
+    def _engine(self, cancelled: bool):
+        eng = object.__new__(self.lt.Engine)
+        pack = {
+            "code": "de", "models": [{"id": "repo/de", "installed": False}],
+            "missing": ["repo/de"], "missing_mb": 100.0,
+            "asr_supported": True, "tts_supported": True,
+            "to_user": {"kind": "mt"}, "from_user": {"kind": "mt"},
+        }
+        eng.packs = lambda: [pack]
+
+        def fake_download(repos, request, label=""):
+            if cancelled:
+                eng._progress_hook({"event": "download", "id": repos[0],
+                                    "state": "CANCELLED", "request": request})
+            return False
+
+        eng.download_repos = fake_download
+        events = []
+        self._events = events
+        eng._emit = events.append
+        return eng
+
+    def test_cancel_reports_cancelled(self):
+        eng = self._engine(cancelled=True)
+        import live_translate as lt
+        sent = []
+        original = lt.emit
+        lt.emit = lambda payload: sent.append(payload)
+        try:
+            ok = eng.pack_install("de", "pack:de")
+        finally:
+            lt.emit = original
+        self.assertFalse(ok)
+        states = [e.get("state") for e in sent if e.get("event") == "pack"]
+        self.assertIn("CANCELLED", states)
+        self.assertNotIn("ERROR", states)
+
+    def test_failure_without_cancel_is_error(self):
+        eng = self._engine(cancelled=False)
+        import live_translate as lt
+        sent = []
+        original = lt.emit
+        lt.emit = lambda payload: sent.append(payload)
+        try:
+            eng.pack_install("de", "pack:de")
+        finally:
+            lt.emit = original
+        states = [e.get("state") for e in sent if e.get("event") == "pack"]
+        self.assertIn("ERROR", states)
+
+
+if __name__ == "__main__":
+    unittest.main()

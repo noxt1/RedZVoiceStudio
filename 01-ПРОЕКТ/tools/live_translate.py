@@ -1701,9 +1701,13 @@ class Engine:
               "size_mb": pack["missing_mb"]})
         total_mb = float(pack["missing_mb"] or 0)
         done: dict[str, float] = {}
+        cancelled = {"yes": False}
 
         def on_progress(ev: dict) -> None:
             """Свести прогресс отдельных моделей в один прогресс пакета."""
+            if ev.get("state") == "CANCELLED":
+                cancelled["yes"] = True
+                return
             if ev.get("state") not in ("DOWNLOADING", "INSTALLING",
                                         "READY"):
                 return
@@ -1731,7 +1735,14 @@ class Engine:
                                      label=f"пакет {code}")
         finally:
             self._progress_hook = None
-        state = "READY" if ok else "ERROR"
+        # Отмена — не ошибка: иначе карточка после «Отменить» показывала бы
+        # «ошибка» и предлагала бы повтор вместо отменённого состояния.
+        if ok:
+            state = "READY"
+        elif cancelled["yes"]:
+            state = "CANCELLED"
+        else:
+            state = "ERROR"
         emit({"event": "pack", "code": code, "state": state,
               "percent": 100 if ok else 0})
         return ok
