@@ -26,6 +26,7 @@ import studio_paths as sp
 import studio_core as core
 import prompt_library as plib
 import voice_takes as vtakes
+from takes_model import TakesModel
 
 
 class VoiceController(QObject):
@@ -42,6 +43,8 @@ class VoiceController(QObject):
     referenceBuildFinished = Signal(bool, str)
     referenceBuildStateChanged = Signal()
     samplesChanged = Signal()
+    selectedCountChanged = Signal()       # точечно, без пересборки списка
+    profileBuilt = Signal(str)            # профиль создан/обновлён и активен
     levelChanged = Signal(float)
     playingChanged = Signal()
 
@@ -63,6 +66,12 @@ class VoiceController(QObject):
         self._building_ref = False
         self._build_note = ""
         self._dur_cache: dict[str, tuple[float, float]] = {}
+        # Найденные записи и готовые строки списка: при отметке галочки
+        # файловая система больше не пересканируется.
+        self._take_rows: list[dict] | None = None
+        self._sample_rows_cache: list[dict] | None = None
+        self._takes = TakesModel(self)
+        self._takes.selectedCountChanged.connect(self.selectedCountChanged.emit)
         # что играет сейчас (путь) — для кнопки «стоп» в интерфейсе
         self._playing_path = ""
         self._silent_ticks = 0
@@ -86,8 +95,8 @@ class VoiceController(QObject):
         self._play_timer.timeout.connect(self._sync_playback)
         self._play_timer.start()
 
-        self._load_records()
         self._load_phrases()
+        self._refresh_takes()
 
     # ==================================================================
     # СОСТОЯНИЕ
@@ -144,8 +153,25 @@ class VoiceController(QObject):
 
     @Property("QVariantList", notify=samplesChanged)
     def sampleRows(self):
-        """Список записей для галочек: каждый wav-файл отдельной строкой."""
+        """Снимок списка записей (для тестов/страниц без модели)."""
         return self._sample_rows()
+
+    @Property(QObject, constant=True)
+    def takeListModel(self):
+        """Модель списка дублей: точечные dataChanged вместо пересборки."""
+        return self._takes
+
+    @Slot(str)
+    def toggleDate(self, date: str) -> None:
+        """Свернуть/развернуть группу записей одной даты."""
+        self._takes.toggle_date(date)
+
+    @Slot()
+    def refreshTakes(self) -> None:
+        """Перечитать файловую систему (явное обновление)."""
+        self._takes.set_selection(self._selected)
+        self._refresh_takes()
+        self.samplesChanged.emit()
 
     @Property(int, notify=samplesChanged)
     def selectedSample(self) -> int:
@@ -168,6 +194,19 @@ class VoiceController(QObject):
             return str(self._items[self._index].get("es", ""))
         return "—"
 
+    @Property(int, notify=promptChanged)
+    def promptNumber(self) -> int:
+        """Номер текущей подсказки, с единицы (1 / 18)."""
+        return self._index + 1
+
+    @Property(int, notify=promptChanged)
+    def promptTotal(self) -> int:
+        return len(self._items)
+
+    @Property(str, notify=promptChanged)
+    def promptCounter(self) -> str:
+        return f"{self._index + 1} / {len(self._items)}"
+
     @Property(str, notify=promptChanged)
     def currentPromptRu(self) -> str:
         if 0 <= self._index < len(self._items):
@@ -179,21 +218,33 @@ class VoiceController(QObject):
         if self._index + 1 < len(self._items):
             self._index += 1
             self._reset_take()
-            self.promptChanged.emit()
+            self._emit_prompt()
 
     @Slot()
     def prevPrompt(self) -> None:
         if self._index > 0:
             self._index -= 1
             self._reset_take()
-            self.promptChanged.emit()
+            self._emit_prompt()
+
+    def _emit_prompt(self) -> None:
+        """Один сигнал — одно обновление всех полей подсказки в QML.
+
+        Номер, русская инструкция, испанский текст, эталон и состояние
+        прослушивания читаются из `_index`, а QML подписан на
+        `promptChanged`. Раньше навигация вызывалась из видимых кнопок, но
+        проверки ограничивались unit-тестом — теперь есть рендер QML
+        (tests/qml_prompt_shots.py).
+        """
+        self._takes.set_playing(self._playing_path)
+        self.promptChanged.emit()
 
     @Slot(int)
     def selectPrompt(self, idx: int) -> None:
         if 0 <= idx < len(self._items):
             self._index = idx
             self._reset_take()
-            self.promptChanged.emit()
+            self._emit_prompt()
 
     @Slot(str)
     def setEmotionFilter(self, emotion: str) -> None:
@@ -380,6 +431,7 @@ class VoiceController(QObject):
         self._take_ok = True
         self._take_duration = dur
         self._error = ""
+        self._refresh_takes()
         self.takeChanged.emit()
         self.progressChanged.emit()
         self.samplesChanged.emit()
@@ -537,6 +589,11 @@ class VoiceController(QObject):
         if path != self._playing_path:
             self._playing_path = path or ""
             self.playingChanged.emit()
+            self._takes.set_playing(self._playing_path)
+
+    @Property(int, notify=selectedCountChanged)
+    def selectedCountModel(self) -> int:
+        return self._takes.selected_count
 
     @Slot(int)
     def playSampleAt(self, row: int) -> None:
@@ -551,23 +608,26 @@ class VoiceController(QObject):
         """Отметить/снять запись для сборки reference."""
         if not path:
             return
-        if path in self._selected:
-            self._selected.discard(path)
-        else:
+        on = path not in self._selected
+        if on:
             self._selected.add(path)
-        self.samplesChanged.emit()
+        else:
+            self._selected.discard(path)
+        # Только одна строка меняет роль selected: список, делегаты и
+        # позиция прокрутки остаются на месте.
+        self._takes.set_selected(path, on)
 
     @Slot()
     def selectAllSamples(self) -> None:
-        self._selected = {it["path"] for it in self._sample_model()}
-        self.samplesChanged.emit()
+        self._selected = {row["path"] for row in self._sample_rows()}
+        self._takes.set_selection(self._selected)
 
     @Slot()
     def clearSelection(self) -> None:
         self._selected.clear()
-        self.samplesChanged.emit()
+        self._takes.set_selection(self._selected)
 
-    @Property(int, notify=samplesChanged)
+    @Property(int, notify=selectedCountChanged)
     def selectedCount(self) -> int:
         return len(self._selected)
 
@@ -648,6 +708,107 @@ class VoiceController(QObject):
         self.samplesChanged.emit()
         return True
 
+    # ==================================================================
+    # ЕДИНАЯ ОПЕРАЦИЯ: создать или обновить профиль
+    # ==================================================================
+    @Slot(str, result=bool)
+    def buildProfile(self, name: str) -> bool:
+        """Создать новый профиль или обновить выбранный — одна кнопка.
+
+        Раньше это были две операции: `buildReference()` писал reference
+        активного профиля, а `saveProfile(name)` отдельно создавал новый.
+        Поле имени в сборке не участвовало: пользователь видел «готово», а
+        нового профиля не появлялось. Теперь имя либо создаёт профиль,
+        либо (пустое) обновляет выбранный.
+        """
+        if self._building_ref:
+            self.statusMessage.emit("уже собираю образец", "warn")
+            return False
+        name = (name or "").strip()
+        active = (sp.get_active_profile() or "").strip()
+        if name:
+            target_name = name
+            target_dir = sp.profile_dir(target_name)
+            exists = os.path.isdir(target_dir) and bool(os.listdir(target_dir))
+            if exists and target_name != active:
+                self.statusMessage.emit(
+                    f"профиль «{target_name}» уже есть: выберите его в списке, "
+                    f"чтобы обновить", "err")
+                return False
+            created = not exists
+        else:
+            target_name = active
+            created = False
+            if not target_name:
+                self.statusMessage.emit(
+                    "введите имя нового профиля или выберите существующий, "
+                    "чтобы обновить его", "err")
+                return False
+        samples = [p for p in sorted(self._selected) if os.path.exists(p)]
+        if not samples:
+            self.statusMessage.emit(
+                "отметьте записи, из которых собрать профиль "
+                "(есть кнопка «Выбрать все»)", "warn")
+            return False
+        self._building_ref = True
+        self._build_note = (f"создаю профиль «{target_name}» из {len(samples)} "
+                            f"дублей…" if created else
+                            f"обновляю «{target_name}» из {len(samples)} дублей…")
+        self.referenceBuildStateChanged.emit()
+        self.referenceBuildStarted.emit(len(samples))
+        self.statusMessage.emit(self._build_note, "info")
+        threading.Thread(target=self._build_profile_job,
+                         args=(target_name, samples, created),
+                         daemon=True).start()
+        return True
+
+    def _build_profile_job(self, name: str, samples: list[str],
+                           created: bool) -> None:
+        """Фоновая сборка профиля: временный файл, проверка, замена."""
+        target = sp.profile_reference(name)
+        temp = target + ".building.wav"
+        ok = False
+        note = ""
+        secs = 0.0
+        used = 0
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            if os.path.exists(temp):
+                os.remove(temp)
+            res = core.build_reference(samples, temp)
+            ok = bool(isinstance(res, dict) and res.get("ok")) \
+                and os.path.exists(temp)
+            if ok:
+                secs = float(res.get("duration", 0) or 0)
+                used = int(res.get("count") or len(samples))
+                # Старый reference жив до последнего момента: замена атомарна.
+                os.replace(temp, target)
+                self._copy_takes(name, samples)
+                note = (f"профиль «{name}» "
+                        f"{'создан' if created else 'обновлён'}: "
+                        f"{secs:.1f} c из {used} дублей")
+                sp.set_active_profile(name)
+            else:
+                note = ("профиль не собран: "
+                        + str(res.get("reason") if isinstance(res, dict)
+                              else "неизвестно"))
+        except Exception as exc:  # noqa: BLE001
+            note = f"ошибка сборки профиля: {exc}"
+        finally:
+            try:
+                if os.path.exists(temp):
+                    os.remove(temp)
+            except Exception:
+                pass
+        self._building_ref = False
+        self._build_note = note
+        if ok:
+            self.referenceChanged.emit()
+            self.profileBuilt.emit(name)
+        self.referenceBuildFinished.emit(ok, note)
+        self.referenceBuildStateChanged.emit()
+        self.statusMessage.emit(note, "ok" if ok else "err")
+
     def _same_reference(self, name: str, target: str) -> str:
         """Имя другого профиля с таким же reference.wav (или "")."""
         try:
@@ -711,7 +872,7 @@ class VoiceController(QObject):
             self.statusMessage.emit(f"не удалилось: {exc}", "err")
             return
         self._selected.discard(path)
-        self._load_records()
+        self._refresh_takes()
         self.takeChanged.emit()
         self.samplesChanged.emit()
         self.progressChanged.emit()
@@ -829,14 +990,27 @@ class VoiceController(QObject):
     def _sample_rows(self) -> list[dict]:
         """Все дубли из voice_samples: новые сверху, с датой и сессией.
 
-        Читаются и новые сессии (`<дата>/session-<время>/prompt_NN_take_MM`),
-        и старые плоские файлы (`take_NN.wav`, `pNN_take_*.wav`): ничего не
-        перемещается и не переименовывается.
+        Список берётся из кэша: файловая система перечитывается только
+        при старте, после записи/удаления или по явному обновлению, а не
+        при каждой отметке галочки.
         """
+        if self._sample_rows_cache is None:
+            self._refresh_takes()
+        return self._sample_rows_cache or []
+
+    def _refresh_takes(self) -> None:
+        """Перечитать записи один раз и отдать их в модель списка."""
         d = sp.output_paths()["samples"]
+        self._take_rows = vtakes.discover(d)
+        self._sample_rows_cache = self._build_sample_rows(self._take_rows)
+        self._load_records()
+        rows = [r for r in self._sample_rows_cache if r.get("ok")]
+        self._takes.set_rows(rows, self._selected)
+
+    def _build_sample_rows(self, discovered: list[dict]) -> list[dict]:
         out = []
         last_date = None
-        for row in vtakes.discover(d):
+        for row in discovered:
             idx = int(row.get("index", -1))
             text = str(row.get("text") or "")
             if not text and 0 <= idx < len(self._items):
@@ -897,8 +1071,7 @@ class VoiceController(QObject):
         обнуляется после обновления.
         """
         self._records = {}
-        d = sp.output_paths()["samples"]
-        rows = sorted(vtakes.discover(d),
+        rows = sorted(self._take_rows or [],
                       key=lambda r: r.get("recorded_at") or "")
         for row in rows:
             idx = int(row.get("index", -1))
