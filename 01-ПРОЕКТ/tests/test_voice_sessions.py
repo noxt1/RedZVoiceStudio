@@ -149,6 +149,9 @@ class ControllerStorageCase(unittest.TestCase):
             vtakes.append_manifest(
                 path, 0, "hola", 1.0,
                 datetime.strptime(day + " 09:00:00", "%Y-%m-%d %H:%M:%S"))
+        # Список кэшируется: перечитываем файлы явным обновлением, а не
+        # при каждом обращении (это и убирает подвисания при выборе).
+        self.controller.refreshTakes()
         rows = self.controller._sample_rows()
         self.assertEqual(len(rows), 2)
         headers = [r for r in rows if r["showDateHeader"]]

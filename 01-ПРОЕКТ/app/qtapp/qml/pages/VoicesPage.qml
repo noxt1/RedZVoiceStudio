@@ -27,6 +27,29 @@ Item {
         pressAnim.restart()
     }
 
+    function dupWord(n) {
+        // «из 1 дубля», «из 5 дублей»
+        return (n % 10 === 1 && n % 100 !== 11) ? "дубля" : "дублей"
+    }
+
+    /// Текст единственной основной кнопки: имя => создать, пусто =>
+    /// обновить выбранный профиль.
+    function profileActionText() {
+        var n = voiceController.selectedCount
+        var name = (page.newProfile || "").trim()
+        if (voiceController.referenceBusy)
+            return "Собираю…"
+        if (name !== "")
+            return "Создать «" + name + "» из " + n + " " + dupWord(n)
+        if (appState.activeProfile !== "")
+            return "Обновить «" + appState.activeProfile + "» из " + n + " " + dupWord(n)
+        return "Собрать профиль из " + n + " " + dupWord(n)
+    }
+
+    function runProfileAction() {
+        voiceController.buildProfile(page.newProfile)
+    }
+
     function keepTakeScroll() {
         // Запоминаем ВЕРХНЮЮ строку списка до пересборки модели:
         // иначе после отметки галочки ListView прыгал в начало.
@@ -79,6 +102,17 @@ Item {
     }
 
     Connections {
+        target: voiceController
+        function onProfileBuilt(name) {
+            // Новый профиль сразу активен и в Voice Studio, и на Главной.
+            appState.setProfile(name)
+            page.newProfile = ""
+            profileNameField.text = ""
+            page.refreshProfiles()
+        }
+    }
+
+    Connections {
         target: liveEngine
         function onTranslationStarted() { page.micPulse() }
         function onTranslationFinished() { page.micPulse() }
@@ -97,7 +131,14 @@ Item {
             id: pageScroll
             width: 8
             policy: ScrollBar.AsNeeded
-            background: Item { }
+            // Тёмная подложка вместо белой системной полосы: трек задан
+            // явно, чтобы он не зависел от темы Qt.
+            background: Rectangle {
+                implicitWidth: 8
+                radius: 4
+                color: Theme.surface3
+                opacity: 0.55
+            }
             contentItem: Rectangle {
                 implicitWidth: 6
                 radius: 3
@@ -557,6 +598,16 @@ Item {
                         spacing: 2
 
                         Text {
+                            // objectName — для проверки реального экрана
+                            // (tests/qml_prompt_probe.py), а не только логики.
+                            objectName: "promptCounter"
+                            text: "подсказка " + voiceController.promptCounter
+                            color: Theme.accentCyan
+                            font.family: Theme.fontFamilyMono
+                            font.pixelSize: 10
+                        }
+                        Text {
+                            objectName: "promptRu"
                             text: voiceController.currentPromptRu
                             width: parent.width
                             elide: Text.ElideRight
@@ -566,6 +617,7 @@ Item {
                             font.weight: Theme.weightMedium
                         }
                         Text {
+                            objectName: "promptEs"
                             text: voiceController.currentPromptText
                             width: parent.width
                             elide: Text.ElideRight
@@ -622,10 +674,9 @@ Item {
                     }
                 }
 
-                // Инструменты над списком: отметить записи, собрать из них
-                // образец и сохранить результат отдельным профилем (клоном).
-                // Две строки — на 1280 px фиксированные ширины в один ряд не лезли
-                // и кнопка «Создать профиль» обрезалась.
+                // Единая операция: имя создаёт новый профиль, пустое поле
+                // обновляет выбранный. Раньше «собрать» и «создать» были
+                // разными кнопками, и поле имени в сборке не участвовало.
                 Column {
                     width: parent.width
                     spacing: 8
@@ -635,62 +686,34 @@ Item {
                         spacing: 8
 
                         AppButton {
-                            width: 130
+                            width: 124
                             controlHeight: 30
                             text: "Выбрать все"
                             flat: true
-                            onClicked: {
-                                page.keepTakeScroll()
-                                voiceController.selectAllSamples()
-                            }
+                            onClicked: voiceController.selectAllSamples()
                         }
                         AppButton {
-                            width: 130
+                            width: 124
                             controlHeight: 30
                             text: "Снять выбор"
                             flat: true
-                            onClicked: {
-                                page.keepTakeScroll()
-                                voiceController.clearSelection()
-                            }
+                            onClicked: voiceController.clearSelection()
                         }
-                        AppButton {
-                            width: Math.max(210, parent.width - 276)
-                            controlHeight: 30
-                            enabled: !voiceController.referenceBusy
-                            text: voiceController.referenceBusy
-                                  ? "Собираю…"
-                                  : (voiceController.selectedCount > 0
-                                     ? "Собрать из отмеченных (" + voiceController.selectedCount + ")"
-                                     : "Собрать из всех")
-                            onClicked: voiceController.buildReference()
-                        }
-                    }
-
-                    Row {
-                        width: parent.width
-                        spacing: 8
-
                         AppField {
-                            width: parent.width - 188
+                            id: profileNameField
+                            width: Math.max(150, parent.width - 124 - 124 - 258 - 24)
                             fieldHeight: 30
-                            placeholderText: "имя нового профиля"
+                            placeholderText: "имя нового профиля (пусто — обновить выбранный)"
                             onTextEdited: (t) => page.newProfile = t
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         AppButton {
-                            width: 180
+                            width: 258
                             controlHeight: 30
-                            text: "Создать профиль"
+                            enabled: !voiceController.referenceBusy
+                            text: page.profileActionText()
                             iconSource: "icons/star.svg"
-                            flat: true
-                            onClicked: {
-                                if (voiceController.saveProfile(page.newProfile)) {
-                                    // Новый профиль сразу становится активным
-                                    appState.setProfile(page.newProfile)
-                                    page.refreshProfiles()
-                                }
-                            }
+                            onClicked: page.runProfileAction()
                         }
                     }
                 }
@@ -709,63 +732,98 @@ Item {
                 ListView {
                     id: takeList
                     width: parent.width
-                    height: Math.max(120, parent.height - 184)
+                    height: Math.max(150, parent.height - 236)
                     clip: true
                     spacing: 2
-                    model: voiceController.sampleRows
+                    // Модель с точечным dataChanged: отметка галочки не
+                    // пересобирает список и не сбрасывает прокрутку.
+                    model: voiceController.takeListModel
+                    ScrollBar.vertical: ScrollBar {
+                        policy: ScrollBar.AsNeeded
+                        background: Rectangle {
+                            implicitWidth: 8
+                            radius: 4
+                            color: Theme.surface3
+                            opacity: 0.55
+                        }
+                        contentItem: Rectangle {
+                            implicitWidth: 6
+                            radius: 3
+                            color: Theme.accent
+                            opacity: 0.45
+                        }
+                    }
 
                     delegate: Item {
                         id: takeRow
                         width: ListView.view.width
-                        height: 34 + (modelData.showDateHeader ? 20 : 0)
+                        height: model.isHeader ? 26 : (model.visible ? 34 : 0)
+                        visible: height > 0
 
-                        readonly property bool picked: !!modelData.selected
-                        readonly property int headHeight:
-                            modelData.showDateHeader ? 20 : 0
+                        readonly property bool picked: !!model.selected
 
-                        // Заголовок группы: дата и сессия. Без него список
-                        // дублей выглядел одинаковыми строками без контекста.
-                        Text {
-                            id: dateHead
-                            visible: modelData.showDateHeader
-                            width: parent.width
-                            height: parent.headHeight
-                            text: modelData.date_label
-                                  + (modelData.session_label
-                                     ? "  ·  сессия " + modelData.session_label
-                                       + (modelData.time ? ", " + modelData.time : "")
-                                     : "")
-                            color: Theme.accentCyan
-                            font.family: Theme.fontFamilyMono
-                            font.pixelSize: 10
-                            verticalAlignment: Text.AlignVCenter
-                        }
-
+                        // -------- заголовок даты: сворачивает всю группу ----
                         Rectangle {
                             anchors.fill: parent
-                            anchors.topMargin: takeRow.headHeight
+                            visible: model.isHeader
+                            radius: 6
+                            color: headArea.containsMouse ? Theme.surface2 : "transparent"
+
+                            Row {
+                                anchors.fill: parent
+                                anchors.leftMargin: 6
+                                spacing: 6
+
+                                Icon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    source: "icons/chevron-right.svg"
+                                    size: 12
+                                    rotation: model.collapsed ? 0 : 90
+                                    color: Theme.accentCyan
+                                }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: model.headerTitle + "   ·   "
+                                          + model.headerCount + " " + page.dupWord(model.headerCount)
+                                    color: Theme.accentCyan
+                                    font.family: Theme.fontFamilyMono
+                                    font.pixelSize: 10
+                                }
+                            }
+
+                            MouseArea {
+                                id: headArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: voiceController.toggleDate(model.date)
+                            }
+                        }
+
+                        // -------- строка дубля --------
+                        Rectangle {
+                            anchors.fill: parent
+                            visible: !model.isHeader
                             radius: 7
                             color: takeRow.picked ? "#20180E" : "transparent"
                         }
 
-                        // клик по строке — выбрать подсказку (текст справа),
-                        // если запись привязана к подсказке
                         MouseArea {
                             anchors.fill: parent
-                            anchors.topMargin: takeRow.headHeight
+                            visible: !model.isHeader
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                if (modelData.index >= 0)
-                                    voiceController.selectPrompt(modelData.index)
+                                if (model.prompt > 0)
+                                    voiceController.selectPrompt(model.prompt - 1)
                             }
                         }
 
                         Row {
                             anchors.fill: parent
-                            anchors.topMargin: takeRow.headHeight
                             anchors.leftMargin: 6
                             anchors.rightMargin: 6
                             spacing: 8
+                            visible: !model.isHeader
 
                             // галочка: взять запись в образец
                             Rectangle {
@@ -786,17 +844,14 @@ Item {
                                 }
                                 MouseArea {
                                     anchors.fill: parent
-                                    enabled: modelData.ok && !!modelData.path
+                                    enabled: model.ok && !!model.path
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        page.keepTakeScroll()
-                                        voiceController.toggleSample(modelData.path)
-                                    }
+                                    onClicked: voiceController.toggleSample(model.path)
                                 }
                             }
 
                             Text {
-                                text: ("0" + (modelData.index + 1)).slice(-2)
+                                text: ("0" + model.prompt).slice(-2)
                                 width: 24
                                 color: Theme.textMuted
                                 font.family: Theme.fontFamilyMono
@@ -804,20 +859,17 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                             Text {
-                                text: modelData.text
+                                text: model.text
                                 width: parent.width - 276
                                 elide: Text.ElideRight
-                                color: modelData.ok ? Theme.textPrimary : Theme.textSecondary
+                                color: model.ok ? Theme.textPrimary : Theme.textSecondary
                                 font.family: Theme.fontFamilyText
                                 font.pixelSize: 13
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                             Text {
-                                // Какой это дубль подсказки и во сколько
-                                // записан: без этого варианты не различить.
-                                text: (modelData.time
-                                       ? modelData.time + " · " : "")
-                                      + "дубль " + modelData.take
+                                text: (model.time ? model.time + " · " : "")
+                                      + "дубль " + model.take
                                 width: 96
                                 elide: Text.ElideRight
                                 color: Theme.textMuted
@@ -826,8 +878,8 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                             Text {
-                                text: modelData.ok && modelData.duration > 0
-                                      ? modelData.duration.toFixed(1) + " c" : "—"
+                                text: model.ok && model.duration > 0
+                                      ? model.duration.toFixed(1) + " c" : "—"
                                 width: 46
                                 horizontalAlignment: Text.AlignRight
                                 color: Theme.textMuted
@@ -841,18 +893,17 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 Icon {
                                     anchors.centerIn: parent
-                                    source: voiceController.playingPath === modelData.path
+                                    source: model.playing
                                             ? "icons/stop.svg" : "icons/play.svg"
                                     size: 14
-                                    color: voiceController.playingPath === modelData.path
-                                           ? Theme.danger
-                                           : (modelData.ok ? Theme.accent : Theme.surface3)
+                                    color: model.playing ? Theme.danger
+                                           : (model.ok ? Theme.accent : Theme.surface3)
                                 }
                                 MouseArea {
                                     anchors.fill: parent
-                                    enabled: modelData.ok
+                                    enabled: model.ok
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: voiceController.playSample(modelData.path)
+                                    onClicked: voiceController.playSample(model.path)
                                 }
                             }
                             Item {
@@ -871,10 +922,7 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        page.keepTakeScroll()
-                                        voiceController.deleteSample(modelData.path)
-                                    }
+                                    onClicked: voiceController.deleteSample(model.path)
                                 }
                             }
                         }
