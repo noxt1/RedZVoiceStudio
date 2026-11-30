@@ -47,3 +47,35 @@
 рамках контрольного прохода не выполнялась, чтобы не тратить время и не
 перезаписывать артефакт; перед выдачей тестерам нужен новый прогон
 `PyInstaller` + `steam_package.py` и новый SHA.
+
+## Актуальная сборка с HEAD `37ecfc1` (2026-11-30, после аудита)
+
+- Источник: `work/auraloom-rc3-owner-feedback-2026-11-30`,
+  HEAD `37ecfc1583be464aaf3d1e23391918e29a8179ee`.
+- Версия: `2026.11.30-rc3` (прочитана из PYZ собранного EXE).
+- **Актуальный постоянный путь:** `03-ТЕСТОВЫЙ-EXE/Auraloom/Auraloom.exe`.
+- **Единственный архив предыдущей:** `02-АРХИВ/Auraloom-previous/`
+  (сборка `a9aa026`, EXE SHA-256 `25086d2…be1d68`, 197 576 730 Б).
+- Размер EXE: **197 576 982 Б**.
+- SHA-256: `235d16fa3ac355ed4bc05991664e14c0ca407cf721bc8724f0e9974312cc89cc`.
+- Сборка: `PyInstaller --noconfirm --distpath ../03-ТЕСТОВЫЙ-EXE/.Auraloom-staging app/auraloom_steam.spec`,
+  затем проверка и ротация (staging → `Auraloom`, прежняя версия → архив).
+- Движок: junction `engine/` → `02-АРХИВ/Auraloom-previous/engine`,
+  56 031 файл, 5.46 ГБ, копия 5,46 ГБ не создавалась.
+  `--verify`: torch 2.11.0+cu128, CUDA **True**.
+  Примечание: `steam_package.py --link` с относительными путями/кириллицей
+  падает; junction создан `cmd /c mklink /J` с абсолютными путями.
+- Release Gate: **PASS 4/4** (apache-default, xtts-gate, steam-marker,
+  no-xtts-weights; 59 466 файлов), XTTS-весов нет, 18 эталонных WAV.
+- Изолированный запуск (offscreen, временный `LOCALAPPDATA`): процесс жив
+  через 50 с, workspace создан, `error_*.txt` нет; процессы завершены.
+- `tools/live_translate.py`, SHA-256 `9703c140…4d391d9` совпадает у
+  источника, `_internal/tools/live_translate.py` и
+  `workspace/tools/live_translate.py` изолированного профиля.
+- Перед сборкой: `compileall` OK, **441 тест OK (skip 1)**, `qmllint` для
+  Home/Voices/Models без ошибок (только штатные «Unqualified access»).
+- Ограничения: сборка локальная, не переносимая (junction на архив);
+  физические сценарии (микрофон, наушники, загрузка 2,3 ГБ) не проверялись;
+  SFX-установщик не собирался. ONEDIR из истории `a9aa026` выше сохранён
+  как историческая запись и физически лежит в архиве.
+

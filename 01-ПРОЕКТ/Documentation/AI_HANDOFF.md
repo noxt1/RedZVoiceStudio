@@ -53,8 +53,8 @@ FiveM), три функции в одном продукте:
 | Рабочая копия | чистая; TTS, политика лицензий, мастер первого запуска и CI-гейт закоммичены |
 | Тесты | `python -m unittest discover -s tests` → 278 тестов, 4 FAIL + 1 ERROR (устаревшие, K13), 1 skip; baseline 29.11 — `RELIABILITY_2026-11-29.md` |
 | Компиляция | `python -m compileall app tools tests` → exit 0 |
-| Сборка EXE | `python -m PyInstaller --clean --noconfirm --distpath ../03-ТЕСТОВЫЙ-EXE app/auraloom_steam.spec` → `03-ТЕСТОВЫЙ-EXE/Auraloom/` |
-| Движок в бандле | `python tools/steam_package.py` → `engine/` рядом с EXE (5.46 ГБ), `--verify` печатает torch/CUDA |
+| Сборка EXE | `python -m PyInstaller --noconfirm --distpath ../03-ТЕСТОВЫЙ-EXE/.Auraloom-staging app/auraloom_steam.spec`, проверить, затем ротация в `03-ТЕСТОВЫЙ-EXE/Auraloom/` (предыдущая — в `02-АРХИВ/Auraloom-previous/`) |
+| Движок в бандле | `python tools/steam_package.py --bundle ../03-ТЕСТОВЫЙ-EXE/Auraloom --engine-src ../02-АРХИВ/Auraloom-previous/engine --link` → junction `engine/` (56 031 файл, 5.46 ГБ), `--verify` печатает torch/CUDA |
 | Бета-установщик | `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Setup-Beta.exe` (5,65 ГиБ; внутри exe от 24.11 — пересобрать), состав — `BETA_INSTALLER.md` |
 | Игнорируется git | `02-АРХИВ/`, `03-ТЕСТОВЫЙ-EXE/`, `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/`, `reference.wav`, `voice_samples/` |
 
@@ -620,3 +620,26 @@ SHA-256 `55d5c4e248db8ad735f33db827c2749b3f3286993e852a98bb975bbb207a01b5`.
 - Model Manager: прогресс языкового пакета внутри его карточки (МБ, %, МБ/с,
   модель, отмена, повтор).
 - Шумоподавление: только исследование, в тракт не включено.
+
+- Опубликовано: HEAD `37ecfc1` в `origin`. Актуальная сборка —
+  `03-ТЕСТОВЫЙ-EXE/Auraloom/Auraloom.exe`, SHA-256
+  `235d16fa3ac355ed4bc05991664e14c0ca407cf721bc8724f0e9974312cc89cc`;
+  предыдущая (`a9aa026`) — `02-АРХИВ/Auraloom-previous/`.
+- После аудита добавлены два исправления (имя папки профиля, `CANCELLED`
+  вместо `ERROR` при отмене пакета); тестов стало 441.
+
+### Политика хранения сборок (с 2026-11-30)
+
+- Постоянных каталогов сборок ровно два: актуальная —
+  `03-ТЕСТОВЫЙ-EXE/Auraloom/`, единственная предыдущая —
+  `02-АРХИВ/Auraloom-previous/`.
+- Новые версии собираются в `03-ТЕСТОВЫЙ-EXE/.Auraloom-staging/`, полностью
+  проверяются, и только потом ротация: прежний архив удаляется, текущая
+  актуальная уезжает в архив, staging встаёт на её место.
+- Каталоги `03-ТЕСТОВЫЙ-EXE-RC*` больше не создаются.
+- Движок актуальной сборки — junction на `02-АРХИВ/Auraloom-previous/engine`;
+  **архив нельзя удалять, пока актуальная сборка на него ссылается**.
+- `tools/steam_package.py --link` на Windows с относительными путями и
+  кириллицей падает (`cmd mklink` получает POSIX-путь); junction создаётся
+  вручную абсолютными путями:
+  `MSYS2_ARG_CONV_EXCL='*' cmd /c mklink /J "<bundle>\engine" "<src>"`.
