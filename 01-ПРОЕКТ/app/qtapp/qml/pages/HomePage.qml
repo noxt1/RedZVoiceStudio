@@ -237,10 +237,11 @@ Item {
 
                         // орб + статус
                         // высота = остаток после заголовка (32), волны, кнопок (44),
-                        // громкостей (30) и четырёх отступов по 8
+                        // громкостей (30), переключателя микрофона (30)
+                        // и пяти отступов по 8
                         Item {
                             width: parent.width
-                            height: Math.max(110, parent.height - (138 + wave.height))
+                            height: Math.max(96, parent.height - (176 + wave.height))
 
                             MicOrb {
                                 anchors.centerIn: parent
@@ -426,6 +427,39 @@ Item {
                                 value: appState.voiceVolume
                                 suffix: "%"
                                 onMoved: (v) => appState.setVoiceVolume(Math.round(v))
+                            }
+                        }
+
+                        // русский микрофон в кабеле: только оригинальная речь,
+                        // перевод идёт своим маршрутом и не выключается
+                        Row {
+                            width: parent.width
+                            height: 30
+                            spacing: 14
+
+                            AppSwitch {
+                                id: cableMicSwitch
+                                checked: appState.cableMicOn
+                                label: "Русский микрофон в кабеле"
+                                anchors.verticalCenter: parent.verticalCenter
+                                onToggled: (on) => appState.setCableMic(on)
+                            }
+
+                            Text {
+                                width: parent.width - cableMicSwitch.width - 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: (appState.cableMicOn
+                                       ? "собеседники слышат вашу речь, пока идёт перевод — она заглушается"
+                                       : "в кабель идёт только перевод; русская речь исключена")
+                                      + (liveEngine.monitorStatus !== ""
+                                         ? "\n" + liveEngine.monitorStatus : "")
+                                elide: Text.ElideRight
+                                maximumLineCount: 2
+                                wrapMode: Text.WordWrap
+                                color: liveEngine.monitorStatus.indexOf("ошибка") >= 0
+                                       ? Theme.warning : Theme.textMuted
+                                font.family: Theme.fontFamilyText
+                                font.pixelSize: 10
                             }
                         }
                     }
