@@ -65,6 +65,7 @@ class AppState(QObject):
         self._engine_error = ""
         self._bridge_on = False
         self._hotkeys_on = False
+        self._hotkeys_error = ""
         self._busy = False
         # отчёт для поддержки: путь к последнему zip и статус
         self._report_path = ""
@@ -177,8 +178,16 @@ class AppState(QObject):
             "AURALOOM_SKIP_SETUP", "").strip().lower() in ("1", "true", "yes")
         # глобальная клавиша push-to-talk (меняется в Настройках)
         self._hotkey = str(cfg.get("hotkey", "alt+capslock") or "alt+capslock")
-        # при старте всё уже включено: хоткеи, мост к кабелю, движок
-        self._hotkeys_pref = True if fresh else bool(cfg.get("hotkeys_on", True))
+        # при старте всё уже включено: хоткеи, мост к кабелю, движок.
+        # Предпочтение пользователя хранится отдельно от фактического
+        # состояния: неудачная регистрация не должна превращаться в
+        # «пользователь сам выключил» после сохранения настроек.
+        if "hotkeys_pref" in cfg:
+            self._hotkeys_pref = bool(cfg.get("hotkeys_pref"))
+        else:
+            # новая установка и старые настройки без явного выбора —
+            # включаем автоматически
+            self._hotkeys_pref = True
         self._bridge_pref = True if fresh else bool(cfg.get("bridge_on", True))
         # режим работы моделей: fast / balanced / quality / manual
         mode = str(cfg.get("mode", "balanced") or "balanced")
@@ -231,6 +240,15 @@ class AppState(QObject):
     def hotkeysOn(self) -> bool:
         return self._hotkeys_on
 
+    @Property(str, notify=hotkeysChanged)
+    def hotkeyStatus(self) -> str:
+        """on — зарегистрированы, error — регистрация не удалась, off — выкл."""
+        if self._hotkeys_on:
+            return "on"
+        if self._hotkeys_error:
+            return "error"
+        return "off"
+
     @Property(str, notify=hotkeyComboChanged)
     def hotkeyCombo(self) -> str:
         """Комбинация для непрерывного режима, как её вводит пользователь."""
@@ -259,9 +277,13 @@ class AppState(QObject):
             self._hotkeys_on = False
         self._hotkey = combo
         self.hotkeyComboChanged.emit()
-        self._save_settings()
         if was_on:
+            # перерегистрируем на лету, не меняя выбор пользователя
             return self.toggleHotkeys()
+        # выключенные хоткеи смена сочетания не включает самовольно
+        self._hotkeys_error = ""
+        self.hotkeysChanged.emit(self._hotkeys_on)
+        self._save_settings()
         self.statusMessage.emit(
             f"клавиша сохранена: {hk.pretty_combo(combo)}", "ok")
         return True
@@ -1238,15 +1260,25 @@ class AppState(QObject):
             except Exception:
                 pass
             self._hotkeys_on = False
+            self._hotkeys_pref = False      # явный выбор пользователя
+            self._hotkeys_error = ""
             self._ptt_active = False
             self.hotkeysChanged.emit(False)
+            self._save_settings()
             self.statusMessage.emit("горячие клавиши выключены", "info")
             return False
 
+        # пользователь явно включает: даже при ошибке предпочтение True,
+        # чтобы следующая попытка была при старте
+        self._hotkeys_pref = True
         try:
             self.hotkeys.set_callback(self._enqueue_hotkey)
             self.hotkeys.start()
         except Exception as exc:
+            self._hotkeys_on = False
+            self._hotkeys_error = str(exc) or "нет доступа к системе"
+            self.hotkeysChanged.emit(False)
+            self._save_settings()
             self.statusMessage.emit(f"хоткеи недоступны: {exc}", "err")
             return False
 
@@ -1254,11 +1286,15 @@ class AppState(QObject):
         ok = self.hotkeys.register(combo, "live:ptt:down")
         self._hotkeys_on = bool(ok)
         self._ptt_active = False
+        if ok:
+            self._hotkeys_error = ""
+        else:
+            self._hotkeys_error = "занята другой программой"
         self.hotkeysChanged.emit(self._hotkeys_on)
+        self._save_settings()
         if ok:
             self.statusMessage.emit(
                 f"{hk.pretty_combo(combo)} — говорить (удерживать)", "ok")
-            self._save_settings()
         else:
             self.statusMessage.emit(
                 f"{hk.pretty_combo(combo)} занята другой программой", "err")
@@ -1591,6 +1627,7 @@ class AppState(QObject):
                     "src_lang": self._src_lang,
                     "defaults_v": 2,
                 "hotkey": self._hotkey,
+                "hotkeys_pref": self._hotkeys_pref,
                 "hotkeys_on": self._hotkeys_on,
                 "bridge_on": self._bridge_on,
                 "incoming_on": self._incoming_on,

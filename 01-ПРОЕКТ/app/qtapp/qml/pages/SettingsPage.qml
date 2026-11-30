@@ -376,7 +376,29 @@ Item {
                                 Text { text: "Горячая клавиша"; width: 180; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
                                 AppField { width: 170; fieldHeight: 34; text: page.hkDraft; placeholderText: "alt+capslock"; onTextEdited: (t) => page.hkDraft = t; anchors.verticalCenter: parent.verticalCenter }
                                 AppButton { width: 110; controlHeight: 34; text: "Применить"; flat: true; onClicked: appState.setHotkey(page.hkDraft) }
-                                AppButton { width: 110; controlHeight: 34; text: appState.hotkeysOn ? "Выключить" : "Включить"; flat: true; onClicked: appState.toggleHotkeys() }
+                                AppButton {
+                                    width: 130
+                                    controlHeight: 34
+                                    flat: false
+                                    objectName: "hotkeysToggle"
+                                    text: appState.hotkeysOn ? "Выключить" : "Включить"
+                                    baseColor: appState.hotkeysOn ? Theme.surface3 : Theme.accent
+                                    textColor: appState.hotkeysOn ? Theme.textPrimary : Theme.textOnAccent
+                                    onClicked: appState.toggleHotkeys()
+                                }
+                            }
+
+                            StatusPill {
+                                objectName: "hotkeysStatusPill"
+                                pillHeight: 24
+                                text: appState.hotkeyStatus === "on"
+                                      ? "БЫСТРЫЕ КЛАВИШИ АКТИВНЫ"
+                                      : (appState.hotkeyStatus === "error"
+                                         ? "НЕ УДАЛОСЬ ВКЛЮЧИТЬ"
+                                         : "БЫСТРЫЕ КЛАВИШИ ВЫКЛЮЧЕНЫ")
+                                pillState: appState.hotkeyStatus === "on"
+                                           ? "ready"
+                                           : (appState.hotkeyStatus === "error" ? "error" : "idle")
                             }
 
                             Text {

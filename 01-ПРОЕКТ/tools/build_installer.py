@@ -3,16 +3,18 @@
 Порядок ровно тот, что описан в `Documentation/BETA_INSTALLER.md`, но с
 проверками на каждом шаге и без ручного копирования:
 
-1. PyInstaller ONEDIR по `app/auraloom_steam.spec` → `03-ТЕСТОВЫЙ-EXE/Auraloom`.
-2. `tools/steam_package.py` кладёт движок рядом с EXE, `--verify` проверяет
-   torch/CUDA в портативном Python.
+1. PyInstaller ONEDIR по `app/auraloom_steam.spec` → staging
+   `03-ТЕСТОВЫЙ-EXE/.Auraloom-staging/Auraloom`; действующая сборка не
+   трогается до полного PASS.
+2. `tools/steam_package.py --verify` проверяет torch/CUDA в портативном
+   Python; движок подключается junction'ом на проверенный архивный.
 3. Собираются `setup.exe` и `Uninstall.exe` (PyInstaller onefile).
-4. Payload: `app/` без движка (файлы — жёсткие ссылки, без второй копии
-   5,5 ГБ), `engine/` переносится из бандла одним переименованием.
+4. Payload: `app/` и `engine/` — жёсткие ссылки на реальные файлы (junction
+   не переносится как ссылка: содержимое движка попадает в SFX).
 5. `checksums.json` с SHA-256 свежего `Auraloom.exe`, `setup.exe`,
    `Uninstall.exe`; релизный гейт проверяет отсутствие весов XTTS.
-6. SFX собирается во временный файл рядом с целевым и подменяет его только
-   после проверки: exe внутри архива побайтово тот же, что только что собран.
+6. SFX собирается во временный `*.tmp`, проверяется (список, SHA, установка)
+   и только потом атомарно заменяет целевой установщик.
 
 Любая ошибка оставляет прежний `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Setup-Beta.exe`
 нетронутым и возвращает код 1.
@@ -36,7 +38,12 @@ import time
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(APP)
-BUNDLE = os.path.join(REPO, "03-ТЕСТОВЫЙ-EXE", "Auraloom")
+BUILDS = os.path.join(REPO, "03-ТЕСТОВЫЙ-EXE")
+STAGING = os.path.join(BUILDS, ".Auraloom-staging")
+STAGING_BUNDLE = os.path.join(STAGING, "Auraloom")
+ACTIVE_BUNDLE = os.path.join(BUILDS, "Auraloom")
+ARCHIVE_ENGINE = os.path.join(REPO, "02-АРХИВ", "Auraloom-previous",
+                              "engine")
 TESTERS = os.path.join(REPO, "04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ")
 SFX_NAME = "Auraloom-Setup-Beta.exe"
 SFX_PATH = os.path.join(TESTERS, SFX_NAME)
@@ -94,29 +101,65 @@ def require_tools() -> None:
 # --------------------------------------------------------------------------
 # 1–2. Приложение и движок
 # --------------------------------------------------------------------------
+def link_engine(bundle: str) -> None:
+    """Подключить движок junction'ом, не копируя 5,46 ГБ.
+
+    `steam_package.py --link` передаёт в mklink относительный путь и падает
+    на кириллице, поэтому junction создаём сами, абсолютными путями.
+    """
+    dst = os.path.join(bundle, "engine")
+    if os.path.exists(dst):
+        return
+    if not os.path.isdir(ARCHIVE_ENGINE):
+        raise BuildError(f"нет проверенного движка: {ARCHIVE_ENGINE}")
+    if os.name == "nt":
+        code = subprocess.call(["cmd", "/c", "mklink", "/J", dst,
+                                ARCHIVE_ENGINE],
+                               stdout=subprocess.DEVNULL)
+        if code != 0 or not os.path.isdir(dst):
+            raise BuildError("не удалось создать junction на движок")
+        log(f"движок: junction -> {ARCHIVE_ENGINE}")
+    else:
+        os.symlink(ARCHIVE_ENGINE, dst, target_is_directory=True)
+        log("движок: symlink (не Windows)")
+
+
+def default_bundle() -> str:
+    """Staging, если он уже собран, иначе действующая сборка."""
+    if os.path.isdir(STAGING_BUNDLE):
+        return STAGING_BUNDLE
+    return ACTIVE_BUNDLE
+
+
 def build_bundle() -> None:
-    run([sys.executable, *PYINSTALLER, "--distpath", "../03-ТЕСТОВЫЙ-EXE",
+    """Собрать новый ONEDIR в staging, не трогая действующую сборку."""
+    if os.path.isdir(STAGING):
+        shutil.rmtree(STAGING)
+    run([sys.executable, *PYINSTALLER, "--distpath", STAGING,
          "app/auraloom_steam.spec"])
-    run([sys.executable, "tools/steam_package.py"])
-    run([sys.executable, "tools/steam_package.py", "--verify"])
+    link_engine(STAGING_BUNDLE)
+    run([sys.executable, "tools/steam_package.py", "--bundle",
+         STAGING_BUNDLE, "--verify"])
 
 
-def verify_bundle() -> str:
+def verify_bundle(bundle: str) -> str:
     """Проверить раскладку бандла и вернуть путь к Auraloom.exe."""
-    exe = os.path.join(BUNDLE, "Auraloom.exe")
+    if not os.path.isdir(bundle):
+        raise BuildError(f"нет бандла: {bundle}")
+    exe = os.path.join(bundle, "Auraloom.exe")
     if not os.path.exists(exe):
         raise BuildError(f"нет {exe}")
-    py = os.path.join(BUNDLE, "engine", "python", "python.exe")
+    py = os.path.join(bundle, "engine", "python", "python.exe")
     if not os.path.exists(py):
         raise BuildError("в бандле нет engine/python/python.exe")
-    site = os.path.join(BUNDLE, "engine", "Lib", "site-packages")
+    site = os.path.join(bundle, "engine", "Lib", "site-packages")
     if not os.path.isdir(site):
         raise BuildError("в бандле нет engine/Lib/site-packages")
     torch_dir = os.path.join(site, "torch")
     if not os.path.isdir(torch_dir):
         raise BuildError("в engine/Lib/site-packages нет torch")
     # Пакеты должны быть ровно в одном месте: иначе установщик несёт две копии.
-    dup = os.path.join(BUNDLE, "engine", "python", "Lib", "site-packages")
+    dup = os.path.join(bundle, "engine", "python", "Lib", "site-packages")
     if os.path.isdir(dup) and os.listdir(dup):
         raise BuildError(f"дублирующийся site-packages: {dup}")
     log(f"бандл: {exe} ({os.path.getsize(exe):,} Б)")
@@ -154,12 +197,12 @@ def _link_or_copy(src: str, dst: str) -> None:
         shutil.copy2(src, dst)
 
 
-def materialize_app(dst: str) -> int:
+def materialize_app(dst: str, bundle: str) -> int:
     """Скопировать бандл в payload/app без engine — жёсткими ссылками."""
     count = 0
     skipped = 0
-    for root, dirs, files in os.walk(BUNDLE):
-        rel = os.path.relpath(root, BUNDLE)
+    for root, dirs, files in os.walk(bundle):
+        rel = os.path.relpath(root, bundle)
         if rel == "engine" or rel.startswith("engine" + os.sep):
             dirs[:] = []
             continue
@@ -180,20 +223,43 @@ def materialize_app(dst: str) -> int:
     return count
 
 
-def build_payload(stage: str, setup: str, uninstall: str) -> dict:
+def materialize_engine(engine_src: str, dst: str) -> int:
+    """Положить реальные файлы движка в payload.
+
+    Junction — не содержимое: os.walk идёт по нему, но каждый файл
+    линкуется/копируется в payload, поэтому внутри SFX окажутся настоящие
+    python.exe и site-packages, а не ссылка на папку разработчика.
+    """
+    count = 0
+    for root, dirs, files in os.walk(engine_src):
+        rel = os.path.relpath(root, engine_src)
+        out_dir = dst if rel == "." else os.path.join(dst, rel)
+        os.makedirs(out_dir, exist_ok=True)
+        for name in files:
+            _link_or_copy(os.path.join(root, name),
+                          os.path.join(out_dir, name))
+            count += 1
+    return count
+
+
+def build_payload(stage: str, setup: str, uninstall: str, bundle: str) -> dict:
     payload = os.path.join(stage, "payload")
     if os.path.isdir(payload):
         shutil.rmtree(payload)
     os.makedirs(payload)
     app_dir = os.path.join(payload, "app")
     os.makedirs(app_dir)
-    files = materialize_app(app_dir)
+    files = materialize_app(app_dir, bundle)
     log(f"payload/app: {files} файлов (жёсткие ссылки)")
 
-    engine_src = os.path.join(BUNDLE, "engine")
+    engine_src = os.path.realpath(os.path.join(bundle, "engine"))
     engine_dst = os.path.join(payload, "engine")
-    shutil.move(engine_src, engine_dst)      # одно переименование, не копия
-    log("payload/engine: перенесён из бандла")
+    count = materialize_engine(engine_src, engine_dst)
+    log(f"payload/engine: {count} файлов из {engine_src} (жёсткие ссылки)")
+    for need in (os.path.join(engine_dst, "python", "python.exe"),
+                 os.path.join(engine_dst, "Lib", "site-packages", "torch")):
+        if not os.path.exists(need):
+            raise BuildError(f"в payload нет {need}")
 
     for src in (setup, uninstall):
         shutil.copy2(src, os.path.join(payload, os.path.basename(src)))
@@ -224,6 +290,7 @@ def release_gate(payload: str) -> None:
 # 6. SFX и проверка свежести
 # --------------------------------------------------------------------------
 def build_sfx(payload: str) -> str:
+    """Собрать SFX во временный файл; замена целевого — только после PASS."""
     os.makedirs(TESTERS, exist_ok=True)
     tmp = SFX_PATH + ".tmp"
     if os.path.exists(tmp):
@@ -233,9 +300,8 @@ def build_sfx(payload: str) -> str:
         cwd=payload)
     if not os.path.exists(tmp) or os.path.getsize(tmp) < 1_000_000_000:
         raise BuildError("SFX не собрался или подозрительно мал")
-    os.replace(tmp, SFX_PATH)
-    log(f"SFX: {SFX_PATH} ({os.path.getsize(SFX_PATH):,} Б)")
-    return SFX_PATH
+    log(f"SFX (временный): {tmp} ({os.path.getsize(tmp):,} Б)")
+    return tmp
 
 
 def verify_sfx(sfx: str, exe_sha: str = "") -> None:
@@ -305,11 +371,12 @@ def install_test(sfx: str) -> None:
     log("установка, SHA и удаление с сохранением workspace — PASS")
 
 
-def check_current() -> None:
-    exe = os.path.join(BUNDLE, "Auraloom.exe")
+def check_current(bundle: str | None = None) -> None:
+    bundle = bundle or default_bundle()
+    exe = os.path.join(bundle, "Auraloom.exe")
     bundle_sha = sha256(exe) if os.path.exists(exe) else ""
     if bundle_sha:
-        engine = os.path.join(BUNDLE, "engine", "python", "python.exe")
+        engine = os.path.join(bundle, "engine", "python", "python.exe")
         if not os.path.exists(engine):
             raise BuildError("в бандле нет engine/python/python.exe")
     else:
@@ -334,36 +401,37 @@ def main(argv: list[str] | None = None) -> int:
                         help="не пересобирать exe/engine, взять готовый бандл")
     parser.add_argument("--install-test", action="store_true",
                         help="распаковать SFX и проверить установку/удаление")
+    parser.add_argument("--bundle", default="",
+                        help="готовый ONEDIR (по умолчанию staging, иначе active)")
     args = parser.parse_args(argv)
     try:
         require_tools()
         if args.check:
-            check_current()
+            check_current(args.bundle or None)
             log("CHECK: PASS")
             return 0
         if not args.no_build:
             build_bundle()
-        exe = verify_bundle()
-        exe_sha = sha256(exe)
+        bundle = args.bundle or default_bundle()
+        log(f"бандл: {bundle}")
+        exe = verify_bundle(bundle)
         setup, uninstall = build_installer_core()
-        built = build_payload(STAGE, setup, uninstall)
+        built = build_payload(STAGE, setup, uninstall, bundle)
         release_gate(built["payload"])
-        build_sfx(built["payload"])
-        verify_sfx(SFX_PATH, built["exe_sha"])
-        # Движок возвращается в бандл: payload — расходник, бандл нужен для
-        # запуска и для последующего `--check`/`--no-build`.
-        engine_payload = os.path.join(built["payload"], "engine")
-        engine_bundle = os.path.join(BUNDLE, "engine")
-        if os.path.isdir(engine_payload) and not os.path.exists(engine_bundle):
-            shutil.move(engine_payload, engine_bundle)
-            log("движок возвращён в бандл")
-        names = listing(SFX_PATH)
+        tmp_sfx = build_sfx(built["payload"])
+        # Проверки — только по временному файлу. Целевой установщик
+        # подменяется последним шагом, после полного PASS.
+        verify_sfx(tmp_sfx, built["exe_sha"])
+        names = listing(tmp_sfx)
         for need in ("setup.exe", "Uninstall.exe", "checksums.json",
-                     "app/Auraloom.exe"):
+                     "app/Auraloom.exe", "engine/python/python.exe"):
             if need not in names:
                 raise BuildError(f"в SFX нет {need}")
         if args.install_test:
-            install_test(SFX_PATH)
+            install_test(tmp_sfx)
+        os.replace(tmp_sfx, SFX_PATH)
+        verify_sfx(SFX_PATH, built["exe_sha"])
+        log(f"SFX готов: {SFX_PATH} ({os.path.getsize(SFX_PATH):,} Б)")
         log("PASS: установщик собран и проверен")
         return 0
     except BuildError as exc:
