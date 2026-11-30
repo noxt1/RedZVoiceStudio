@@ -747,18 +747,35 @@ class AppState(QObject):
 
     @Slot(bool)
     def setCableMic(self, on: bool) -> None:
-        """Включить/выключить русский микрофон в кабеле."""
+        """Включить/выключить русский микрофон в кабеле.
+
+        Управляет ТОЛЬКО оригинальной речью: перевод идёт своим маршрутом
+        и продолжает работать при выключенном микрофоне. Применяется сразу
+        на живом мосту, без его перезапуска.
+        """
         self._cable_mic = bool(on)
+        render_name = next((n for i, n in self._out_list
+                            if i == self._out_device), "")
+        # Если вывод — не подтверждённый виртуальный кабель, русский в него
+        # не пускаем: иначе он звучал бы в наушники/колонки вместе с
+        # переводом (обратная петля).
+        allowed = self._cable_mic and (not render_name
+                                       or hk.is_virtual_cable(render_name))
         if self.bridge is not None:
             try:
-                self.bridge.mic_gain = 1.0 if self._cable_mic else 0.0
+                self.bridge.mic_gain = 1.0 if allowed else 0.0
             except Exception:
                 pass
         self._save_settings()
         self.settingsChanged.emit()
-        self.statusMessage.emit(
-            "русский микрофон в кабеле включён" if self._cable_mic
-            else "русский микрофон в кабеле выключен", "info")
+        if self._cable_mic and not allowed:
+            self.statusMessage.emit(
+                "вывод не является виртуальным кабелем — русский микрофон "
+                "в него не пущен", "warn")
+        else:
+            self.statusMessage.emit(
+                "русский микрофон в кабеле включён" if self._cable_mic
+                else "русский микрофон в кабеле выключен", "info")
 
     @Slot(int)
     def setMonitorDevice(self, idx: int) -> None:
@@ -1376,6 +1393,24 @@ class AppState(QObject):
             return False
 
     @Slot(result=str)
+    def monitorStatusText(self) -> str:
+        """Состояние локального мониторинга: устройство/поток/ошибка."""
+        bridge = self.bridge
+        if bridge is None:
+            return "мост выключен"
+        try:
+            st = bridge.status()
+        except Exception:
+            return "мост: нет статуса"
+        if not st.get("monitor"):
+            return "мониторинг выключен (устройство не выбрано)"
+        name = st.get("monitor_name") or f"устройство {st['monitor']}"
+        if st.get("monitor_ok"):
+            return f"наушники: «{name}»"
+        return (f"наушники: «{name}» — ошибка: "
+                f"{st.get('monitor_error') or 'поток не открылся'}")
+
+    @Slot(result=str)
     def cableStatus(self) -> str:
         if cable_mod.is_installed():
             return "установлен"
@@ -1653,10 +1688,28 @@ class AppState(QObject):
                     pass
             self.bridgeStateChanged.emit(self._bridge_on)
             st = self.bridge.status()
-            if monitor_dev is not None and not st.get("monitor_ok"):
+            eng = getattr(self, "_live_engine", None)
+            if monitor_dev is None:
+                self.statusMessage.emit(
+                    "мост запущен, но наушники для мониторинга не выбраны: "
+                    "исходящий перевод слышен только в кабеле", "warn")
+                if eng is not None:
+                    try:
+                        eng.logLine.emit(
+                            "мониторинг в наушники выключен: нет устройства")
+                    except Exception:
+                        pass
+            elif not st.get("monitor_ok"):
                 self.statusMessage.emit(
                     "мост запущен, но наушники не открылись: "
                     + (st.get("monitor_error") or "нет устройства"), "warn")
+                if eng is not None:
+                    try:
+                        eng.logLine.emit(
+                            "наушники не открылись: "
+                            + (st.get("monitor_error") or "нет устройства"))
+                    except Exception:
+                        pass
             else:
                 self.statusMessage.emit("мост запущен", "ok")
         except Exception as exc:

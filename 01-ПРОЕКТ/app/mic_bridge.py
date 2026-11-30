@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from collections import deque
 
 import numpy as np
@@ -99,6 +100,16 @@ class MicBridge:
         # тогда данные для наушников ресемплим заранее (в push_*).
         self._mon_sr = 0
         self.monitor_error = ""
+        # Имя устройства монитора для UI (индекс игроку ничего не говорит).
+        self.monitor_device_name = ""
+        # Сколько чанков не дошло до наушников, пока поток не открылся.
+        # Раньше они молча копились в _mon_q и пропадали без следа.
+        self.monitor_dropped = 0
+        self._mon_retry_at = 0.0
+        # Пробовали ли уже открыть поток наушников. До первой попытки
+        # чанки копятся (монитор открывается сразу в start()), после
+        # неудачи — отбрасываются с учётом, а не молча.
+        self._mon_tried = False
 
         self.sr = pick_sample_rate(mic_device, render_device)
         self._mic_blocks: deque[np.ndarray] = deque(maxlen=16)
@@ -241,6 +252,7 @@ class MicBridge:
         self._mon = None
         self._mon_sr = 0
         self.monitor_error = ""
+        self._mon_tried = False
         if self.monitor_device is not None:
             self._open_monitor()
         self.running = True
@@ -250,6 +262,11 @@ class MicBridge:
         import sounddevice as sd
         self._mon = None
         self.monitor_error = ""
+        try:
+            self.monitor_device_name = str(
+                sd.query_devices(self.monitor_device)["name"])
+        except Exception:
+            self.monitor_device_name = f"устройство {self.monitor_device}"
         rates = []
         if self.sr:
             rates.append(int(self.sr))
@@ -270,10 +287,15 @@ class MicBridge:
                 self._mon_q.clear()
                 self._mon_len = 0
             self.monitor_error = ""
+            self._mon_tried = True
             return
         # Не смогли — не роняем мост: кабель и микрофон должны работать.
         self._mon = None
         self._mon_sr = 0
+        self._mon_tried = True
+        if self.monitor_error:
+            self.monitor_error = (
+                f"наушники не открылись: {self.monitor_error}")
 
     def set_monitor_device(self, device: int | None) -> None:
         """Сменить устройство наушников на лету (без перезапуска моста)."""
@@ -296,6 +318,7 @@ class MicBridge:
             self._mon_q.clear()
             self._mon_len = 0
             self._mon_sr = 0
+        self.monitor_dropped = 0
         if device is not None:
             self._open_monitor()
 
@@ -475,10 +498,14 @@ class MicBridge:
     def _push_monitor(self, mon: np.ndarray) -> None:
         """Положить пачку в шину наушников (вызывать под self._lock).
 
-        В шину кладём только если наушники подключены к мосту; иначе
-        очередь копилась бы впустую.
+        Кладём только если поток наушников реально открыт: иначе очередь
+        росла бы до лимита и звук «уходил в никуда», а UI показывал, что
+        мониторинг включён.
         """
         if self.monitor_device is None:
+            return
+        if self._mon is None and self._mon_tried:
+            self.monitor_dropped += 1
             return
         mon = np.asarray(mon, dtype=np.float32)
         limit = int((self._mon_sr or self.sr) * STREAM_MAX_SEC)
@@ -535,6 +562,16 @@ class MicBridge:
         """
         if not self.running or self._out is None:
             return ""
+        # Наушники могли отвалиться или не открыться при старте — пробуем
+        # снова, но не чаще раза в 3 с, чтобы не грузить PortAudio.
+        if self.monitor_device is not None and self._mon is None:
+            now = time.monotonic()
+            if now - self._mon_retry_at >= 3.0:
+                self._mon_retry_at = now
+                self._open_monitor()
+                if self._mon is not None:
+                    return (f"наушники открылись: "
+                            f"{self.monitor_device_name or self.monitor_device}")
         try:
             if self._out.active:
                 return ""
@@ -562,6 +599,8 @@ class MicBridge:
         return {"running": self.running, "mic_peak": self.mic_peak,
                 "out_peak": self.peak_out, "sr": self.sr,
                 "monitor": self.monitor_device,
+                "monitor_name": self.monitor_device_name,
                 "monitor_sr": self._mon_sr,
                 "monitor_ok": self._mon is not None,
+                "monitor_dropped": self.monitor_dropped,
                 "monitor_error": self.monitor_error}

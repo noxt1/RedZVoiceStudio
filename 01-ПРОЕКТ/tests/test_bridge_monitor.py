@@ -89,3 +89,40 @@ class BridgeMonitorQueue(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MonitorFailureReported(unittest.TestCase):
+    """Если поток наушников не открылся — это видно, а не «звук пропал».
+
+    Раньше чанки продолжали складываться в _mon_q, который никто не читал:
+    мониторинг выглядел включённым, а в наушниках была тишина.
+    """
+
+    def _bridge(self):
+        with mock.patch.object(mic_bridge, "pick_sample_rate",
+                               return_value=48000):
+            return mic_bridge.MicBridge(None, None, mic_gain=0.0,
+                                        monitor_device=7)
+
+    def test_chunks_dropped_and_counted_after_failed_open(self):
+        bridge = self._bridge()
+        bridge._mon_tried = True
+        bridge.monitor_error = "наушники не открылись: boom"
+        self.assertTrue(bridge.push_pcm(np.zeros(2400), 24000))
+        # в кабель ушло, в наушники — нет
+        self.assertEqual(len(bridge._stream_q), 1)
+        self.assertEqual(len(bridge._mon_q), 0)
+        self.assertEqual(bridge.monitor_dropped, 1)
+        st = bridge.status()
+        self.assertFalse(st["monitor_ok"])
+        self.assertIn("boom", st["monitor_error"])
+
+    def test_queue_before_first_open_attempt_is_kept(self):
+        bridge = self._bridge()
+        bridge.push_pcm(np.zeros(2400), 24000)
+        self.assertEqual(len(bridge._mon_q), 1)
+        self.assertEqual(bridge.monitor_dropped, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
