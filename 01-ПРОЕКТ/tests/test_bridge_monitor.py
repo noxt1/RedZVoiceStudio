@@ -126,3 +126,51 @@ class MonitorFailureReported(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MonitorIsolation(unittest.TestCase):
+    """Маршруты: микрофон — только в кабель, монитор — только перевод."""
+
+    def _bridge(self):
+        with mock.patch.object(mic_bridge, "pick_sample_rate",
+                               return_value=48000):
+            b = mic_bridge.MicBridge(None, None, mic_gain=1.0,
+                                     monitor_device=3, monitor_gain=1.0)
+        b._mon = object()          # поток «открыт» без PortAudio
+        b._mon_sr = 48000
+        b._mon_tried = True
+        return b
+
+    def test_microphone_is_not_mixed_into_monitor(self):
+        b = self._bridge()
+        b.ducked = False
+        b._mic_blocks.append(np.full(256, 0.5, dtype=np.float32))
+        out = np.zeros((256, 1), dtype=np.float32)
+        b._mix_mon(out)
+        self.assertLess(float(np.abs(out).max()), 1e-6)
+
+    def test_monitor_queue_is_bounded(self):
+        b = self._bridge()
+        chunk = np.ones(24000, dtype=np.float32)      # 0.5 с
+        for _ in range(200):                           # 100 с перевода
+            b.push_pcm(chunk, 24000)
+        limit = int(b._mon_sr * mic_bridge.STREAM_MAX_SEC)
+        self.assertLessEqual(b._mon_len, limit + len(chunk))
+
+    def test_monitor_gain_scales_outgoing_copy(self):
+        b = self._bridge()
+        b.push_pcm(np.ones(2400, dtype=np.float32) * 0.5, 24000)
+        out = np.zeros((2400, 1), dtype=np.float32)
+        b.set_gains(monitor_gain=0.5)
+        b._mix_mon(out)
+        peak = float(np.abs(out).max())
+        self.assertGreater(peak, 0.15)
+        self.assertLess(peak, 0.35)
+        # в кабель тот же перевод идёт независимо от громкости наушников
+        cable = np.zeros((2400, 1), dtype=np.float32)
+        b._mix_out(cable, 2400)
+        self.assertGreater(float(np.abs(cable).max()), 0.15)
+
+
+if __name__ == "__main__":
+    unittest.main()
