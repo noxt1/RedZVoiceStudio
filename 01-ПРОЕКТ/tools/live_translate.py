@@ -1417,6 +1417,20 @@ class Engine:
         log(f"[engine] модель удалена: {repo} ({size} МБ)")
         return {"id": repo, "ok": True, "size_mb": size}
 
+    def _progress_hook_call(self, payload: dict) -> None:
+        """Отдать событие загрузки внешнему наблюдателю (языковой пакет).
+
+        Карточка пакета раньше не знала ничего между START и READY и
+        показывала только «идёт загрузка»: 2,3 ГБ выглядели зависанием.
+        """
+        hook = getattr(self, "_progress_hook", None)
+        if hook is None:
+            return
+        try:
+            hook(payload)
+        except Exception:  # noqa: BLE001 — прогресс не должен ломать загрузку
+            pass
+
     def download_repos(self, repos: list[str], request: str,
                        label: str = "") -> bool:
         """Скачать несколько моделей с прогрессом и отменой.
@@ -1448,6 +1462,9 @@ class Engine:
         try:
             for repo in repos:
                 if mreg and mreg.installed(repo):
+                    self._progress_hook_call(
+                        {"event": "download", "request": request, "id": repo,
+                         "state": "READY", "percent": 100, "label": label})
                     emit({"event": "download", "request": request, "id": repo,
                           "state": "READY", "percent": 100, "label": label})
                     continue
@@ -1470,12 +1487,16 @@ class Engine:
                   "state": outcome, "total": len(pending)})
 
     def _download_one(self, repo: str, request: str, label: str) -> bool:
+        def send(payload):
+            emit(payload)
+            self._progress_hook_call(payload)
+
         script = _download_script()
         expected = self._expected_mb(repo)
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         self._download_ids = getattr(self, "_download_ids", set())
         self._download_ids.add(repo)
-        emit({"event": "download", "request": request, "id": repo,
+        send({"event": "download", "request": request, "id": repo,
               "state": "CONNECTING", "percent": 0, "label": label,
               "expected_mb": expected})
         log(f"[engine] загрузка {repo} (~{expected} МБ)")
@@ -1514,7 +1535,7 @@ class Engine:
                         self._download_cancelled.add(request)
                         _terminate_proc(proc)
                         log(f"[engine] загрузка {repo} отменена")
-                        emit({"event": "download", "request": request,
+                        send({"event": "download", "request": request,
                               "id": repo, "state": "CANCELLED",
                               "percent": 0, "label": label})
                         return False
@@ -1528,7 +1549,7 @@ class Engine:
                         elif kind == "progress":
                             total_mb = float(event.get("total_mb")
                                              or total_mb or 0)
-                            emit({"event": "download", "request": request,
+                            send({"event": "download", "request": request,
                                   "id": repo, "state": "DOWNLOADING",
                                   "percent": int(event.get("percent") or 0),
                                   "mb": float(event.get("mb") or 0),
@@ -1538,7 +1559,7 @@ class Engine:
                         cur = mreg.disk_size_mb(repo) if mreg else 0.0
                         pct = (int(min(99, cur * 100.0 / total_mb))
                                if total_mb else 0)
-                        emit({"event": "download", "request": request,
+                        send({"event": "download", "request": request,
                               "id": repo, "state": "DOWNLOADING",
                               "percent": pct, "mb": round(cur, 1),
                               "expected_mb": total_mb, "label": label})
@@ -1554,7 +1575,7 @@ class Engine:
                     total_mb = float(event.get("total_mb") or total_mb or 0)
                     last = event
             if last is not None:
-                emit({"event": "download", "request": request, "id": repo,
+                send({"event": "download", "request": request, "id": repo,
                       "state": "DOWNLOADING",
                       "percent": int(last.get("percent") or 0),
                       "mb": float(last.get("mb") or 0),
@@ -1562,13 +1583,13 @@ class Engine:
             if returncode != 0:
                 msg = _tail_text(err_path) or "неизвестная ошибка"
                 log(f"[engine] {repo} не скачалась: {msg}")
-                emit({"event": "download", "request": request, "id": repo,
+                send({"event": "download", "request": request, "id": repo,
                       "state": "ERROR", "percent": 0, "label": label,
                       "message": msg[:300]})
                 return False
         except Exception as exc:  # noqa: BLE001
             self._download_ids.discard(repo)
-            emit({"event": "download", "request": request, "id": repo,
+            send({"event": "download", "request": request, "id": repo,
                   "state": "ERROR", "label": label,
                   "message": f"{type(exc).__name__}: {exc}"})
             return False
@@ -1579,17 +1600,17 @@ class Engine:
                 except OSError:
                     pass
         self._download_ids.discard(repo)
-        emit({"event": "download", "request": request, "id": repo,
+        send({"event": "download", "request": request, "id": repo,
               "state": "INSTALLING", "percent": 100,
               "expected_mb": total_mb, "label": label})
         check = self.verify_repo(repo)
         if not check["ok"]:
-            emit({"event": "download", "request": request, "id": repo,
+            send({"event": "download", "request": request, "id": repo,
                   "state": "ERROR", "label": label,
                   "message": "; ".join(check["missing"])[:300]})
             return False
         log(f"[engine] {repo} установлена ({check['size_mb']} МБ)")
-        emit({"event": "download", "request": request, "id": repo,
+        send({"event": "download", "request": request, "id": repo,
               "state": "READY", "percent": 100, "label": label,
               "disk_mb": check["size_mb"]})
         return True
@@ -1678,8 +1699,38 @@ class Engine:
         emit({"event": "pack", "code": code, "state": "DOWNLOADING",
               "percent": 0, "models": missing,
               "size_mb": pack["missing_mb"]})
-        ok = self.download_repos(missing, request or f"pack:{code}",
-                                label=f"пакет {code}")
+        total_mb = float(pack["missing_mb"] or 0)
+        done: dict[str, float] = {}
+
+        def on_progress(ev: dict) -> None:
+            """Свести прогресс отдельных моделей в один прогресс пакета."""
+            if ev.get("state") not in ("DOWNLOADING", "INSTALLING",
+                                        "READY"):
+                return
+            rid = str(ev.get("id") or "")
+            if not rid:
+                return
+            mb = float(ev.get("mb") or 0)
+            if ev.get("state") == "READY":
+                mb = max(mb, float(ev.get("disk_mb") or 0)
+                         or float(ev.get("expected_mb") or 0))
+            elif not mb:
+                mb = float(ev.get("expected_mb") or 0)
+            if mb:
+                done[rid] = mb
+            cur = sum(done.values())
+            pct = int(min(99, cur * 100.0 / total_mb)) if total_mb else 0
+            emit({"event": "pack", "code": code, "state": "DOWNLOADING",
+                  "percent": pct, "mb": round(cur, 1),
+                  "expected_mb": total_mb, "model": rid,
+                  "model_name": rid.split("/")[-1]})
+
+        self._progress_hook = on_progress
+        try:
+            ok = self.download_repos(missing, request or f"pack:{code}",
+                                     label=f"пакет {code}")
+        finally:
+            self._progress_hook = None
         state = "READY" if ok else "ERROR"
         emit({"event": "pack", "code": code, "state": state,
               "percent": 100 if ok else 0})

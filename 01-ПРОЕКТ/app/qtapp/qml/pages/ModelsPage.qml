@@ -141,6 +141,37 @@ Item {
         return "не установлен"
     }
 
+    /// Состояние загрузки конкретного пакета (или null).
+    function packInfo(code) {
+        var m = liveEngine.packProgress
+        return (m && m[code]) ? m[code] : null
+    }
+
+    function packLine(info) {
+        if (!info) return ""
+        var st = String(info.state || "")
+        if (st === "CONNECTING") return "подключение…"
+        if (st === "DOWNLOADING") {
+            var parts = ["загрузка"]
+            var mb = Number(info.mb || 0)
+            var total = Number(info.expected_mb || 0)
+            if (mb > 0) parts.push(mb.toFixed(0) + (total > 0 ? " / " + total.toFixed(0) : "") + " МБ")
+            if (Number(info.percent || 0) > 0) parts.push(info.percent + "%")
+            if (Number(info.speed || 0) > 0) parts.push(Number(info.speed).toFixed(2) + " МБ/с")
+            if (info.model) parts.push(info.model)
+            return parts.join(" · ")
+        }
+        if (st === "READY") return "готово"
+        if (st === "CANCELLED") return "загрузка отменена"
+        if (st === "ERROR") return "ошибка: " + (info.message || "загрузка не удалась")
+        return st
+    }
+
+    function packActive(code) {
+        var info = page.packInfo(code)
+        return !!info && (info.state === "CONNECTING" || info.state === "DOWNLOADING")
+    }
+
     function directionText(dir) {
         if (!dir) return ""
         var parts = dir.split("->")
@@ -653,8 +684,10 @@ Item {
                         model: page.tab === "packs" ? liveEngine.packs : []
 
                         delegate: Card {
+                            id: packCard
+                            readonly property var info: page.packInfo(modelData.code)
                             width: listColumn.width
-                            height: 156
+                            height: packCard.info !== null ? 188 : 156
                             padding: 16
 
                             Row {
@@ -716,6 +749,35 @@ Item {
                                         font.pixelSize: 11
                                     }
 
+                                    // прогресс этой загрузки — прямо в карточке
+                                    Text {
+                                        width: parent.width
+                                        visible: packCard.info !== null
+                                        text: page.packLine(packCard.info)
+                                        elide: Text.ElideRight
+                                        color: packCard.info
+                                               && packCard.info.state === "ERROR"
+                                               ? Theme.danger : Theme.accentBright
+                                        font.family: Theme.fontFamilyMono
+                                        font.pixelSize: 11
+                                    }
+
+                                    Rectangle {
+                                        width: parent.width
+                                        height: 4
+                                        radius: 2
+                                        color: Theme.surface3
+                                        visible: packCard.info !== null
+
+                                        Rectangle {
+                                            width: parent.width * Math.max(0, Math.min(1,
+                                                   Number(packCard.info ? packCard.info.percent : 0) / 100))
+                                            height: parent.height
+                                            radius: 2
+                                            color: Theme.accent
+                                        }
+                                    }
+
                                     Text {
                                         width: parent.width
                                         text: "Собеседник → " + modelData.to_user.lang + ": "
@@ -750,9 +812,20 @@ Item {
                                         visible: modelData.missing.length > 0
                                                  && modelData.asr_supported
                                                  && modelData.tts_supported
-                                        text: "Скачать"
+                                                 && !page.packActive(modelData.code)
+                                        text: packCard.info && packCard.info.state === "ERROR"
+                                              ? "Повторить" : "Скачать"
                                         iconSource: "icons/arrow-down.svg"
                                         onClicked: liveEngine.installPack(modelData.code)
+                                    }
+                                    AppButton {
+                                        width: parent.width
+                                        controlHeight: 32
+                                        flat: true
+                                        visible: page.packActive(modelData.code)
+                                        text: "Отменить"
+                                        iconSource: "icons/stop.svg"
+                                        onClicked: liveEngine.cancelPack(modelData.code)
                                     }
                                     AppButton {
                                         width: parent.width
