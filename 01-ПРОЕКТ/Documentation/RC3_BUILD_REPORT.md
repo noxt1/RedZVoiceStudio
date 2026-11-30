@@ -79,3 +79,45 @@
   SFX-установщик не собирался. ONEDIR из истории `a9aa026` выше сохранён
   как историческая запись и физически лежит в архиве.
 
+## Быстрые клавиши: сборка `052ffe0` (2026-11-30)
+
+Проверки: `compileall` OK, **449 тестов OK (skip 1)** (8 новых с подменой
+`GlobalHotkeys`), `qmllint` SettingsPage без ошибок, offscreen-проба
+`tests/qml_hotkeys_shots.py` — три состояния pill и скриншоты
+`shots/hotkeys/*.png`.
+
+### Основная тестовая сборка
+
+| | |
+|---|---|
+| Путь | `03-ТЕСТОВЫЙ-EXE/Auraloom/Auraloom.exe` |
+| Исходный commit | `052ffe0` (поверх `a31e052`) |
+| Версия | `2026.11.30-rc3` (из PYZ) |
+| Размер | **197 579 214 Б** |
+| SHA-256 | `294d6fbfd798b1f58cd930dc995ec9fd36e6dce573e51b1e54eb9080daca249a` |
+| Движок | junction → `02-АРХИВ/Auraloom-previous/engine`, 56 031 файл, 5.46 ГБ; `--verify`: torch 2.11.0+cu128, CUDA True |
+| Release Gate | **PASS 4/4** |
+| QML/Python в бандле | `hotkeysStatusPill`/«БЫСТРЫЕ КЛАВИШИ» есть в `_internal/qtapp/qml/pages/SettingsPage.qml`; в PYZ `qtapp.app_state` есть `hotkeys_pref`, `hotkeyStatus`, `_hotkeys_error` |
+| `live_translate.py` | `9703c14…4d391d9` — совпадает источник / `_internal/tools` |
+| Изолированный запуск | PASS: offscreen + временный `LOCALAPPDATA`, жив через 50 с, workspace создан, crash-файлов нет |
+| Предыдущая сборка | `02-АРХИВ/Auraloom-previous/Auraloom.exe` — `235d16fa…cc89cc`; её `engine/` не перемещался |
+
+### Установщик для тестеров
+
+| | |
+|---|---|
+| Путь | `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Setup-Beta.exe` |
+| Размер | **6 561 650 592 Б** |
+| SHA-256 | `dc4791ac0b4f458e5aee422a871d0ce61836f799a856cba5ba375fc701639340` |
+| EXE внутри | `294d6fbf…a249a` (совпадает с основной сборкой и `checksums.json`) |
+| Payload | `payload/app` 3 435 файлов, `payload/engine` 56 031 файл (hardlink на реальные файлы архива, junction в payload не попадает) |
+| Gate | PASS 4/4 по `payload/app` (3 435 файлов) |
+| Распаковка/установка | PASS: SFX распакован во временную папку, `setup.exe --silent` поставил в temp-target, SHA установленного EXE совпал, `engine/python` на месте |
+| Удаление | PASS: `Uninstall.exe` удалил приложение, `workspace/profile.keep` сохранён |
+| Свежесть | SFX собран в `*.tmp`, проверен и только потом атомарно заменён; `--check` после ротации: PASS |
+
+Ограничения: сборка локальная и не переносимая (активная сборка ссылается
+на движок архива); реальное нажатие хоткея и глобальная регистрация на
+живой Windows-сессии не проверялись в этом проходе — только подмена
+`GlobalHotkeys`; физический аудиотракт и загрузка пакетов не проверялись.
+

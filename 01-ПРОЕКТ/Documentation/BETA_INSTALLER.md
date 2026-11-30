@@ -38,15 +38,16 @@ engine/Lib/site-packages  torch 2.11.0+cu128, coqui-tts, faster-whisper, …
 → `2.11.0+cu128 True`, чистый профиль (`LOCALAPPDATA` во временной папке)
 доходит до READY за ~16 с, `ci_release_gate.py` — PASS 4/4.
 
-Сборка 2026-11-29, ветка `work/auraloom-reliability-2026-11-29`.
+Сборка 2026-11-30, ветка `work/auraloom-rc3-owner-feedback-2026-11-30`,
+коммит `052ffe0`; EXE внутри — `294d6fbfd798b1f58cd930dc995ec9fd36e6dce573e51b1e54eb9080daca249a`.
 
 ## Артефакт
 
 | | |
 |---|---|
 | Файл | `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Setup-Beta.exe` |
-| Размер | 6 561 455 596 Б (6,11 ГиБ) |
-| SHA-256 | `55d5c4e248db8ad735f33db827c2749b3f3286993e852a98bb975bbb207a01b5` |
+| Размер | 6 561 650 592 Б (6,11 ГиБ) |
+| SHA-256 | `dc4791ac0b4f458e5aee422a871d0ce61836f799a856cba5ba375fc701639340` |
 | Формат | 7-Zip SFX (self-extracting), внутри `setup.exe`, `app/`, `engine/` |
 
 Установщик не требует Python, PyTorch, Coqui TTS или прав администратора.

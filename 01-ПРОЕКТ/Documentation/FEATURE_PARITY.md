@@ -35,7 +35,7 @@
 | Push-to-Talk (зажать) | Главная → «Говорить (PTT)» | `pressToTalk/releaseToTalk` | runtime: микрофон открывается, 22 замера уровня, закрывается | PASS (логика) |
 | PTT при незагруженных моделях | Главная | `_start_hold` не требует READY | runtime: открывается только проверка микрофона, тост-предупреждение | PASS |
 | Непрерывный режим | Главная → тумблер | `setContinuous` + VAD по паузам | runtime: микрофон открыт, «непрерывный режим включён» | PASS (логика) |
-| Глобальный хоткей `Alt+CapsLock` (PTT) | Настройки | `AppState.toggleHotkeys` → `hotkeys.GlobalHotkeys` | runtime: `live:ptt:down` + опрос отпускания | PASS |
+| Глобальный хоткей `Alt+CapsLock` (PTT) | Настройки | `AppState.toggleHotkeys` → `hotkeys.GlobalHotkeys` | runtime: `live:ptt:down` + опрос отпускания | PASS (выбор пользователя хранится отдельно; failed → красный pill) |
 | Выбор языка перевода | Главная / Настройки | `LiveEngine.setLang` → `{"cmd":"lang"}` | лог движка: `команда: lang` → `event lang es` | PASS |
 | Язык собеседника (`auto`) | Главная | `setPeerLang` → `{"cmd":"peer_lang"}` | лог: `язык чужой речи: auto` | PASS |
 | Живость интонации 0–3 | Голос | `setLiveliness` → `{"cmd":"liveliness"}` | лог: `живость: 2` | PASS |
