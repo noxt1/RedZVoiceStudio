@@ -193,3 +193,24 @@
 | Прослушивание эталона | Голос | `previewPrompt` → `voices/prompts/*.wav` | файлы в бандле (18 WAV), тест отсутствующего файла | PASS (файлы), на слух UNVERIFIED |
 | Несколько дублей одной подсказки | Голос | `voice_takes.new_take_path` | 2 записи → 2 файла; манифест; старые `take_NN.wav` видны | PASS |
 | Сборка reference из дублей разных сессий | Голос | `buildReference` → `core.build_reference` | тест: выбраны 2 файла из разных дат, оба ушли в сборку | PASS |
+
+## 11. RC3 — исправления по ручной проверке RC2
+
+| Функция | Где | Как проверено | Результат |
+|---|---|---|---|
+| Русский микрофон заглушён весь непрерывный режим | LiveEngine | 12 тестов состояний (`test_duck_states`), диагностика `duck` | PASS (логика), на слух UNVERIFIED |
+| PTT: русский возвращается после последнего чанка | LiveEngine | тест `ptt_released_after_last_chunk_restores_russian` | PASS |
+| Переключатель «Русский микрофон в кабеле» на Главной | HomePage.qml | QML-проба (скриншот), `setCableMic` на живом мосту | PASS (UI), звук UNVERIFIED |
+| Мониторинг исходящего перевода: ошибка видна | MicBridge, LiveEngine, AppState | 8 тестов моста; `monitorStatus` в UI | PASS (состояние), на слух UNVERIFIED |
+| Маршруты: TTS → кабель+наушники, входящий → только наушники | MicBridge | тесты очередей `_stream_q`/`_mon_q` | PASS |
+| Создание профиля из отмеченных | VoiceController | 7 интеграционных тестов (`test_profile_build`) | PASS |
+| Обновление выбранного профиля | VoiceController | тест `updates_active_profile_in_place` | PASS |
+| Новый профиль активен после перезапуска | `active_profile.txt` | тест `creates_profile_and_activates_it` + чтение файла | PASS |
+| Ошибка сборки не портит старый reference | `build_reference` + атомарная замена | тест `failed_build_keeps_previous_reference` | PASS |
+| Отметка дубля без пересборки списка | TakesModel | 7 тестов (`test_take_list_model`) | PASS |
+| Сворачивание групп по датам | TakesModel, VoicesPage | тест `collapse_hides_only_that_date...` | PASS |
+| Навигация 18 подсказок на экране | VoicesPage.qml | `tests/qml_rc3_shots.py`: тексты из окна + скриншоты | PASS (offscreen) |
+| Прогресс языкового пакета в карточке | LiveEngine, ModelsPage | 6 тестов (`test_pack_progress`) | PASS (события), реальная загрузка UNVERIFIED |
+| Немецкий не попадает в исходящие языки | AppState | `test_german_not_in_outgoing_targets` | PASS |
+| Тёмный трек прокрутки Voice Studio | VoicesPage.qml | qmllint + скриншот | PASS |
+| Шумоподавление | — | отчёт + стенд | UNVERIFIED/BLOCKED (нет записей и устройств) |
