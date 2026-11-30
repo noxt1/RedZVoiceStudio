@@ -104,6 +104,19 @@ class ProfileBuildCase(unittest.TestCase):
         takes = os.listdir(os.path.join(self.sp.profile_dir("Тест-1"), "takes"))
         self.assertEqual(len([t for t in takes if t.endswith(".wav")]), 3)
 
+    def test_name_with_spaces_stores_real_folder_name(self):
+        """Имя «1 2 3 4» папкой становится «1_2_3_4» — активным должен
+        сохраниться реальный профиль, иначе после перезапуска выбор терялся."""
+        path = self.make_take("p1_take_01.wav", 210.0)
+        self.controller.refreshTakes()
+        self.select([path])
+        self.assertTrue(self.controller.buildProfile("1 2 3 4"))
+        self.wait()
+        active = self.sp.get_active_profile()
+        self.assertEqual(active, "1_2_3_4")
+        self.assertIn(active, self.sp.list_profiles())
+        self.assertTrue(os.path.exists(self.sp.active_reference()))
+
     # ---------- B: обновление выбранного ----------
     def test_updates_active_profile_in_place(self):
         first = [self.make_take("p1_take_01.wav", 200.0)]

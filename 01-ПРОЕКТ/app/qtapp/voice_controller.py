@@ -787,7 +787,11 @@ class VoiceController(QObject):
                 note = (f"профиль «{name}» "
                         f"{'создан' if created else 'обновлён'}: "
                         f"{secs:.1f} c из {used} дублей")
-                sp.set_active_profile(name)
+                # Имя папки может отличаться от введённого (пробелы -> «_»).
+                # Активным записываем реальное имя папки, иначе после
+                # перезапуска комбобокс не найдёт профиль.
+                sp.set_active_profile(
+                    os.path.basename(os.path.dirname(target)))
             else:
                 note = ("профиль не собран: "
                         + str(res.get("reason") if isinstance(res, dict)
