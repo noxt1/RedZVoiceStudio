@@ -109,6 +109,7 @@ class LiveEngine(QObject):
     peerLangInfoChanged = Signal()           # определённый язык собеседника
     modeChanged = Signal()                   # режим fast/balanced/quality/manual
     peerPartialChanged = Signal()            # промежуточное распознавание
+    monitorChanged = Signal()                # состояние монитора в наушники
     metricsChanged = Signal()                # метрики последней реплики
 
     def __init__(self, parent=None) -> None:
@@ -239,6 +240,10 @@ class LiveEngine(QObject):
         # автоскачивание языковых пакетов (по умолчанию ВЫКЛЮЧЕНО)
         self._auto_download = False
         self._package_status = ""
+        # Прогресс конкретного языкового пакета: код -> {state, percent, mb,
+        # expected_mb, speed, model, message}. Общий packageStatus раньше
+        # был единственным местом, где виделась загрузка.
+        self._pack_downloads: dict[str, dict] = {}
         # Model Manager / языковые пакеты
         self._catalog: list = []
         self._catalog_status: str = ""
@@ -300,6 +305,10 @@ class LiveEngine(QObject):
         self._duck_timer.setInterval(60)
         self._duck_timer.timeout.connect(self._update_duck)
         self._duck_timer.start()
+        # Последнее применённое состояние заглушки: в диагностику пишем
+        # только переходы, а не 16 строк в секунду.
+        self._duck_state = None
+        self._monitor_note = ""
 
         # Страховка: если движок не пришлёт incoming_done, снимаем блокировку
         # входящего перевода, чтобы захват собеседника не залип.
@@ -652,9 +661,33 @@ class LiveEngine(QObject):
     def installPack(self, code: str) -> None:
         if code:
             self._download_error = ""
+            # Карточка сразу показывает «подключение»: до первого события
+            # движка иначе ничего не менялось.
+            self._pack_downloads[code] = {
+                "state": "CONNECTING", "percent": 0, "mb": 0,
+                "expected_mb": 0, "speed": 0, "model": "",
+                "message": "", "at": time.time()}
             self.downloadsChanged.emit()
+            self.packsChanged.emit()
             self._send_cmd({"cmd": "pack_install", "code": code,
                             "request": "pack:" + code})
+
+    @Property("QVariantMap", notify=packsChanged)
+    def packProgress(self):
+        """Состояние загрузки по каждому языковому пакету."""
+        return self._pack_downloads
+
+    @Slot(str)
+    def cancelPack(self, code: str) -> None:
+        """Отменить загрузку пакета (запрос общий с моделями)."""
+        if not code:
+            return
+        self.cancelDownload("pack:" + code)
+        self._pack_downloads[code] = {
+            "state": "CANCELLED", "percent": 0, "mb": 0,
+            "expected_mb": 0, "model": "", "message": "отменено",
+            "speed": 0}
+        self.packsChanged.emit()
 
     @Slot(str)
     def removePack(self, code: str) -> None:
@@ -1258,7 +1291,9 @@ class LiveEngine(QObject):
                          or self._busy):
             self._hold_wait_play = False
             self._hold_timer.stop()
-            self._duck(False)
+            # Не глушим безусловно: _update_duck сам учтёт оставшиеся
+            # причины (например, непрерывный режим включили сразу после PTT).
+            self._update_duck()
             self.translationFinished.emit()
             if stuck:
                 self.logLine.emit("перевод не подтвердился — русский возвращён")
@@ -1305,6 +1340,9 @@ class LiveEngine(QObject):
         self._close_input()
         self._flush_segment()
         self._level_timer.stop()
+        # Русский вернёт _update_duck, когда доиграет очередь перевода:
+        # включать его сразу поверх последней фразы нельзя.
+        self._update_duck()
         self.logLine.emit("непрерывный режим выключен")
 
     # ==================================================================
@@ -1752,21 +1790,52 @@ class LiveEngine(QObject):
     # ==================================================================
     # DUCING (заглушение русского в кабеле)
     # ==================================================================
+    def _duck_reasons(self) -> list[str]:
+        """Почему русский микрофон сейчас должен быть заглушён.
+
+        Именно этот список — единственный источник правды и для заглушки,
+        и для диагностики. Раньше непрерывного режима здесь не было, и
+        между фразами проверка возвращала False: собеседник слышал русский
+        в паузах посреди непрерывного перевода.
+        """
+        reasons = []
+        if self._cont_on:
+            reasons.append("continuous")
+        if self._hold_on:
+            reasons.append("ptt")
+        if self._hold_wait_play:
+            reasons.append("ptt_tail")
+        if self._busy:
+            reasons.append("engine_busy")
+        if self._playback_busy():
+            reasons.append("playback")
+        if self._bridge_pending():
+            reasons.append("bridge_pending")
+        return reasons
+
     def _update_duck(self) -> None:
-        """Глушить микрофон в кабеле, пока звучит перевод."""
+        """Глушить микрофон в кабеле, пока звучит или готовится перевод."""
         bridge = self.bridge
         if bridge is None or not getattr(bridge, "running", False):
+            self._duck_state = None
             return
-        # «Фильтр русского»: пока зажата кнопка захвата, русский в кабель
-        # НЕ идёт вообще — ни до первого слова перевода, ни между фразами.
-        # Раньше заглушка считалась только по busy/playback, поэтому
-        # собеседник слышал русский ДО перевода и ПОСЛЕ него.
-        need = bool(self._hold_on or self._hold_wait_play or self._busy
-                    or self._playback_busy() or self._bridge_pending())
+        # «Фильтр русского»: пока идёт захват (PTT или непрерывный режим),
+        # русский в кабель НЕ идёт вообще — ни до первого слова перевода,
+        # ни между фразами, ни после отпускания клавиши, пока не доиграл
+        # последний чанк.
+        reasons = self._duck_reasons()
+        need = bool(reasons)
         try:
             bridge.set_duck(need)
         except Exception:
             pass
+        if need != self._duck_state:
+            self._duck_state = need
+            self._diag_event(event="duck", ducked=need, reasons=reasons,
+                       hold=self._hold_on, hold_tail=self._hold_wait_play,
+                       continuous=self._cont_on, busy=self._busy,
+                       bridge_pending=self._bridge_pending(),
+                       playback=self._playback_busy())
         self._check_bridge(bridge)
         # Пока звучит СВОЙ перевод, захват игры/наушников должен быть
         # выключен: иначе он ловит наш же Spanish из наушников и озвучивает
@@ -1776,12 +1845,44 @@ class LiveEngine(QObject):
         except Exception:
             pass
 
+    def _diag_event(self, **fields) -> None:
+        """Строка в workspace/logs/diagnostics.log (машинные состояния)."""
+        try:
+            import json
+            import time
+            logs = os.path.join(sp.workspace(), "logs")
+            os.makedirs(logs, exist_ok=True)
+            line = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), **fields}
+            with open(os.path.join(logs, "diagnostics.log"), "a",
+                      encoding="utf-8") as fh:
+                fh.write(json.dumps(line, ensure_ascii=False) + "\n")
+        except Exception:
+            pass
+
+    def _monitor_text(self, status: dict) -> str:
+        """Что показать игроку про мониторинг исходящего перевода."""
+        if not status.get("monitor"):
+            return "мониторинг в наушники выключен"
+        name = status.get("monitor_name") or f"устройство {status['monitor']}"
+        if status.get("monitor_ok"):
+            return f"наушники: «{name}» · поток открыт"
+        err = status.get("monitor_error") or "поток не открылся"
+        return f"наушники: «{name}» · ошибка: {err}"
+
     def _check_bridge(self, bridge) -> None:
         """Раз в секунду: жив ли выход моста и не теряются ли чанки."""
         now = time.monotonic()
         if now - self._bridge_check < 1.0:
             return
         self._bridge_check = now
+        try:
+            note = self._monitor_text(bridge.status())
+            if note != self._monitor_note:
+                self._monitor_note = note
+                self.monitorChanged.emit()
+                self._diag_event(event="monitor", status=note)
+        except Exception:
+            pass
         try:
             msg = bridge.ensure_alive()
             if msg and msg != self._bridge_note:
@@ -1795,6 +1896,15 @@ class LiveEngine(QObject):
                     f"(~{bridge.stream_dropped_sec:.1f} с)")
         except Exception:
             pass
+
+    @Property(str, notify=monitorChanged)
+    def monitorStatus(self) -> str:
+        """Мониторинг исходящего перевода в наушниках: устройство и ошибка."""
+        return self._monitor_note
+
+    @Slot(result=str)
+    def monitorInfo(self) -> str:
+        return self._monitor_note
 
     def _duck(self, flag: bool) -> None:
         bridge = self.bridge
@@ -2659,26 +2769,65 @@ class LiveEngine(QObject):
             pass
 
     def _apply_pack(self, data) -> None:
+        """Состояние языкового пакета: в общий статус и в его карточку."""
         code = str(data.get("code", "") or "")
         state = str(data.get("state", "") or "")
         msg = str(data.get("message", "") or "")
+        now = time.time()
         if state in ("DOWNLOADING", "INSTALLING"):
-            self._package_status = f"пакет {code}: {state.lower()}…"
+            prev = self._pack_downloads.get(code) or {}
+            mb = float(data.get("mb") or 0)
+            expected = float(data.get("expected_mb") or 0) or float(
+                prev.get("expected_mb") or 0)
+            speed = float(prev.get("speed") or 0)
+            last_mb = float(prev.get("mb") or 0)
+            last_at = float(prev.get("at") or 0)
+            if last_at and now - last_at > 0.2 and mb >= last_mb:
+                inst = (mb - last_mb) / (now - last_at)
+                # Сглаживание: иначе цифра скачет на каждом событии.
+                speed = inst if speed <= 0 else speed * 0.6 + inst * 0.4
+            elif now - last_at > 3.0:
+                speed = 0.0
+            percent = int(data.get("percent") or 0)
+            if expected:
+                percent = int(min(99, mb * 100.0 / expected))
+            self._pack_downloads[code] = {
+                "state": "DOWNLOADING", "percent": percent,
+                "mb": mb, "expected_mb": expected, "speed": speed,
+                "model": str(data.get("model_name") or data.get("model")
+                               or prev.get("model") or ""),
+                "at": now, "message": ""}
+            self._package_status = (f"пакет {code}: {mb:.0f} / {expected:.0f} МБ"
+                                    if expected else f"пакет {code}: загрузка")
         elif state == "READY":
             self._package_status = f"пакет {code} готов"
             self.logLine.emit(self._package_status)
+            self._pack_downloads[code] = {
+                "state": "READY", "percent": 100,
+                "mb": float((self._pack_downloads.get(code) or {}).get(
+                    "expected_mb") or 0),
+                "expected_mb": float((self._pack_downloads.get(code) or {}).get(
+                    "expected_mb") or 0),
+                "speed": 0, "model": "", "message": "готов", "at": now}
             self.requestPacks()
             self.requestCatalog()
             self.requestModels()
         elif state == "REMOVED":
             self._package_status = f"пакет {code} удалён"
             self.logLine.emit(self._package_status)
+            self._pack_downloads.pop(code, None)
             self.requestPacks()
             self.requestCatalog()
         else:
             self._package_status = f"пакет {code}: ошибка {msg}".strip()
+            self._pack_downloads[code] = {
+                "state": "ERROR", "percent": 0, "mb": 0,
+                "expected_mb": float((self._pack_downloads.get(code) or {}).get(
+                    "expected_mb") or 0), "speed": 0, "model": "",
+                "message": msg or "ошибка", "at": now}
             self.errorMessage.emit(self._package_status)
         self.packageChanged.emit()
+        self.packsChanged.emit()
 
     def _apply_models(self, data) -> None:
         """Сохранить ответ движка о моделях и обновить UI."""
