@@ -1554,11 +1554,21 @@ class AppState(QObject):
             inputs, outputs = hk.list_devices()
         except Exception:
             inputs, outputs = [], []
+        old_in, old_out = self._in_device, self._out_device
         self._in_list = inputs
         self._out_list = outputs
-        self._in_device = self._pick_input(inputs)
-        if outputs:
+        # Refresh не должен сбрасывать выбор пользователя: если устройство
+        # всё ещё на месте, оставляем его индекс.
+        in_ids = {idx for idx, _ in inputs}
+        out_ids = {idx for idx, _ in outputs}
+        self._in_device = (old_in if old_in in in_ids
+                           else self._pick_input(inputs))
+        if old_out in out_ids:
+            self._out_device = old_out
+        elif outputs:
             self._out_device = outputs[0][0]
+        else:
+            self._out_device = None
         self.devicesChanged.emit()
 
     def _load_phrases(self) -> None:

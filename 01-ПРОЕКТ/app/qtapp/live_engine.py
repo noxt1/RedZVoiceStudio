@@ -26,6 +26,7 @@ import studio_paths as sp
 import studio_core as core
 import live_client as lc
 import licensing as lic
+import audiodev
 
 SR_REC = 44100
 BLOCK_SEC = 0.05
@@ -163,6 +164,8 @@ class LiveEngine(QObject):
 
         # --- вход ---
         self._stream = None
+        self._cap_sr = SR_REC
+        self._mic_label = ""
 
         # --- захват звука собеседников ---
         self._loopback = None
@@ -1213,6 +1216,11 @@ class LiveEngine(QObject):
     @Slot(int)
     def setMicDevice(self, idx: int) -> None:
         self._mic_idx = idx if idx >= 0 else None
+        try:
+            import sounddevice as sd
+            self._mic_label = str(sd.query_devices(idx).get("name", ""))
+        except Exception:
+            self._mic_label = ""
 
     @Slot(int)
     def setOutDevice(self, idx: int) -> None:
@@ -1251,7 +1259,10 @@ class LiveEngine(QObject):
         self._cont_has_speech = False
         self._strong_blocks = 0
         self._noise = ABS_SPEECH * 0.5
-        self._open_input(self._cont_callback)
+        if not self._open_input(self._cont_callback):
+            self._hold_on = False
+            self._duck(False)
+            return
         self._level_timer.start()
         self._duck(True)
         self.translationStarted.emit()
@@ -1330,7 +1341,9 @@ class LiveEngine(QObject):
         self._cont_has_speech = False
         self._noise = ABS_SPEECH * 0.5
         self.continuousChanged.emit(True)
-        self._open_input(self._cont_callback)
+        if not self._open_input(self._cont_callback):
+            self.continuousChanged.emit(False)
+            return
         self._level_timer.start()
         self.logLine.emit("непрерывный режим включён")
 
@@ -1356,14 +1369,88 @@ class LiveEngine(QObject):
         self.start()
         return self._translator is not None and self._translator.ready
 
-    def _open_input(self, callback) -> None:
+    def _capture_rates(self) -> list[int]:
+        """Частоты, которые стоит попробовать для выбранного микрофона.
+
+        Windows-драйверы не обязаны поддерживать 44,1 кГц: PortAudio в этом
+        случае бросает «Invalid sample rate (-9997)». Раньше это была
+        единственная попытка, и PTT оставался сломанным до смены устройства.
+        """
+        import sounddevice as sd
+        native = 0
+        try:
+            native = int(float(sd.query_devices(self._mic_idx).get(
+                "default_samplerate") or 0))
+        except Exception:
+            native = 0
+        best = 0
+        try:
+            best = int(audiodev.best_rate(self._mic_idx, "input",
+                                          fallback=0) or 0)
+        except Exception:
+            best = 0
+        rates: list[int] = []
+        for rate in (SR_REC, best, native, 48000, 44100, 32000, 22050, 16000):
+            if rate and rate not in rates and 8000 <= rate <= 192000:
+                rates.append(int(rate))
+        return rates
+
+    def _open_input(self, callback) -> bool:
+        """Открыть InputStream на поддерживаемой частоте.
+
+        Перебирает рабочие частоты устройства и открывает первую, которая
+        действительно стартует. При полном провале — понятная ошибка,
+        закрытый поток и возможность повторить PTT.
+        """
         import sounddevice as sd
         self._close_input()
-        self._stream = sd.InputStream(
-            device=self._mic_idx, channels=1, samplerate=SR_REC,
-            dtype="float32", blocksize=int(SR_REC * BLOCK_SEC),
-            callback=callback)
-        self._stream.start()
+        errors: list[str] = []
+        stream = None
+        rate = 0
+        for candidate in self._capture_rates():
+            try:
+                stream = sd.InputStream(
+                    device=self._mic_idx, channels=1, samplerate=candidate,
+                    dtype="float32",
+                    blocksize=max(64, int(candidate * BLOCK_SEC)),
+                    callback=callback)
+                stream.start()
+                rate = candidate
+                break
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"{candidate}: {exc}")
+                try:
+                    if stream is not None:
+                        stream.close()
+                except Exception:
+                    pass
+                stream = None
+        if stream is None or rate == 0:
+            self._stream = None
+            self._hold_on = False
+            self._cont_on = False
+            self.continuousChanged.emit(False)
+            name = self._mic_name()
+            detail = "; ".join(errors[-3:]) or "нет поддерживаемой частоты"
+            self.errorMessage.emit(
+                f"микрофон «{name}» не открывается: {detail}")
+            self.logLine.emit(
+                f"PTT: не удалось открыть «{name}» ни на одной частоте")
+            return False
+        self._stream = stream
+        self._cap_sr = rate
+        if rate != SR_REC:
+            self.logLine.emit(
+                f"микрофон открыт на {rate} Гц вместо {SR_REC} Гц "
+                f"(драйвер не поддерживает {SR_REC})")
+        return True
+
+    def _mic_name(self) -> str:
+        try:
+            return str(getattr(self, "_mic_label", "")
+                       or f"устройство {self._mic_idx}")
+        except Exception:
+            return "микрофон"
 
     def _close_input(self) -> None:
         try:
@@ -1439,7 +1526,8 @@ class LiveEngine(QObject):
             return
         raw = np.concatenate(buf)
         audio = self._trim_silence(raw)
-        dur = len(audio) / SR_REC
+        cap_sr = int(getattr(self, "_cap_sr", SR_REC) or SR_REC)
+        dur = len(audio) / cap_sr
         if dur < MIN_SPEECH:
             return
         # Было `seg_rms < floor * 2.2`: абсолютный уровень шума комнаты
@@ -1453,7 +1541,7 @@ class LiveEngine(QObject):
         # но заметно снижает ложные фразы на фоновом телевизоре/вентиляторе.
         audio = self._denoise(audio)
         self._diag_stage(raw, audio, None)
-        self._queue_translate(audio, SR_REC)
+        self._queue_translate(audio, cap_sr)
 
     @staticmethod
     def _has_speech_structure(audio: np.ndarray) -> bool:
@@ -2647,6 +2735,12 @@ class LiveEngine(QObject):
         self._last_counts = (int(translated), int(total))
         self.lastPhraseChanged.emit()
         self.textReady.emit(ru, es, tone)
+        if (ru or "").strip() and not (es or "").strip():
+            # Перевод не получился: исходный текст уже на экране, озвучки
+            # нет. Не подменяем перевод русским и не молчим об ошибке.
+            self.errorMessage.emit(
+                "перевод не удался — распознанный текст сохранён, "
+                "озвучка не запущена")
         self._set_busy(False)
         self._pump_queue()
 

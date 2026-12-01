@@ -441,17 +441,73 @@ class GlobalHotkeys:
 # --------------------------------------------------------------------------
 # Аудиоустройства
 # --------------------------------------------------------------------------
+def _clean_device_name(name) -> str:
+    """Имя устройства без мусора Qt/PortAudio.
+
+    В списках появлялись «Object V4 Reference Object» и пустые имена:
+    в QML уходил объект вместо строки. Здесь всё приводится к тексту,
+    управляющие символы вырезаются.
+    """
+    if not isinstance(name, str):
+        name = str(name or "")
+    text = " ".join(name.split())
+    return "".join(ch for ch in text if ch.isprintable())
+
+
 def list_devices() -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
-    """(вводы, выводы) как список (индекс, имя)."""
+    """(вводы, выводы): без дублей host API и без невалидных имён.
+
+    PortAudio показывает один микрофон несколько раз (MME, DirectSound,
+    WASAPI, WDM-KS). Раньше все копии попадали в список, а WDM-KS мог не
+    открыться. Оставляем одну запись на устройство, предпочитая обычный
+    разделяемый host API; индексы остаются индексами PortAudio.
+    """
     import sounddevice as sd
-    inputs, outputs = [], []
-    for i, d in enumerate(sd.query_devices()):
-        name = d["name"]
-        if d["max_input_channels"] > 0:
-            inputs.append((i, name))
-        if d["max_output_channels"] > 0:
-            outputs.append((i, name))
-    return inputs, outputs
+    try:
+        apis = [str(a.get("name", "")) for a in sd.query_hostapis()]
+    except Exception:
+        apis = []
+    devices = list(sd.query_devices())
+
+    def api_name(d) -> str:
+        try:
+            return apis[int(d["hostapi"])].lower()
+        except Exception:
+            return ""
+
+    def score(d) -> int:
+        api = api_name(d)
+        if "wasapi" in api:
+            return 0
+        if "mme" in api:
+            return 1
+        if "directsound" in api:
+            return 2
+        if "wdm-ks" in api:
+            return 4
+        return 3
+
+    def collect(key: str) -> list[tuple[int, str]]:
+        seen: dict[str, tuple[int, int]] = {}
+        for i, d in enumerate(devices):
+            try:
+                if int(d.get(key) or 0) <= 0:
+                    continue
+            except Exception:
+                continue
+            name = _clean_device_name(d.get("name"))
+            if not name:
+                continue
+            norm = " ".join(name.lower().split())
+            rank = score(d)
+            current = seen.get(norm)
+            if current is None or rank < current[0]:
+                seen[norm] = (rank, i)
+        pairs = sorted(seen.values(), key=lambda item: item[1])
+        return [(idx, _clean_device_name(devices[idx].get("name")))
+                for _rank, idx in pairs]
+
+    return collect("max_input_channels"), collect("max_output_channels")
 
 
 def default_devices() -> tuple[int | None, int | None]:

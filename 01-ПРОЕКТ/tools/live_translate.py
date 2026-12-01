@@ -2899,6 +2899,14 @@ class Engine:
                     continue
                 self._last_translated = key
                 target = self.incoming_lang or "ru"
+                if (lang or "").lower() == target.lower():
+                    # Собеседник уже говорит на языке вывода (или перехвачена
+                    # наша же русская речь): переводить нечего, и озвучивать
+                    # её в наушники нельзя — это и был русский «входящий».
+                    self._peer_skip("same_lang", f"{lang}->{target}")
+                    log(f"[engine] перехват {lang}->{target}: язык совпадает, "
+                        "озвучка не нужна")
+                    continue
                 if not self.route_available(lang, target):
                     # Если пользователь разрешил автоскачивание — скачиваем
                     # пакет и продолжаем с ЭТОЙ ЖЕ фразой (не теряем её).
@@ -3781,10 +3789,11 @@ def main() -> None:
                 engine.liveliness = max(0, min(3, int(msg.get("level", 2))))
                 log(f"[engine] живость: {engine.liveliness}")
             elif cmd == "translate":
-                # аудио -> текст RU -> текст ES -> озвучка
+                # аудио -> ASR (RU) -> перевод (ES) -> TTS (ES)
                 pcm = base64.b64decode(msg.get("pcm", ""))
                 sr = int(msg.get("sr", SR_ASR))
                 floor = float(msg.get("floor", 0.0))
+                sid = f"{int(time.time() * 1000) % 1000000:06d}"
                 engine._out_t0 = time.time()
                 engine._out_first_sent = False
                 t0 = time.time()
@@ -3793,24 +3802,45 @@ def main() -> None:
                 t0 = time.time()
                 es = engine.translate_text(ru)
                 t_tr = int((time.time() - t0) * 1000)
-                log(f"[engine] ASR({t_asr}мс): {ru}")
-                log(f"[engine] ES({t_tr}мс): {es}")
-                # тон считаем заранее, чтобы показать его в интерфейсе
+                detail = getattr(engine, "_last_partial_detail", {}) or {}
+                tr_error = ""
+                if not (es or "").strip():
+                    tr_error = str(detail.get("reason") or "пустой перевод")
+                # Одна структурированная строка на всю PTT-сессию: по ней
+                # видно, на каком этапе фраза потерялась.
+                log(f"[pipeline] #{sid} device={getattr(engine, 'in_device', '?')}"
+                    f" sr={sr} dur={len(pcm) / 2.0 / max(1, sr):.1f}s"
+                    f" asr_ms={t_asr} ru={ru!r} lang={engine.src_lang}->"
+                    f"{engine.lang} mt_ms={t_tr} es={es!r} route=outgoing"
+                    f" tts={engine.tts_engine} error={tr_error!r}")
                 try:
                     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
                     import voice_tone
                     tone = voice_tone.detect_tone_pair(ru, es)
                 except Exception:
                     tone = "neutral"
-                detail = getattr(engine, "_last_partial_detail", {}) or {}
                 emit({"event": "text", "ru": ru, "es": es, "tone": tone,
                       "partial": bool(getattr(engine, "_last_partial",
                                               False)),
                       "translated": int(detail.get("translated", 0)),
                       "total": int(detail.get("total", 0)),
-                      "asr_ms": t_asr, "tr_ms": t_tr})
-                # русский текст передаём, чтобы тон определялся по нему:
-                # перевод эмоцию смягчает («ублюдки» -> «¿Qué tal mi juego?»)
+                      "asr_ms": t_asr, "tr_ms": t_tr, "session": sid,
+                      "error": tr_error})
+                if not (ru or "").strip():
+                    log(f"[pipeline] #{sid} ASR пуст — перевод и TTS не "
+                        "запускаются")
+                    emit({"event": "done", "seq": msg.get("seq", 0),
+                          "ms": 0})
+                    continue
+                if not (es or "").strip():
+                    # Русский текст НИКОГДА не уходит в озвучку вместо
+                    # перевода: это и был ошибочный маршрут на русском.
+                    log(f"[pipeline] #{sid} озвучка пропущена: нет перевода")
+                    emit({"event": "done", "seq": msg.get("seq", 0),
+                          "ms": 0})
+                    continue
+                # тон уже определён; русский текст передаём в speak, чтобы
+                # эмоция считалась по нему (перевод её смягчает)
                 engine.speak(es, msg.get("seq", 0), ru)
             elif cmd == "incoming_speak":
                 # Входящий перевод: синтез на выбранном языке в наушники.
