@@ -18,6 +18,7 @@ import subprocess
 import sys
 import time
 import zipfile
+import zlib
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(APP)
@@ -109,7 +110,123 @@ def zip_tree(zip_path: str, root: str, arc_prefix: str,
     return count, size
 
 
-def build_payload(bundle: str, out_dir: str, version: str) -> dict:
+def crc32_file(path: str) -> int:
+    value = 0
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            value = zlib.crc32(chunk, value)
+    return value & 0xFFFFFFFF
+
+
+def verify_engine_zip(zip_path: str, engine_dir: str,
+                      expected_sha: str = "",
+                      expected_sig: str = "") -> tuple[int, int]:
+    """Сверить engine.zip с живым каталогом движка пофайлово.
+
+    Не доверяем имени, размеру и дате: сверяем путь, размер и CRC32 каждого
+    файла из архива с файлом на диске, а также SHA-256 самого архива и
+    подпись движка с манифестом предыдущего комплекта. Лишний файл на диске
+    (или отсутствующий в архиве) — тоже расхождение.
+    """
+    if not os.path.isdir(engine_dir):
+        raise SystemExit(f"нет движка: {engine_dir}")
+    if expected_sha:
+        digest = sha256(zip_path)
+        if digest != expected_sha:
+            raise SystemExit("engine.zip не совпадает с манифестом: "
+                             f"{digest} != {expected_sha}")
+    if expected_sig:
+        sig = engine_signature(engine_dir)
+        if sig != expected_sig:
+            raise SystemExit(f"движок в бандле другой: {sig} != {expected_sig}")
+    problems: list[str] = []
+    seen: set[str] = set()
+    total = 0
+    with zipfile.ZipFile(zip_path) as zf:
+        for info in zf.infolist():
+            if info.is_dir():
+                continue
+            name = info.filename.replace("\\", "/")
+            if not name.startswith("engine/"):
+                problems.append(f"посторонний путь: {name}")
+                continue
+            rel = name[len("engine/"):]
+            if not rel or rel.startswith("/") or ".." in rel.split("/"):
+                problems.append(f"небезопасный путь: {name}")
+                continue
+            path = os.path.join(engine_dir, *rel.split("/"))
+            if not os.path.isfile(path):
+                problems.append(f"в движке нет файла: {rel}")
+            elif os.path.getsize(path) != info.file_size:
+                problems.append(f"другой размер: {rel}")
+            elif crc32_file(path) != info.CRC:
+                problems.append(f"другое содержимое: {rel}")
+            else:
+                seen.add(os.path.normcase(os.path.realpath(path)))
+                total += info.file_size
+            if len(problems) >= 6:
+                break
+    if not problems:
+        on_disk: set[str] = set()
+        for base, _dirs, files in os.walk(engine_dir):
+            for name in files:
+                on_disk.add(os.path.normcase(os.path.realpath(
+                    os.path.join(base, name))))
+        if len(on_disk) != len(seen):
+            problems.append(
+                f"в движке {len(on_disk)} файлов, в архиве {len(seen)}")
+    if problems:
+        raise SystemExit("движок не идентичен архиву:\n  "
+                         + "\n  ".join(problems))
+    log(f"движок сверен пофайлово: {len(seen)} файлов, "
+        f"{total / 1024 ** 3:.2f} ГБ, CRC32 совпал")
+    return total, len(seen)
+
+
+def _source_engine(source: str) -> tuple[str, str]:
+    """Путь к engine.zip и manifest.json из предыдущего комплекта."""
+    if os.path.isfile(source) and source.lower().endswith(".zip"):
+        return source, os.path.join(os.path.dirname(source), "manifest.json")
+    for payload in (os.path.join(source, "payload"), source):
+        candidate = os.path.join(payload, "engine.zip")
+        if os.path.isfile(candidate):
+            return candidate, os.path.join(payload, "manifest.json")
+    raise SystemExit(f"в {source} нет payload/engine.zip")
+
+
+def reuse_engine(bundle: str, out_dir: str, source: str) -> dict:
+    """Переиспользовать проверенный engine.zip предыдущего комплекта."""
+    src_zip, src_manifest = _source_engine(source)
+    if not os.path.isfile(src_manifest):
+        raise SystemExit(f"нет манифеста предыдущего комплекта: {src_manifest}")
+    try:
+        with open(src_manifest, encoding="utf-8") as fh:
+            meta = json.load(fh).get("engine") or {}
+    except Exception as exc:  # noqa: BLE001
+        raise SystemExit(f"манифест комплекта не читается: {exc}") from exc
+    engine = os.path.realpath(os.path.join(bundle, "engine"))
+    log(f"переиспользование движка из {src_zip}")
+    unpacked, _count = verify_engine_zip(
+        src_zip, engine, meta.get("sha256", ""), meta.get("sig", ""))
+    target = os.path.join(out_dir, "payload", "engine.zip")
+    log("payload/engine.zip (копия проверенного архива)")
+    digest = hashlib.sha256()
+    with open(src_zip, "rb") as src, open(target, "wb") as dst:
+        for chunk in iter(lambda: src.read(4 * 1024 * 1024), b""):
+            dst.write(chunk)
+            digest.update(chunk)
+    got = digest.hexdigest()
+    if got != meta.get("sha256"):
+        os.remove(target)
+        raise SystemExit(f"копия engine.zip повреждена: {got}")
+    log(f"  {os.path.getsize(target) / 1024 ** 3:.2f} ГБ, SHA-256 совпал")
+    return {"name": "engine.zip", "size": os.path.getsize(target),
+            "sha256": got, "sig": engine_signature(engine),
+            "unpacked": unpacked}
+
+
+def build_payload(bundle: str, out_dir: str, version: str,
+                  reuse_from: str = "") -> dict:
     payload_dir = os.path.join(out_dir, "payload")
     os.makedirs(payload_dir, exist_ok=True)
     app_zip = os.path.join(payload_dir, "app.zip")
@@ -128,9 +245,17 @@ def build_payload(bundle: str, out_dir: str, version: str) -> dict:
     engine = os.path.realpath(os.path.join(bundle, "engine"))
     if not os.path.isfile(os.path.join(engine, "python", "python.exe")):
         raise SystemExit(f"нет движка: {engine}")
-    log("payload/engine.zip (56k файлов, самый долгий шаг)")
-    files, unpacked_engine = zip_tree(engine_zip, engine, "engine")
-    log(f"  {files} файлов, {unpacked_engine / 1024 ** 3:.2f} ГБ")
+    if reuse_from:
+        engine_meta = reuse_engine(bundle, out_dir, reuse_from)
+    else:
+        log("payload/engine.zip (56k файлов, самый долгий шаг)")
+        files, unpacked_engine = zip_tree(engine_zip, engine, "engine")
+        log(f"  {files} файлов, {unpacked_engine / 1024 ** 3:.2f} ГБ")
+        engine_meta = {"name": "engine.zip",
+                       "size": os.path.getsize(engine_zip),
+                       "sha256": sha256(engine_zip),
+                       "sig": engine_signature(engine),
+                       "unpacked": unpacked_engine}
 
     manifest = {
         "product": "Auraloom",
@@ -140,12 +265,8 @@ def build_payload(bundle: str, out_dir: str, version: str) -> dict:
         "app": {"name": "app.zip", "size": os.path.getsize(app_zip),
                 "sha256": sha256(app_zip), "exe_sha256": exe_sha,
                 "unpacked": unpacked_app},
-        "engine": {"name": "engine.zip",
-                   "size": os.path.getsize(engine_zip),
-                   "sha256": sha256(engine_zip),
-                   "sig": engine_signature(engine),
-                   "unpacked": unpacked_engine},
-        "required_space": int((unpacked_app + unpacked_engine) * 1.02),
+        "engine": engine_meta,
+        "required_space": int((unpacked_app + engine_meta["unpacked"]) * 1.02),
     }
     with open(os.path.join(payload_dir, "manifest.json"), "w",
               encoding="utf-8") as fh:
@@ -165,6 +286,9 @@ def main(argv: list[str] | None = None) -> int:
         REPO, "05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ", "Auraloom-RC3"))
     parser.add_argument("--skip-setup", action="store_true")
     parser.add_argument("--skip-payload", action="store_true")
+    parser.add_argument("--reuse-engine", default="", metavar="KIT",
+                        help="переиспользовать engine.zip предыдущего "
+                             "комплекта после пофайловой сверки с бандлом")
     args = parser.parse_args(argv)
     bundle = os.path.abspath(args.bundle)
     out_dir = os.path.abspath(args.out)
@@ -176,7 +300,7 @@ def main(argv: list[str] | None = None) -> int:
         setup = build_setup(out_dir)
         log(f"Setup.exe: {setup} ({os.path.getsize(setup):,} Б)")
     if not args.skip_payload:
-        manifest = build_payload(bundle, out_dir, version)
+        manifest = build_payload(bundle, out_dir, version, args.reuse_engine)
         log(f"manifest: {manifest['version']}, "
             f"required {manifest['required_space'] / 1024 ** 3:.1f} ГБ")
     log("готово")

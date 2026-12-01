@@ -28,6 +28,22 @@ README-ТЕСТЕРУ.txt
 Сборка: `python tools/build_kit.py`; проверка: `python tools/kit_smoke.py`.
 Тихий режим: `--silent --target DIR [--update|--uninstall|--purge-data]`.
 
+Если движок в бандле не менялся, 5,8 ГБ можно не упаковывать заново:
+
+```bat
+python tools\build_kit.py --bundle "..\03-ТЕСТОВЫЙ-EXE\Auraloom-<commit>" ^
+    --out "..\05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ\Auraloom-RC3-<commit>" ^
+    --reuse-engine "..\05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ\Auraloom-RC3"
+```
+
+`--reuse-engine` берёт `payload\engine.zip` предыдущего комплекта только
+после проверки: SHA-256 архива совпадает с его `manifest.json`, каждый из
+56 031 файла совпадает с движком бандла по пути, размеру и **CRC32**, лишних
+или недостающих файлов нет, подпись движка (`python.exe` + `torch/version.py`)
+та же. При любом расхождении сборка останавливается, а не подставляет
+«похожий» архив. EXE и `app.zip` всегда берутся из переданного `--bundle`,
+поэтому в манифест попадает EXE новой сборки.
+
 ### Старый SFX (история)
 
 ## Steam-бандл: движок лежит рядом с Auraloom.exe
