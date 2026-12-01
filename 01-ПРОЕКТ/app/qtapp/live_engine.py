@@ -2242,6 +2242,22 @@ class LiveEngine(QObject):
         except Exception:
             pass
 
+    def _incoming_enabled(self) -> bool:
+        """Включён ли входящий перевод — по настройке, а не по копии флага.
+
+        `live.attach()` копирует флаг один раз, а пользователь может
+        выключить входящий позже. Перед каждым звуком сверяемся с AppState:
+        расхождение UI и движка не должно давать озвучку при выключенном
+        тумблере.
+        """
+        st = getattr(self, "_state_obj", None)
+        if st is not None:
+            try:
+                self._incoming_on = bool(st.incomingOn)
+            except Exception:
+                pass
+        return bool(self._incoming_on)
+
     def _incoming_gate_closed(self) -> bool:
         """Идёт воспроизведение нашего перевода — захват молчит."""
         if self._incoming_active or self._incoming_playing:
@@ -2407,9 +2423,23 @@ class LiveEngine(QObject):
     # ==================================================================
     @Slot(str)
     def replay(self, text: str) -> None:
-        """Ещё раз озвучить текст записи (кнопка ▶ в «Последних переводах»)."""
+        """Ещё раз озвучить текст записи (кнопка ▶ в «Последних переводах»).
+
+        Идёт через ТОТ ЖЕ канал, что и входящий перевод (incoming_speak →
+        наушники), поэтому подчиняется тумблеру «Переводить речь
+        собеседника». Раньше повтор шёл мимо флага: при выключенном
+        входящем ▶ отправлял русский текст в TTS, и в журнале появлялся
+        `incoming_speak` при `incoming_on: false`.
+        """
         text = (text or "").strip()
         if not text:
+            return
+        if not self._incoming_enabled():
+            self.logLine.emit(
+                "повтор из истории отклонён: входящий перевод выключен")
+            self.errorMessage.emit(
+                "входящий перевод выключен — включи «Переводить речь "
+                "собеседника», чтобы слушать повторы")
             return
         tr = self._translator
         if tr is None or not getattr(tr, "ready", False):
@@ -2418,6 +2448,7 @@ class LiveEngine(QObject):
         # Тот же счётчик, что у входящих реплик: иначе чанки повтора
         # отбрасывались как «устаревшие» (номер меньше текущего).
         self._incoming_seq += 1
+        self.logLine.emit(f"повтор из истории: {text[:40]}")
         try:
             ok = tr.incoming_speak(text, self._incoming_seq,
                                    lang=self._incoming_lang)
@@ -2519,7 +2550,7 @@ class LiveEngine(QObject):
                     f"нет модели перевода {missing}: фраза распознана, "
                     f"но не переведена")
                 return
-            if ru and self._incoming_on:
+            if ru and self._incoming_enabled():
                 self._speak_incoming(ru)
         elif kind == "incoming_chunk":
             # generation guard: старый синтез не должен попасть в новую

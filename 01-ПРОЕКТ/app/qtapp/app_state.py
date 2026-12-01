@@ -830,13 +830,26 @@ class AppState(QObject):
     # ------------------------------------------------------------------
     @Slot(bool)
     def setIncoming(self, on: bool) -> None:
+        """Включить/выключить входящий перевод.
+
+        Сохранённое значение и состояние движка не должны расходиться:
+        если движок не принял переключение, настройка не сохраняется —
+        иначе в `ui_settings.json` остаётся `incoming_on: false`, а движок
+        продолжает озвучивать входящее (это и давало `incoming_speak` при
+        выключенной настройке).
+        """
+        previous = self._incoming_on
         self._incoming_on = bool(on)
         eng = getattr(self, "_live_engine", None)
         if eng is not None:
             try:
                 eng.setIncomingEnabled(self._incoming_on)
             except Exception as exc:
-                self.statusMessage.emit(f"входящий перевод: {exc}", "err")
+                self._incoming_on = previous
+                self.settingsChanged.emit()
+                self.statusMessage.emit(
+                    f"входящий перевод не переключился: {exc}", "err")
+                return
         self._save_settings()
         self.settingsChanged.emit()
 

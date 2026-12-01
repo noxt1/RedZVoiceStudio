@@ -189,7 +189,9 @@ Item {
                                     border.width: 1
                                     anchors.verticalCenter: parent.verticalCenter
                                     Icon { anchors.centerIn: parent; source: "icons/play.svg"; color: Theme.accentCyan; size: 15 }
-                                    MouseArea { id: playHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: liveEngine.replay(row.ru) }
+                                    // Исходящая строка: в истории `ru` — это
+                                    // русский оригинал, а озвучивать надо перевод.
+                                    MouseArea { id: playHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: liveEngine.replay(row.dir === "out" ? row.es : row.ru) }
                                 }
 
                                 Rectangle {
