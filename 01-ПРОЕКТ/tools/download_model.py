@@ -43,10 +43,19 @@ def _emit(payload: dict) -> None:
 
 
 def _hub_dir(explicit: str) -> str:
+    """Тот же кэш, что видят движок и реестр моделей."""
     if explicit:
-        return explicit
-    return os.environ.get("HF_HUB_CACHE") or os.path.expanduser(
-        os.path.join("~", ".cache", "huggingface", "hub"))
+        return os.path.expanduser(os.path.expandvars(explicit))
+    for key in ("HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE"):
+        value = os.environ.get(key)
+        if value and value.strip():
+            return os.path.expanduser(os.path.expandvars(value.strip()))
+    home = os.environ.get("HF_HOME")
+    if home and home.strip():
+        return os.path.join(os.path.expanduser(os.path.expandvars(
+            home.strip())), "hub")
+    return os.path.expanduser(os.path.join("~", ".cache", "huggingface",
+                                           "hub"))
 
 
 def _repo_dir(hub: str, repo: str) -> str:

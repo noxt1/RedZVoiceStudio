@@ -372,27 +372,78 @@ def all_packs(user_lang: str = "ru") -> list[dict]:
 # ---------------------------------------------------------------------------
 
 def hf_hub_dir() -> str:
-    return os.environ.get("HF_HUB_CACHE") or os.path.expanduser(
-        os.path.join("~", ".cache", "huggingface", "hub"))
+    """Каталог кэша ровно так, как его понимает huggingface_hub.
+
+    Раньше учитывался только `HF_HUB_CACHE`. Если пользователь (или
+    другая программа) задал `HF_HOME` либо `HUGGINGFACE_HUB_CACHE`,
+    huggingface_hub складывал модели туда, а реестр искал их в
+    `~/.cache/huggingface/hub` и считал неустановленными.
+    """
+    for key in ("HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE"):
+        value = os.environ.get(key)
+        if value and value.strip():
+            return os.path.expanduser(os.path.expandvars(value.strip()))
+    home = os.environ.get("HF_HOME")
+    if home and home.strip():
+        return os.path.join(os.path.expanduser(os.path.expandvars(
+            home.strip())), "hub")
+    return os.path.expanduser(os.path.join("~", ".cache", "huggingface",
+                                           "hub"))
+
+
+def cache_problem() -> str:
+    """Почему в кэш нельзя писать (пустая строка — можно).
+
+    Без этой проверки права/read-only диск давали в UI только хвост
+    stderr загрузчика. Теперь причина называет путь и действие.
+    """
+    hub = hf_hub_dir()
+    try:
+        os.makedirs(hub, exist_ok=True)
+    except OSError as exc:
+        return (f"нет доступа к папке моделей {hub}: {exc.strerror or exc}. "
+                "Выберите другую папку кэша (HF_HOME) или проверьте права")
+    probe = os.path.join(hub, ".auraloom-write-test")
+    try:
+        with open(probe, "w", encoding="utf-8") as fh:
+            fh.write("ok")
+        os.remove(probe)
+    except OSError as exc:
+        return (f"папка моделей {hub} доступна только для чтения "
+                f"({exc.strerror or exc}). Нужна запись без прав "
+                "администратора: укажите другой HF_HOME")
+    return ""
 
 
 WEIGHT_SUFFIXES = (".bin", ".safetensors", ".pth", ".onnx", ".h5",
                    ".ckpt")
 
 
+def _weights_ready(path: str) -> bool:
+    """Файл весов реально скачан: не `.incomplete`, не пустой, не битая ссылка."""
+    name = os.path.basename(path)
+    if name.endswith(".incomplete") or not name.endswith(WEIGHT_SUFFIXES):
+        return False
+    try:
+        return os.path.getsize(path) > 0
+    except OSError:
+        return False
+
+
 def installed(name: str) -> bool:
     """Есть ли модель на диске целиком (ничего не скачивает).
 
     Недостаточно наличия каталога snapshot: отменённая или оборванная
-    загрузка оставляет пустой/частичный снапшот. Проверяем, что в нём
-    есть хотя бы один файл с весами — тогда модель можно загрузить.
+    загрузка оставляет пустой/частичный снапшот, а недокачанный файл
+    лежит в blobs как `*.incomplete`. Установленной считаем модель,
+    у которой есть непустой файл весов вне `.incomplete`.
     """
     if not name:
         return False
     if os.path.isdir(name):
         try:
-            return any(f.endswith(WEIGHT_SUFFIXES)
-                       for _r, _d, fs in os.walk(name) for f in fs)
+            return any(_weights_ready(os.path.join(root, f))
+                       for root, _d, fs in os.walk(name) for f in fs)
         except Exception:
             return False
     base = os.path.join(hf_hub_dir(), "models--" + name.replace("/", "--"))
@@ -405,8 +456,18 @@ def installed(name: str) -> bool:
             files = os.listdir(folder)
         except OSError:
             continue
-        if any(f.endswith(WEIGHT_SUFFIXES) for f in files):
-            return True
+        for f in files:
+            if _weights_ready(os.path.join(folder, f)):
+                return True
+            sub = os.path.join(folder, f)
+            if os.path.isdir(sub):
+                try:
+                    for root, _d, fs in os.walk(sub):
+                        if any(_weights_ready(os.path.join(root, x))
+                               for x in fs):
+                            return True
+                except OSError:
+                    continue
     return False
 
 

@@ -606,13 +606,26 @@ Item {
                                         iconSource: "icons/check.svg"
                                         onClicked: appState.acceptCpml()
                                     }
+                                    // Скачать / Повторить: после ошибки или
+                                    // отмены запись остаётся видимой, чтобы
+                                    // причина не исчезала и был Retry.
+                                    readonly property var dl: page.downloadOf(modelData.id)
+                                    readonly property bool dlIdle: !dl
+                                        || dl.state === "ERROR"
+                                        || dl.state === "CANCELLED"
+                                    readonly property bool dlActive: !!dl
+                                        && (dl.state === "CONNECTING"
+                                            || dl.state === "DOWNLOADING"
+                                            || dl.state === "INSTALLING")
                                     AppButton {
                                         width: parent.width
                                         controlHeight: 32
-                                        visible: !modelData.installed && !page.downloadOf(modelData.id)
+                                        visible: !modelData.installed && dlIdle
                                                  && (modelData.license_blocked !== true
                                                      || appState.cpmlAccepted)
-                                        text: "Скачать"
+                                        text: dl && dl.state === "ERROR" ? "Повторить"
+                                              : (dl && dl.state === "CANCELLED" ? "Скачать снова"
+                                                                                : "Скачать")
                                         iconSource: "icons/arrow-down.svg"
                                         onClicked: liveEngine.downloadModel(modelData.id)
                                     }
@@ -620,7 +633,7 @@ Item {
                                         width: parent.width
                                         controlHeight: 32
                                         flat: true
-                                        visible: page.downloadOf(modelData.id) !== null
+                                        visible: dlActive
                                         text: "Отменить"
                                         iconSource: "icons/close.svg"
                                         onClicked: liveEngine.cancelDownload(modelData.id)
@@ -813,7 +826,9 @@ Item {
                                                  && modelData.asr_supported
                                                  && modelData.tts_supported
                                                  && !page.packActive(modelData.code)
-                                        text: packCard.info && packCard.info.state === "ERROR"
+                                        text: packCard.info
+                                              && (packCard.info.state === "ERROR"
+                                                  || packCard.info.state === "CANCELLED")
                                               ? "Повторить" : "Скачать"
                                         iconSource: "icons/arrow-down.svg"
                                         onClicked: liveEngine.installPack(modelData.code)

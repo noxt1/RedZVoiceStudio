@@ -305,7 +305,14 @@ SKIP_REASONS = {
 
 
 def _hf_hub_dir() -> str:
-    """Каталог кэша HuggingFace (оттуда движок берёт модели)."""
+    """Каталог кэша HuggingFace (оттуда движок берёт модели).
+
+    Резолвим тем же кодом, что реестр и загрузчик: иначе `HF_HOME`,
+    `HUGGINGFACE_HUB_CACHE` и раскрытие `%USERPROFILE%` давали разные
+    папки — модель скачана, а движок/каталог её не видят.
+    """
+    if mreg is not None:
+        return mreg.hf_hub_dir()
     return os.environ.get("HF_HUB_CACHE") or os.path.expanduser(
         os.path.join("~", ".cache", "huggingface", "hub"))
 
@@ -334,6 +341,10 @@ def _model_installed(name) -> bool:
             return bool(os.listdir(name))
         except Exception:
             return False
+    if mreg is not None:
+        # снапшот с одним config.json — это необорванная загрузка, а не
+        # готовая модель
+        return bool(mreg.installed(name))
     base = os.path.join(_hf_hub_dir(), "models--" + name.replace("/", "--"))
     try:
         snaps = os.path.join(base, "snapshots")
@@ -1289,25 +1300,46 @@ class Engine:
         kind = self._type_of(repo)
         size = mreg.disk_size_mb(repo) if mreg else 0.0
         result = {"id": repo, "ok": False, "missing": [], "size_mb": size}
-        if not mreg or not mreg.installed(repo):
-            result["missing"] = ["модель не установлена"]
+        if not mreg:
+            result["missing"] = ["нет каталога моделей"]
             return result
         base = os.path.join(mreg.hf_hub_dir(),
                             "models--" + repo.replace("/", "--"))
+        # Смотрим только snapshots: в blobs лежат недокачанные
+        # `*.incomplete`, и раньше `startswith("pytorch_model.bin")`
+        # засчитывал их как готовый файл. Именно поэтому оборванная
+        # загрузка OPUS-MT выглядела установленной.
         names: set[str] = set()
-        for root, _dirs, files in os.walk(base):
-            names.update(files)
+        snaps = os.path.join(base, "snapshots")
+        for rev in (os.listdir(snaps) if os.path.isdir(snaps) else []):
+            folder = os.path.join(snaps, rev)
+            for root, _dirs, files in os.walk(folder):
+                for name in files:
+                    path = os.path.join(root, name)
+                    if name.endswith(".incomplete"):
+                        continue
+                    try:
+                        if os.path.getsize(path) <= 0:
+                            continue
+                    except OSError:
+                        continue
+                    names.add(name)
         missing = [f for f in self.REQUIRED_FILES.get(kind, ())
-                   if not any(n == f or n.startswith(f) for n in names)]
+                   if f not in names]
         if kind == "tts" and not any(
                 n.endswith(self.WEIGHT_SUFFIXES) for n in names):
             missing.append("файл весов (.pth/.safetensors)")
+        if not mreg.installed(repo):
+            # Причина + конкретные недостающие файлы: иначе UI показывал
+            # только «неполные файлы», без имён.
+            result["missing"] = ["модель не установлена"] + missing
+            return result
         if missing:
             result["missing"] = missing
             return result
         expected = self._expected_mb(repo)
         if expected and size < expected * 0.85:
-            result["missing"] = [f"файлы неполные ({size} из ~{expected} МБ)"]
+            result["missing"] = [f"файлы неполные: скачано {size} из ~{expected} МБ"]
             return result
         result["ok"] = True
         return result
@@ -1408,12 +1440,33 @@ class Engine:
             self._mt_cache.pop(key, None)
         self.mt = None
         self.mt_tok = None
-        shutil.rmtree(base, ignore_errors=True)
-        for extra_repo in extra:
-            shutil.rmtree(os.path.join(
-                mreg.hf_hub_dir(),
-                "models--" + extra_repo.replace("/", "--")),
-                ignore_errors=True)
+        self._download_ids = getattr(self, "_download_ids", set())
+        self._download_ids.discard(repo)
+        targets = [base] + [
+            os.path.join(mreg.hf_hub_dir(),
+                         "models--" + r.replace("/", "--")) for r in extra]
+        for target in targets:
+            # ignore_errors скрывал отказ Windows удалить занятый файл:
+            # после «Удалить» модель оставалась на диске, а UI считал её
+            # удалённой только по нашему ответу.
+            for root, dirs, files in os.walk(target):
+                for name in files:
+                    try:
+                        os.chmod(os.path.join(root, name), 0o666)
+                    except OSError:
+                        pass
+                for name in dirs:
+                    try:
+                        os.chmod(os.path.join(root, name), 0o777)
+                    except OSError:
+                        pass
+            shutil.rmtree(target, ignore_errors=True)
+        if mreg.installed(repo):
+            message = (f"не удалось удалить {repo}: файлы заняты или нужны "
+                       f"права на {base}. Закройте Auraloom/движок и повторите")
+            log(f"[engine] {message}")
+            return {"id": repo, "ok": False, "size_mb": size,
+                    "error": message}
         log(f"[engine] модель удалена: {repo} ({size} МБ)")
         return {"id": repo, "ok": True, "size_mb": size}
 
@@ -1487,6 +1540,21 @@ class Engine:
                   "state": outcome, "total": len(pending)})
 
     def _download_one(self, repo: str, request: str, label: str) -> bool:
+        """Скачать одну модель. Состояние DOWNLOADING снимается всегда.
+
+        Раньше add/discard были не парными: после Cancel или ошибки repo
+        оставался в `_download_ids` навсегда, и каталог показывал
+        «Загрузка» вместо «Не установлена».
+        """
+        self._download_ids = getattr(self, "_download_ids", set())
+        self._download_ids.add(repo)
+        try:
+            return self._download_one_locked(repo, request, label)
+        finally:
+            self._download_ids.discard(repo)
+
+    def _download_one_locked(self, repo: str, request: str,
+                             label: str) -> bool:
         def send(payload):
             emit(payload)
             self._progress_hook_call(payload)
@@ -1494,21 +1562,31 @@ class Engine:
         script = _download_script()
         expected = self._expected_mb(repo)
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        self._download_ids = getattr(self, "_download_ids", set())
-        self._download_ids.add(repo)
-        send({"event": "download", "request": request, "id": repo,
-              "state": "CONNECTING", "percent": 0, "label": label,
-              "expected_mb": expected})
-        log(f"[engine] загрузка {repo} (~{expected} МБ)")
-        env = os.environ.copy()
-        env["PYTHONIOENCODING"] = "utf-8"
-        env["PYTHONUTF8"] = "1"
-        env["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
-        argv = [sys.executable, script, "--repo", repo]
         try:
             hub = mreg.hf_hub_dir() if mreg else ""
         except Exception:  # noqa: BLE001
             hub = ""
+        # Права проверяем до запуска загрузчика: иначе UI получал хвост
+        # stderr чужого процесса вместо причины и пути.
+        problem = mreg.cache_problem() if mreg else ""
+        if problem:
+            log(f"[engine] {repo}: {problem}")
+            send({"event": "download", "request": request, "id": repo,
+                  "state": "ERROR", "percent": 0, "label": label,
+                  "expected_mb": expected, "message": problem})
+            return False
+        send({"event": "download", "request": request, "id": repo,
+              "state": "CONNECTING", "percent": 0, "label": label,
+              "expected_mb": expected})
+        log(f"[engine] загрузка {repo} (~{expected} МБ) в {hub}")
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUTF8"] = "1"
+        env["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
+        if hub:
+            # Дочерний процесс обязан видеть тот же кэш, что и движок.
+            env["HF_HUB_CACHE"] = hub
+        argv = [sys.executable, script, "--repo", repo]
         if hub:
             argv += ["--cache-dir", hub]
         # Вывод загрузчика идёт в файлы, а не в pipe. Pipe-вариант дважды
@@ -1588,7 +1666,6 @@ class Engine:
                       "message": msg[:300]})
                 return False
         except Exception as exc:  # noqa: BLE001
-            self._download_ids.discard(repo)
             send({"event": "download", "request": request, "id": repo,
                   "state": "ERROR", "label": label,
                   "message": f"{type(exc).__name__}: {exc}"})
@@ -1599,7 +1676,6 @@ class Engine:
                     os.remove(path)
                 except OSError:
                     pass
-        self._download_ids.discard(repo)
         send({"event": "download", "request": request, "id": repo,
               "state": "INSTALLING", "percent": 100,
               "expected_mb": total_mb, "label": label})

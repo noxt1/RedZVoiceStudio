@@ -591,7 +591,21 @@ class LiveEngine(QObject):
 
     @Slot(str)
     def cancelDownload(self, request: str) -> None:
+        """Отменить загрузку и сразу выйти из состояния «Загрузка».
+
+        Раньше карточка оставалась в CONNECTING/DOWNLOADING до события
+        движка; если процесс уже завершился, «Отменить» ничего не делала
+        и модель вечно выглядела скачивающейся.
+        """
         self._send_cmd({"cmd": "model_cancel", "request": request})
+        item = self._downloads.get(request)
+        if item and item.get("state") in ("CONNECTING", "DOWNLOADING",
+                                          "INSTALLING"):
+            updated = dict(item)
+            updated.update({"state": "CANCELLED", "percent": 0,
+                            "message": "отменено пользователем"})
+            self._downloads[request] = updated
+            self.downloadsChanged.emit()
 
     @Slot(str, str)
     def cancelSetupDownload(self, tts_id: str, lang: str) -> None:
@@ -607,6 +621,10 @@ class LiveEngine(QObject):
     @Slot(str)
     def removeModel(self, model_id: str) -> None:
         if model_id:
+            # После удаления карточка больше не должна показывать прогресс
+            # прежней загрузки.
+            self._downloads.pop(model_id, None)
+            self.downloadsChanged.emit()
             self._send_cmd({"cmd": "model_remove", "id": model_id})
 
     @Slot(str)
@@ -2610,8 +2628,16 @@ class LiveEngine(QObject):
                 self.errorMessage.emit(
                     f"проверка {name}: " + "; ".join(data.get("missing") or []))
         elif kind == "model_removed":
-            self.logLine.emit(f"модель удалена: {data.get('id')} "
-                              f"({data.get('size_mb', 0)} МБ)")
+            if data.get("ok") is False:
+                message = str(data.get("error") or "модель не удалена")
+                self._download_error = message
+                self.errorMessage.emit(message)
+                self.logLine.emit(message)
+            else:
+                self.logLine.emit(f"модель удалена: {data.get('id')} "
+                                  f"({data.get('size_mb', 0)} МБ)")
+            self._downloads.pop(str(data.get("id") or ""), None)
+            self.downloadsChanged.emit()
             self.requestCatalog()
             self.requestPacks()
         elif kind == "model_selected":
@@ -2782,6 +2808,13 @@ class LiveEngine(QObject):
             for model_id, item in list(self._downloads.items()):
                 if item.get("state") == "CONNECTING":
                     self._downloads.pop(model_id, None)
+            if state == "CANCELLED":
+                for model_id, item in list(self._downloads.items()):
+                    if item.get("state") in ("DOWNLOADING", "INSTALLING"):
+                        updated = dict(item)
+                        updated.update({"state": "CANCELLED", "percent": 0,
+                                        "message": "отменено"})
+                        self._downloads[model_id] = updated
             if state == "ERROR" and not self._download_error:
                 self._download_error = "загрузка не завершилась"
                 self.errorMessage.emit(self._download_error)
@@ -2791,7 +2824,7 @@ class LiveEngine(QObject):
         model_id = str(data.get("id", "") or "")
         request = str(data.get("request", "") or model_id)
         state = str(data.get("state", "") or "")
-        self._downloads[model_id] = {
+        entry = {
             "id": model_id, "request": request, "state": state,
             "percent": int(data.get("percent", 0) or 0),
             "mb": float(data.get("mb", 0) or 0),
@@ -2799,6 +2832,14 @@ class LiveEngine(QObject):
             "label": str(data.get("label", "") or ""),
             "message": str(data.get("message", "") or ""),
         }
+        # У TTS id в каталоге — движок ("xtts"), а движок шлёт события
+        # по repo ("coqui/XTTS-v2"). Раньше событие создавало вторую,
+        # никому не видимую запись: карточка висела в «Подключении».
+        keys = {model_id}
+        if request and request != model_id and request in self._downloads:
+            keys.add(request)
+        for key in keys:
+            self._downloads[key] = dict(entry, id=key)
         # Учёт прогресса всей загрузки: закрытая модель даёт 100%, текущая —
         # свой процент. Так полоса не откатывается на следующей модели.
         if state == "READY":
@@ -2808,19 +2849,23 @@ class LiveEngine(QObject):
         elif state in ("DOWNLOADING", "INSTALLING"):
             self._dl_seen[model_id] = int(data.get("percent", 0) or 0)
         self.downloadsChanged.emit()
-        if state in ("READY", "ERROR", "CANCELLED"):
-            if state == "READY":
-                self.logLine.emit(f"модель установлена: {model_id}")
-                self.requestCatalog()
-                self.requestPacks()
-            elif state == "ERROR":
-                self._download_error = (
-                    f"загрузка {model_id}: "
-                    f"{self._downloads[model_id]['message']}")
-                self.errorMessage.emit(self._download_error)
-            else:
-                self.logLine.emit(f"загрузка {model_id} отменена")
-            self._downloads.pop(model_id, None)
+        if state == "READY":
+            self.logLine.emit(f"модель установлена: {model_id}")
+            self.requestCatalog()
+            self.requestPacks()
+            for key in keys:
+                self._downloads.pop(key, None)
+            self.downloadsChanged.emit()
+        elif state == "CANCELLED":
+            # Состояние остаётся видимым, чтобы в карточке было «Отменено»
+            # и кнопка повторной загрузки, а не пустой прогресс.
+            self.logLine.emit(f"загрузка {model_id} отменена")
+        elif state == "ERROR":
+            self._download_error = (
+                f"загрузка {model_id}: "
+                f"{entry['message'] or 'неизвестная ошибка'}")
+            self.errorMessage.emit(self._download_error)
+            # Запись больше не «в процессе», но причина и Retry остаются.
             self.downloadsChanged.emit()
 
     def _apply_mode(self, data) -> None:
@@ -2912,6 +2957,16 @@ class LiveEngine(QObject):
             self._pack_downloads.pop(code, None)
             self.requestPacks()
             self.requestCatalog()
+        elif state == "CANCELLED":
+            # Отмена — не ошибка: карточка должна предложить «Скачать»/
+            # «Повторить», а не красную ошибку.
+            self._package_status = f"пакет {code}: загрузка отменена"
+            self.logLine.emit(self._package_status)
+            self._pack_downloads[code] = {
+                "state": "CANCELLED", "percent": 0, "mb": 0,
+                "expected_mb": float((self._pack_downloads.get(code) or {}).get(
+                    "expected_mb") or 0), "speed": 0, "model": "",
+                "message": "отменено", "at": now}
         else:
             self._package_status = f"пакет {code}: ошибка {msg}".strip()
             self._pack_downloads[code] = {
