@@ -212,3 +212,13 @@ Runtime-проверки движка (долгие, 20–60 с каждая) в
 | Reference Qwen не перезаписывает оригинал | `prepare_reference` пишет в `tts_ref/` | PASS |
 | Qwen на CPU/iGPU/RTX 3080 | нет устройств | UNVERIFIED / BLOCKED |
 | Полный PTT-конвейер с Qwen | нужен живой голос и второй человек | BLOCKED |
+
+## Setup / Update / Uninstall (2026-12-01)
+
+- `tests/test_setup_services.py`: manifest/checksum, повреждённый пакет,
+  clean install, detection, update с сохранением данных, откат при
+  несовпадении SHA, uninstall по умолчанию и с purge.
+- `tests/test_devices_clean.py`: дедуп устройств и перебор частот PTT.
+- `python tools/kit_smoke.py --kit <комплект>`: реальный Setup.exe —
+  check → clean install в путь с кириллицей → update → uninstall →
+  purge → повреждённый/отсутствующий payload.

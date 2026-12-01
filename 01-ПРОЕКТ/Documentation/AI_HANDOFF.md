@@ -635,6 +635,19 @@ SHA-256 `55d5c4e248db8ad735f33db827c2749b3f3286993e852a98bb975bbb207a01b5`.
   `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Setup-Beta.exe` `dc4791ac…639340`.
   Предыдущая сборка (`a31e052`) — в архиве; `engine` в архиве не тронут.
 
+### Состояние на 2026-12-01
+
+- Ветка `work/auraloom-rc3-owner-feedback-2026-11-30`, версия
+  `2026.11.30-rc3`. Новый комплект: `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-RC3/`
+  (Setup.exe + payload/app.zip + payload/engine.zip + manifest + checksums).
+- Setup: `python tools/build_kit.py --skip-setup` пересобирает payload,
+  `--skip-payload` — только Setup.exe; проверка комплекта —
+  `python tools/kit_smoke.py`.
+- Тесты: `PYTHONIOENCODING=utf-8 QT_QPA_PLATFORM=offscreen
+  C:/Python314/python.exe -m unittest discover -s tests -q` → 459 OK (1 skip).
+- Пользовательские данные: `%LOCALAPPDATA%\Auraloom\workspace`; Setup их
+  не трогает; удаление данных — только `--purge-data`/отдельная галочка.
+
 ### Политика хранения сборок (с 2026-11-30)
 
 - Постоянных каталогов сборок ровно два: актуальная —

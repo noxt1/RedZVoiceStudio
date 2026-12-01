@@ -1,5 +1,35 @@
 # Бета-установщик Auraloom
 
+## 2026-12-01: GUI Setup вместо SFX
+
+Старый `Auraloom-Setup-Beta.exe` был 7-Zip SFX: PE32-заглушка 7z.sfx и
+6,56 ГБ данных внутри одного PE. На втором ПК Windows отказалась его
+запускать; причина в отчёте не подтверждена, но формат (32-битная
+SFX-заглушка + гигантский единый файл) для x64-поставки не годится.
+
+Новый комплект:
+
+```
+Auraloom-Setup.exe        PyInstaller onefile, x64 GUI, без консоли
+payload/manifest.json     версия, размеры, SHA-256, подпись движка
+payload/app.zip           app/ (Auraloom.exe + _internal), ZIP64
+payload/engine.zip        engine/ (python + site-packages), ZIP64
+payload/checksums.sha256  SHA-256 архивов
+README-ТЕСТЕРУ.txt
+```
+
+Установщик (`tools/installer/`): `main.py`, `wizard.py`, `theme.py`,
+`pages/*`, `detection.py`, `payload.py`, `install.py`, `shortcuts.py`,
+`cli.py`. Detection — HKCU\Software\Auraloom + известные пути. Установка
+идёт в staging, затем атомарная замена `app/`; движок пропускается, если
+его подпись совпадает. Перед обновлением — backup `app/`; при ошибке —
+откат. `install.json` хранит версию, SHA EXE, подпись движка и путь данных.
+
+Сборка: `python tools/build_kit.py`; проверка: `python tools/kit_smoke.py`.
+Тихий режим: `--silent --target DIR [--update|--uninstall|--purge-data]`.
+
+### Старый SFX (история)
+
 ## Steam-бандл: движок лежит рядом с Auraloom.exe
 
 Steam-депот собирается двумя шагами; движок обязателен — без него на чистой

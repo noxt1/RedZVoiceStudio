@@ -121,3 +121,29 @@
 живой Windows-сессии не проверялись в этом проходе — только подмена
 `GlobalHotkeys`; физический аудиотракт и загрузка пакетов не проверялись.
 
+## 2026-12-01: комплект Setup/Update/Uninstall (коммит `e039470`)
+
+Собрано из HEAD `e039470`; в `app.zip` — новый EXE `65074f4b…ff17`, PYZ
+содержит `LiveEngine._capture_rates`, `tools/live_translate.py` — маршрут
+`[pipeline]` и пропуск `same_lang`.
+
+| Артефакт | Размер | SHA-256 |
+|---|---|---|
+| `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-RC3/Auraloom-Setup.exe` | 50 745 271 | `633d44d988a3340211e0aa0bc10fe87611fb44e277612b4840ea8442864bb6b5` |
+| `payload/app.zip` | 680 012 257 | `e2bb83f3adefed5257b0895912518c1c8e3ff064f9cd11822338f70e6cc14e10` |
+| `payload/engine.zip` | 5 874 220 325 | `f56cd9e8ee91f8e81d3fa2415f174c6e4163a8cf527af9fe4a6eef173a671b31` |
+| `payload/manifest.json` | 646 | `aa9cec235fb1e0f83401aa4ab02936e13cfa5b3fbafdb1219eb7cabb37a0e6cf` |
+| `Auraloom-RC3-Setup.zip` (комплект целиком) | 6 604 982 557 | `7a016e400de25f67b4f886e83f8e0efd699a2774b79056037d3c59c6d8b349d0` |
+
+Setup.exe: PE32+ (x64), Windows GUI subsystem (2) — без консольного окна.
+Тесты: 459 OK (skip 1). `tools/kit_smoke.py`: 15/15 PASS — check, clean
+install в путь с кириллицей, SHA установленного EXE, движок, update с
+сохранением данных, uninstall (данные сохранены), purge по явному флагу,
+повреждённый и отсутствующий payload. GUI offscreen загружается, скриншоты
+`shots/setup_welcome.png`/`setup_detect.png`; кириллица в offscreen не
+рисуется (нет системных шрифтов в плагине) — на живом экране UNVERIFIED.
+
+Ограничения: реальные аудиоустройства и второй Windows-PC недоступны;
+sample-rate fallback проверен unit-тестом, не физически; модели и их
+скачивание в этом спринте не переделывались.
+

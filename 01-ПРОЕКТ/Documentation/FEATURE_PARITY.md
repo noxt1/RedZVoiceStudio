@@ -214,3 +214,8 @@
 | Немецкий не попадает в исходящие языки | AppState | `test_german_not_in_outgoing_targets` | PASS |
 | Тёмный трек прокрутки Voice Studio | VoicesPage.qml | qmllint + скриншот | PASS |
 | Шумоподавление | — | отчёт + стенд | UNVERIFIED/BLOCKED (нет записей и устройств) |
+| GUI-установщик Auraloom | Setup.exe | `tools/installer/wizard.py` + `pages/` | detection → options → location → progress → finish | PASS (offscreen + clean install) |
+| Обновление без потери данных | Setup → «Обновить» | `services/install.py` (backup, staging, rollback) | SHA-проверка, backup, откат при ошибке | PASS (локальный прогон) |
+| Удаление с сохранением данных | Setup → «Удалить» | `install.uninstall` | по умолчанию данные остаются | PASS |
+| PTT: неподдерживаемая частота | PTT | `LiveEngine._open_input` | перебор частот, ошибка+повтор | PASS (unit) / UNVERIFIED (устройство) |
+| Список устройств | Настройки | `hotkeys.list_devices` | дедуп host API, чистые имена | PASS (unit) |
