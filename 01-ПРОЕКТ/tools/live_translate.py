@@ -353,6 +353,51 @@ def _model_installed(name) -> bool:
         return False
 
 
+def _cyrillic_ratio(text: str) -> float:
+    """Доля кириллицы среди букв (для защиты от русского TTS во входящем)."""
+    letters = [ch for ch in (text or "") if ch.isalpha()]
+    if not letters:
+        return 0.0
+    cyr = [ch for ch in letters if "\u0400" <= ch <= "\u04ff"]
+    return len(cyr) / float(len(letters))
+
+
+def _text_similarity(a: str, b: str) -> float:
+    """Похожесть двух реплик без пунктуации и регистра."""
+    import difflib
+    import re
+
+    def norm(t: str) -> str:
+        return " ".join(re.sub(r"[^\w\s]", " ", (t or "").lower()).split())
+    na, nb = norm(a), norm(b)
+    if not na or not nb:
+        return 0.0
+    if na == nb:
+        return 1.0
+    return difflib.SequenceMatcher(None, na, nb).ratio()
+
+
+def _chain_ok(chain) -> bool:
+    """Цепочка состоит из настоящих токенизатора и модели.
+
+    Превращает невнятный «'bool' object is not callable» в понятную
+    причину и позволяет один раз перезагрузить модели.
+    """
+    if chain is None:
+        return False
+    # Пустая цепочка — не повреждение, а отсутствие маршрута: её
+    # обрабатывает вызывающий код.
+    for spec in chain:
+        if not isinstance(spec, (tuple, list)) or len(spec) < 2:
+            return False
+        for obj in (spec[0], spec[1]):
+            # Именно bool в паре давал «'bool' object is not callable»:
+            # в цепочке оказалось булево значение вместо модели.
+            if obj is None or isinstance(obj, bool):
+                return False
+    return True
+
+
 def _chain_name(item) -> str:
     """Имя модели из элемента цепочки (строка или (имя, target-токен))."""
     return item[0] if isinstance(item, (list, tuple)) else item
@@ -962,6 +1007,12 @@ class Engine:
         # Последнее, что мы САМИ сказали в игру — по нему отсекаем
         # собственный голос, попавший в перехват из наушников.
         self.last_spoken: list[str] = []
+        # Последняя фраза, распознанная из МИКРОФОНА. Если она вернётся
+        # в захвате (loopback), входящий канал её не переводит.
+        self._last_out_src: tuple[str, float] = ("", 0.0)
+        # Полная трассировка сбоя перевода пишется один раз за процесс:
+        # без неё «'bool' object is not callable» нечем локализовать.
+        self._chain_trace_logged = False
 
     # ---------- загрузка ----------
     def missing_for_load(self) -> list[str]:
@@ -2029,6 +2080,24 @@ class Engine:
     def _mt_reverse(self, src: str, dst: str = "ru") -> list[tuple]:
         return self._mt_between(src, dst)
 
+    def _checked_chain(self, key: str, loader) -> list[tuple]:
+        """Цепочка перевода или одна повторная загрузка, если она битая.
+
+        В RC3 перевод падал с «'bool' object is not callable» — такая
+        ошибка возможна, только если в паре (токенизатор, модель) лежит
+        не объект модели. Вместо молчаливого пустого ответа — явная
+        причина в логе и перезагрузка из кэша.
+        """
+        chain = loader()
+        if _chain_ok(chain):
+            return chain
+        log(f"[engine] цепочка перевода {key} повреждена — перезагружаю")
+        self._mt_cache.pop(key, None)
+        chain = loader()
+        if not _chain_ok(chain):
+            raise ChainAlignmentError(f"цепочка перевода {key} не загрузилась")
+        return chain
+
     def _load_chain(self, key: str, names: list) -> list[tuple]:
         """Загрузить (и закэшировать) цепочку моделей перевода.
 
@@ -2511,6 +2580,13 @@ class Engine:
                             f"перевод, шаг {step_i}: {reason}") from exc
                     log(f"[engine] перевод, шаг {step_i}, строки "
                         f"{live[0][0]}–{live[-1][0]}: {reason}")
+                    if not getattr(self, "_chain_trace_logged", False):
+                        # Один раз за процесс: точные кадры для отчёта
+                        # тестера без разрастания лога.
+                        self._chain_trace_logged = True
+                        import traceback
+                        log("[engine] трассировка сбоя перевода:\n"
+                            + traceback.format_exc())
                     for idx, _ in live:
                         failures.append((idx, reason))
                     continue
@@ -2552,7 +2628,16 @@ class Engine:
                 "reason": str(meta.get("reason", "")),
             }
             return text
-        chain = self._mt_for(self.lang)
+        try:
+            chain = self._checked_chain(f"chain:{self.lang}",
+                                        lambda: self._mt_for(self.lang))
+        except Exception as exc:  # noqa: BLE001
+            # Причина в лог и в пометку реплики; следующие сегменты
+            # продолжают работать.
+            reason = f"{type(exc).__name__}: {exc}"
+            log(f"[engine] перевод не запущен: {reason}")
+            self._reset_partial(reason)
+            return ""
         # Термины защищаем на всей реплике до нарезки: метки не должны
         # разъехаться по фрагментам.
         g = self._glossary()
@@ -2628,7 +2713,13 @@ class Engine:
         hit = self._cache_get(key)
         if hit is not None:
             return hit[0]
-        chain = self._mt_between(src, dst)
+        try:
+            chain = self._checked_chain(f"rev:{src}:{dst}",
+                                        lambda: self._mt_between(src, dst))
+        except Exception as exc:  # noqa: BLE001
+            log(f"[engine] входящий перевод не запущен: "
+                f"{type(exc).__name__}: {exc}")
+            return ""
         if not chain:
             return ""
         try:
@@ -2798,6 +2889,10 @@ class Engine:
         if is_hallucination(text):
             log(f"[engine] отброшено как галлюцинация: {text!r}")
             return ""
+        # Запоминаем свою же фразу: если она вернётся в захвате (loopback
+        # игры/микрофона), входящий перевод не должен её озвучивать.
+        if text:
+            self._last_out_src = (text, time.time())
         return text
 
     # ---------- перехват речи других игроков ----------
@@ -2975,13 +3070,15 @@ class Engine:
                     continue
                 self._last_translated = key
                 target = self.incoming_lang or "ru"
-                if (lang or "").lower() == target.lower():
-                    # Собеседник уже говорит на языке вывода (или перехвачена
-                    # наша же русская речь): переводить нечего, и озвучивать
-                    # её в наушники нельзя — это и был русский «входящий».
-                    self._peer_skip("same_lang", f"{lang}->{target}")
-                    log(f"[engine] перехват {lang}->{target}: язык совпадает, "
-                        "озвучка не нужна")
+                echo = self._peer_echo_reason(text, lang, target)
+                if echo:
+                    # Язык уже совпадает, фраза — своя русская речь или
+                    # только что распознанный собственный текст: переводить
+                    # и озвучивать нечего (это и была петля «русский в
+                    # наушники»).
+                    self._peer_skip(echo, f"{lang}->{target}")
+                    log(f"[engine] перехват {lang}->{target}: {echo} — "
+                        "перевод и озвучка не нужны")
                     continue
                 if not self.route_available(lang, target):
                     # Если пользователь разрешил автоскачивание — скачиваем
@@ -3026,6 +3123,29 @@ class Engine:
                       "cancelled": self.cancelled})
             except Exception as exc:  # noqa: BLE001
                 log(f"[engine] перехват не удался: {type(exc).__name__}: {exc}")
+
+    def _peer_echo_reason(self, text: str, lang: str,
+                          target: str = "ru") -> str:
+        """Почему входящую фразу нельзя переводить/озвучивать (пусто — можно).
+
+        Порядок проверок закрывает три случая из реального лога RC3:
+        язык совпал с языком вывода; в захват попала наша же русская речь
+        (loopback микрофона/игры); это текст, который ASR только что выдал
+        для исходящего канала.
+        """
+        lang = (lang or "").lower().strip()
+        target = (target or "ru").lower().strip()
+        if lang and lang == target:
+            return "same_lang"
+        prev = getattr(self, "_last_out_src", None)
+        if prev:
+            prev_text, prev_ts = prev
+            if (time.time() - prev_ts <= 10.0
+                    and _text_similarity(prev_text, text) >= 0.8):
+                return "own_speech"
+        if target == "ru" and _cyrillic_ratio(text) >= 0.6:
+            return "own_russian"
+        return ""
 
     def _is_own_voice(self, text: str) -> bool:
         """Похоже ли это на нашу собственную озвучку?
