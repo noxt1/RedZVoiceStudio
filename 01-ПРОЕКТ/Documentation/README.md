@@ -1,12 +1,17 @@
 # Auraloom — документация
 
 Единая точка входа в документацию проекта. Актуальное состояние на
-**2026-11-24** (ребрендинг Auraloom) сводит **`AI_HANDOFF.md`** — его читают
-первым после этого файла. Аудит дельты 19.11 — `AUDIT_2026-11-19.md`,
-подробности по дефектам — `MANUAL_RESULTS.md`, смена 18.11 —
-`HANDOFF_2026-11-18.md` (каноничный чеклист — `MANUAL_TEST.md`, но он
-частично устарел: хоткей, стартовые настройки и срок хранения истории
-(теперь 3 дня) — сверяйся с ROADMAP и MANUAL_RESULTS).
+**2026-12-01** сводят два документа: **`AI_HANDOFF.md`** (состояние и
+архитектура) и **`AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md`**
+(технический и лицензионный аудит с доказательствами).
+
+Правила работы агентов и людей — в корневом [AGENTS.md](../../AGENTS.md).
+Лицензии и готовность к коммерческому выпуску — каталог
+[LEGAL/](LEGAL/README.md). Каноничный чеклист ручной проверки —
+`MANUAL_TEST.md`; он частично устарел (хоткей, стартовые настройки, срок
+хранения истории — 3 дня), сверяйся с ROADMAP и `MANUAL_RESULTS.md`.
+Документы, которые больше не описывают текущее состояние, перенесены в
+`ARCHIVE/` (см. `ARCHIVE/README.md`).
 
 ## Назначение проекта
 
@@ -45,9 +50,12 @@ PySide6 + QML (GUI, app/qtapp)  ──►  app/*.py (ядро, аудио, хо�
 | [TTS_ENGINES.md](TTS_ENGINES.md) | XTTS-v2 и Qwen3-TTS: контракт, лицензии, reference, замеры, ограничения |
 | [FEATURE_PARITY.md](FEATURE_PARITY.md) | **обязательный**: Legacy ↔ новый UI, что перенесено, что нет |
 | [ROADMAP.md](ROADMAP.md) | поэтапный план с ID, приоритетами и критериями закрытия (сверен с кодом 19.11) |
+| [AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md) | **главный документ аудита 01.12**: технический и лицензионный разбор, доказательства, блокеры, план действий |
+| [LEGAL/README.md](LEGAL/README.md) | **лицензионный досье**: модели, зависимости, Qt, VB-CABLE, Steam, SBOM, журнал решений |
+| [REPOSITORY_TREE.md](REPOSITORY_TREE.md) | полное дерево репозитория с назначением каталогов |
 | [AUDIT_2026-11-19.md](AUDIT_2026-11-19.md) | сводный аудит дельты: состояние, сверка с GitHub, проверки, ограничения |
-| [AUDIT_LEGACY_2026-11-22.md](AUDIT_LEGACY_2026-11-22.md) | ревизия Legacy: аудиопуть, громкости, почему в Discord тишина (исторический) |
-| [HANDOFF_2026-11-18.md](HANDOFF_2026-11-18.md) | передача смены 18.11: что менялось и что осталось |
+| [../AUDIT.md](../AUDIT.md) | первый технический аудит (исторический, оставлен для контекста) |
+| [ARCHIVE/README.md](ARCHIVE/README.md) | архив: `HANDOFF_2026-11-18.md`, `AUDIT_LEGACY_2026-11-22.md`, `RC2_BUILD_REPORT.md` |
 | [MANUAL_RESULTS.md](MANUAL_RESULTS.md) | фактическое прохождение ручных сценариев по разделам |
 | [QA_TEST_BUILD.md](QA_TEST_BUILD.md) | чек-лист тест-сборки для тестировщиков: сбор голоса, reference, клон чужого голоса |
 | [TEST_PLAN.md](TEST_PLAN.md) | уровни проверок A–E, команды, фактические результаты |
@@ -80,9 +88,12 @@ Auraloom/                    # корень проекта
 │   ├── hotkeys.py           # глобальные хоткеи (RegisterHotKey)
 │   ├── translate.py         # текстовый перевод (fallback)
 │   ├── ui/                  # Legacy Tk-интерфейс (3 и 6 вкладок)
-│   └── auraloom.spec  # PyInstaller onefile
+│   ├── auraloom_qa.spec     # PyInstaller ONEDIR — основная сборка (qa + steam)
+│   ├── auraloom.spec        # PyInstaller, устаревшая точка сборки
+│   └── qt_license_policy    # см. tools/qt_modules.py: какие Qt-модули можно
+│                            # ставить в бандл (GPLv3-only вырезаются)
 ├── tools/                   # CLI: движок перевода, озвучка, проверки, сборка
-├── tests/                   # unittest (127 тестов)
+├── tests/                   # unittest (503 теста, 1 пропущен)
 ├── voices/ player/ html/ sounds/ out/   # ресурсы озвучки и плеера
 ├── lines.json               # 33 фразы: es/ru/en/ow/it, категории, клавиши
 ├── dist/Auraloom.exe          # собранное приложение (onefile)

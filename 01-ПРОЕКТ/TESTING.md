@@ -1,7 +1,7 @@
 # Инструкция по ручному тестированию Auraloom Voice Studio (историческая, Legacy Tk)
 
 > Для актуального Qt/QML UI используй `Documentation/MANUAL_RESULTS.md`
-> и `Documentation/HANDOFF_2026-11-18.md`. Ниже — только Legacy `--ui-old`.
+> и `Documentation/ARCHIVE/HANDOFF_2026-11-18.md` (архив). Ниже — только Legacy `--ui-old`.
 
 Для запуска всех команд открыть PowerShell в папке проекта:
 ```
