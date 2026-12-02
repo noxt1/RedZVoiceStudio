@@ -20,6 +20,7 @@ huggingface.co/api/models, 2026-11-16). Если пары нет напряму�
 
 from __future__ import annotations
 
+import json
 import os
 
 try:
@@ -96,6 +97,48 @@ PIVOT = "en"
 # Снапшот opus-mt содержит и pytorch_model.bin, и tf_model.h5 (~295 МБ
 # каждый). Это реальный объём загрузки, поэтому и показываем его.
 MT_REPO_SIZE_MB = 600
+
+# Лицензия — свойство КОНКРЕТНОЙ модели, а не семейства opus-mt.
+# Раньше здесь стояло одно значение «CC-BY-4.0» на все пары; проверка карточек
+# на Hugging Face (2026-12-01) показала, что это неверно: CC-BY-4.0 только у
+# opus-mt-en-de, opus-mt-ru-en и opus-mt-zh-en, остальные 49 пар — Apache-2.0.
+# Фактические лицензии лежат в `tools/mt_licenses.json` вместе с commit SHA,
+# чтобы каждую можно было перепроверить, не заходя в код.
+MT_LICENSE_FILE = "mt_licenses.json"
+MT_LICENSE_UNKNOWN = "UNVERIFIED"
+
+
+def _load_mt_licenses() -> dict[str, dict]:
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        MT_LICENSE_FILE)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        models = data.get("models")
+        return models if isinstance(models, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+_MT_LICENSES = _load_mt_licenses()
+
+
+def mt_license(repo: str) -> str:
+    """Лицензия весов конкретной модели перевода.
+
+    Возвращает «Apache-2.0» / «CC-BY-4.0» для проверенных репозиториев и
+    `MT_LICENSE_UNKNOWN` для всех остальных: неизвестное не выдаём за
+    разрешённое и не наследуем лицензию соседней модели.
+    """
+    info = _MT_LICENSES.get(repo) or {}
+    value = str(info.get("license") or "").strip()
+    if not value or value.lower() in ("other", "unknown"):
+        return MT_LICENSE_UNKNOWN
+    if value.lower() == "apache-2.0":
+        return "Apache-2.0"
+    if value.lower() == "cc-by-4.0":
+        return "CC-BY-4.0"
+    return value
 ASR_SIZES_MB = {
     "mobiuslabsgmbh/faster-whisper-large-v3-turbo": 390,
     "Systran/faster-whisper-small": 480,
@@ -268,7 +311,7 @@ def mt_models() -> list[dict]:
                            f"{LANG_TITLES[dst].lower()}.",
             "direction": f"{src}->{dst}",
             "languages": [src, dst],
-            "license": "CC-BY-4.0",
+            "license": mt_license(repo),
             "size_mb": MT_REPO_SIZE_MB,
             "ram_mb": 700,
             "vram_mb": 0,
