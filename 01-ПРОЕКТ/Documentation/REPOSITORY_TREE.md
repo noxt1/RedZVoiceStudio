@@ -1,6 +1,6 @@
 # Полное дерево репозитория
 
-Сгенерировано `tools/repo_tree.py` по `git ls-files` (ветка `chore/repo-structure-2026-12-01`, файлов: 529).
+Сгенерировано `tools/repo_tree.py` по `git ls-files` (ветка `chore/repo-structure-2026-12-01`, файлов: 534).
 Не отслеживаемые Git артефакты (сборки, движок, комплекты, модели) в
 дерево не входят — их состав описан отдельной таблицей.
 
@@ -125,6 +125,11 @@
     TTS_ENGINES.md
     UI_REDESIGN.md
 
+01-ПРОЕКТ/LICENSES/
+    GPL-3.0.txt
+    LGPL-3.0.txt
+    README.md
+
 01-ПРОЕКТ/app/
     acoustic.py
     audiodev.py
@@ -182,6 +187,7 @@
     test_denoise.py
     test_denoise_bench.py
     test_devices_clean.py
+    test_distribution_gate.py
     test_duck_states.py
     test_history_store.py
     test_hotkeys_pref.py
@@ -234,6 +240,7 @@
     check_bridge.py
     check_cable_installed.py
     check_cable_sources.py
+    check_distribution.py
     check_encoding.py
     check_engine_licenses.py
     check_join_window.py

@@ -9,8 +9,10 @@
 - Обязательный порядок: `README.md` → этот файл → `FEATURE_PARITY.md` →
   `ARCHITECTURE.md` → `ROADMAP.md`.
 
-> **Обновление 2026-12-01:** технический и лицензионный аудит, блокеры
-> коммерческого выпуска и план действий — в
+> **Обновление 2026-12-02:** итоговое состояние аудита (проверенный SHA, что
+> исправлено, результаты сборки и тестов, что осталось) — в
+> [`AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md`](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md).
+> Доказательства по каждому пункту — в
 > [`AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md`](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md).
 > Лицензии (модели, Qt, VB-CABLE, Steam, SBOM) — [`LEGAL/README.md`](LEGAL/README.md).
 > Факты этого файла, противоречащие аудиту (лицензия opus-mt, отсутствие
