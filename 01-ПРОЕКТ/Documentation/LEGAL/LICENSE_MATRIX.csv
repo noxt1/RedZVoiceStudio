@@ -1,0 +1,218 @@
+component,kind,version,license,status,obligations,source
+Python,app-package,3.14,PSF-2.0,VERIFIED,уведомление PSF,pypi
+PySide6,app-package,6.12.0,LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,VERIFIED_WITH_OBLIGATIONS,"LGPLv3: тексты лицензий, уведомление, исходники Qt 6.12, заменяемые DLL",pypi
+shiboken6,app-package,6.12.0,LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only,VERIFIED_WITH_OBLIGATIONS,входит в комплект Qt,pypi
+PyInstaller,app-package,6.22.3,GPL-2.0-or-later WITH exception for building proprietary applications,VERIFIED_WITH_OBLIGATIONS,исключение покрывает bootloader в EXE,pypi
+PyAudioWPatch,app-package,0.2.12.9,Apache-2.0,VERIFIED,уведомление,pypi
+numpy,app-package,2.5.x,BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0,VERIFIED,уведомления,pypi
+soundfile,app-package,0.14.0,BSD-3-Clause,VERIFIED,libsndfile внутри — LGPL-2.1-or-later,pypi
+sounddevice,app-package,0.5.6,MIT,VERIFIED,PortAudio внутри — MIT,pypi
+Pillow,app-package,12.3.0,MIT-CMU,VERIFIED,уведомление,pypi
+Tcl/Tk,app-package,8.6,Tcl/Tk license,VERIFIED,уведомление,pypi
+mobiuslabsgmbh/faster-whisper-large-v3-turbo,ASR,,MIT,VERIFIED,уведомление MIT,https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo
+Systran/faster-whisper-small,ASR,,MIT,VERIFIED,уведомление MIT,https://huggingface.co/Systran/faster-whisper-small
+Zyphra/ZONOS3-Mini-hf,TTS,,Apache-2.0,VERIFIED,уведомление Apache-2.0 + NOTICE,https://huggingface.co/Zyphra/ZONOS3-Mini-hf
+Zyphra/ZONOS3-Mini,TTS,,Apache-2.0,VERIFIED,уведомление Apache-2.0,https://huggingface.co/Zyphra/ZONOS3-Mini
+Qwen/Qwen3-TTS-12Hz-0.6B-Base,TTS,,Apache-2.0,VERIFIED,уведомление Apache-2.0,https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
+Qwen/Qwen3-TTS-12Hz-1.7B-Base,TTS,,Apache-2.0,VERIFIED,уведомление Apache-2.0,https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
+Qwen/Qwen3-TTS-Tokenizer-12Hz,TTS tokenizer,,Apache-2.0,VERIFIED,уведомление Apache-2.0,https://huggingface.co/Qwen/Qwen3-TTS-Tokenizer-12Hz
+OpenMOSS-Team/MOSS-TTS-Realtime,TTS,,Apache-2.0,VERIFIED,уведомление Apache-2.0,https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Realtime
+OpenMOSS-Team/MOSS-Audio-Tokenizer,TTS codec,,Apache-2.0,VERIFIED,уведомление Apache-2.0,https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer
+OpenMOSS/MOSS-TTS,TTS runtime,,Apache-2.0,VERIFIED,уведомление Apache-2.0,https://huggingface.co/OpenMOSS/MOSS-TTS
+tts-hub/XTTS-v2,TTS,,Coqui Public Model License (CPML),BLOCKED,некоммерческая лицензия: нужно письменное разрешение Coqui,https://huggingface.co/tts-hub/XTTS-v2
+speechbrain/spkrec-ecapa-voxceleb,speaker encoder,,Apache-2.0,NOT_APPLICABLE,"только инструмент, в поставку не входит",https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb
+rhasspy/piper-voices es_MX-claude-high,voice prompts,,UNVERIFIED,UNVERIFIED,лицензия датасета не заявлена; заменить подсказки,https://huggingface.co/rhasspy/piper-voices es_MX-claude-high
+absl_py,engine-package,2.5.1,Apache-2.0,VERIFIED,,pypi (METADATA)
+accelerate,engine-package,1.12.0,Apache,VERIFIED,,pypi (METADATA)
+aiohappyeyeballs,engine-package,2.7.1,PSF-2.0,VERIFIED,,pypi (METADATA)
+aiohttp,engine-package,3.14.5,Apache-2.0 AND MIT,VERIFIED,,pypi (METADATA)
+aiosignal,engine-package,1.4.0,Apache 2.0,VERIFIED,,pypi (METADATA)
+annotated_doc,engine-package,0.0.6,MIT,VERIFIED,,pypi (METADATA)
+annotated_types,engine-package,0.8.0,MIT,VERIFIED,,pypi (METADATA)
+anyascii,engine-package,0.3.3,ISC License (ISCL),VERIFIED,,pypi (METADATA)
+anyio,engine-package,4.16.0,MIT,VERIFIED,,pypi (METADATA)
+attrs,engine-package,26.1.0,MIT,VERIFIED,,pypi (METADATA)
+av,engine-package,19.0.2,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+brotli,engine-package,1.2.1,MIT,VERIFIED,,pypi (METADATA)
+certifi,engine-package,2026.10.23,MPL-2.0,VERIFIED_WITH_OBLIGATIONS,MPL-2.0: уведомление,pypi (METADATA)
+cffi,engine-package,2.1.1,MIT-0,VERIFIED,,pypi (METADATA)
+charset_normalizer,engine-package,3.5.2,MIT,VERIFIED,,pypi (METADATA)
+click,engine-package,8.5.1,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+cloudpickle,engine-package,3.1.2,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+colorama,engine-package,0.4.6,BSD License,VERIFIED,,pypi (METADATA)
+contourpy,engine-package,1.4.0,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+coqpit_config,engine-package,0.2.5,MIT,VERIFIED,,pypi (METADATA)
+coqui_tts,engine-package,0.28.0,MPL-2.0,VERIFIED_WITH_OBLIGATIONS,MPL-2.0: уведомление + исходники пакета,pypi (METADATA)
+coqui_tts_trainer,engine-package,0.4.0,Apache-2.0,VERIFIED,,pypi (METADATA)
+ctranslate2,engine-package,4.8.5,MIT,VERIFIED,,pypi (METADATA)
+cycler,engine-package,0.12.1,"Copyright (c) 2015, matplotlib project",UNVERIFIED,лицензия не читается из метаданных,pypi (METADATA)
+decorator,engine-package,5.3.1,BSD-2-Clause,VERIFIED,,pypi (METADATA)
+docopt,engine-package,0.6.2,MIT,VERIFIED,,pypi (METADATA)
+einops,engine-package,0.8.2,MIT,VERIFIED,,pypi (METADATA)
+fastapi,engine-package,0.165.0,MIT,VERIFIED,,pypi (METADATA)
+faster_whisper,engine-package,1.2.1,MIT,VERIFIED,,pypi (METADATA)
+filelock,engine-package,4.2.4,MIT,VERIFIED,,pypi (METADATA)
+flatbuffers,engine-package,25.12.19,Apache 2.0,VERIFIED,,pypi (METADATA)
+fonttools,engine-package,4.68.0,MIT,VERIFIED,,pypi (METADATA)
+frozenlist,engine-package,1.8.0,Apache-2.0,VERIFIED,,pypi (METADATA)
+fsspec,engine-package,2026.9.0,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+gradio,engine-package,6.17.3,Apache-2.0,VERIFIED,,pypi (METADATA)
+gradio_client,engine-package,2.5.0,Apache-2.0,VERIFIED,,pypi (METADATA)
+groovy,engine-package,0.1.2,MIT License,VERIFIED,,pypi (METADATA)
+grpcio,engine-package,1.85.1,Apache-2.0,VERIFIED,,pypi (METADATA)
+h11,engine-package,0.16.0,MIT,VERIFIED,,pypi (METADATA)
+hf_gradio,engine-package,0.4.1,MIT,VERIFIED,,pypi (METADATA)
+hf_xet,engine-package,1.8.0,Apache-2.0,VERIFIED,,pypi (METADATA)
+httpcore,engine-package,1.0.9,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+httpcore2,engine-package,2.16.0,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+httpx,engine-package,0.28.1,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+httpx2,engine-package,2.16.0,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+huggingface_hub,engine-package,0.36.2,Apache,VERIFIED,,pypi (METADATA)
+hyperpyyaml,engine-package,1.2.3,Apache Software License,VERIFIED,,pypi (METADATA)
+idna,engine-package,3.20,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+inflect,engine-package,7.6.0,MIT,VERIFIED,,pypi (METADATA)
+jaraco_functools,engine-package,4.6.0,MIT,VERIFIED,,pypi (METADATA)
+jinja2,engine-package,3.1.6,BSD License,VERIFIED,,pypi (METADATA)
+joblib,engine-package,1.6.0,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+kiwisolver,engine-package,1.5.1,=========================,UNVERIFIED,лицензия не читается из метаданных,pypi (METADATA)
+ko_speech_tools,engine-package,0.1.1,Apache-2.0,VERIFIED,,pypi (METADATA)
+lameenc,engine-package,1.9.0,LGPL-3.0-or-later,VERIFIED_WITH_OBLIGATIONS,LGPL-3.0-or-later: уведомление,pypi (METADATA)
+lazy_loader,engine-package,0.6,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+librosa,engine-package,1.0.0,ISC,VERIFIED,,pypi (METADATA)
+llvmlite,engine-package,0.50.0,BSD-2-Clause AND Apache-2.0 WITH LLVM-exception,VERIFIED,,pypi (METADATA)
+markdown,engine-package,3.11.3,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+markdown_it_py,engine-package,4.3.0,MIT License,VERIFIED,,pypi (METADATA)
+markupsafe,engine-package,3.0.3,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+matplotlib,engine-package,3.11.2,License agreement for matplotlib versions 1.3.0 and later,UNVERIFIED,лицензия не читается из метаданных,pypi (METADATA)
+mdurl,engine-package,0.1.2,MIT License,VERIFIED,,pypi (METADATA)
+monotonic_alignment_search,engine-package,0.2.2,MIT,VERIFIED,,pypi (METADATA)
+more_itertools,engine-package,11.2.1,MIT,VERIFIED,,pypi (METADATA)
+mpmath,engine-package,1.3.0,BSD,VERIFIED,,pypi (METADATA)
+msgpack,engine-package,1.2.4,Apache-2.0,VERIFIED,,pypi (METADATA)
+multidict,engine-package,7.2.1,Apache-2.0,VERIFIED,,pypi (METADATA)
+narwhals,engine-package,2.28.0,MIT,VERIFIED,,pypi (METADATA)
+networkx,engine-package,3.7,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+num2words,engine-package,0.5.14,LGPL,VERIFIED_WITH_OBLIGATIONS,LGPL: уведомление,pypi (METADATA)
+numba,engine-package,0.68.1,BSD,VERIFIED,,pypi (METADATA)
+numpy,engine-package,2.5.4,BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0,VERIFIED,,pypi (METADATA)
+onnxruntime,engine-package,1.31.1,MIT License,VERIFIED,,pypi (METADATA)
+opentelemetry_api,engine-package,1.45.2,Apache-2.0,VERIFIED,,pypi (METADATA)
+orjson,engine-package,3.13.0,MPL-2.0 AND (Apache-2.0 OR MIT),VERIFIED_WITH_OBLIGATIONS,MPL-2.0: уведомление,pypi (METADATA)
+packaging,engine-package,26.3,Apache-2.0 OR BSD-2-Clause,VERIFIED,,pypi (METADATA)
+pandas,engine-package,3.1.1,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+pathvalidate,engine-package,3.3.1,MIT License,VERIFIED,,pypi (METADATA)
+pillow,engine-package,12.3.0,MIT-CMU,VERIFIED,,pypi (METADATA)
+pip,engine-package,26.3,MIT,VERIFIED,,pypi (METADATA)
+piper_tts,engine-package,1.8.0,GPL-3.0-or-later,BLOCKED,GPL-3.0-or-later: удалить из движка,pypi (METADATA)
+platformdirs,engine-package,4.14.5,MIT,VERIFIED,,pypi (METADATA)
+pooch,engine-package,1.9.0,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+propcache,engine-package,0.5.4,Apache-2.0,VERIFIED,,pypi (METADATA)
+protobuf,engine-package,7.36.2,3-Clause BSD License,VERIFIED,,pypi (METADATA)
+psutil,engine-package,7.2.2,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+pycparser,engine-package,3.12,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+pydantic,engine-package,2.14.3,MIT,VERIFIED,,pypi (METADATA)
+pydantic_core,engine-package,2.50.4,MIT,VERIFIED,,pypi (METADATA)
+pydub,engine-package,0.25.1,MIT,VERIFIED,,pypi (METADATA)
+pygments,engine-package,2.21.0,BSD-2-Clause,VERIFIED,,pypi (METADATA)
+pyparsing,engine-package,3.3.3,MIT,VERIFIED,,pypi (METADATA)
+pysbd,engine-package,0.3.4,MIT,VERIFIED,,pypi (METADATA)
+python_dateutil,engine-package,4.0.0,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+python_multipart,engine-package,0.0.34,Apache-2.0,VERIFIED,,pypi (METADATA)
+pytz,engine-package,2026.6,MIT,VERIFIED,,pypi (METADATA)
+pyyaml,engine-package,6.0.3,MIT,VERIFIED,,pypi (METADATA)
+qwen_tts,engine-package,0.1.1,Apache-2.0,VERIFIED,,pypi (METADATA)
+regex,engine-package,2026.11.9,Apache-2.0 AND CNRI-Python,VERIFIED,,pypi (METADATA)
+requests,engine-package,2.34.2,Apache-2.0,VERIFIED,,pypi (METADATA)
+rich,engine-package,15.0.0,MIT,VERIFIED,,pypi (METADATA)
+ruamel_yaml,engine-package,0.18.17,MIT,VERIFIED,,pypi (METADATA)
+ruamel_yaml_clib,engine-package,0.2.15,MIT,VERIFIED,,pypi (METADATA)
+safehttpx,engine-package,0.1.7,MIT License,VERIFIED,,pypi (METADATA)
+safetensors,engine-package,0.8.0,Apache Software License,VERIFIED,,pypi (METADATA)
+scikit_learn,engine-package,1.9.1,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+scipy,engine-package,1.18.1,BSD License,VERIFIED,,pypi (METADATA)
+semantic_version,engine-package,2.10.0,BSD,VERIFIED,,pypi (METADATA)
+sentencepiece,engine-package,0.2.3,Apache-2.0,VERIFIED,,pypi (METADATA)
+setuptools,engine-package,78.1.0,MIT License,VERIFIED,,pypi (METADATA)
+shellingham,engine-package,1.5.4,ISC License,VERIFIED,,pypi (METADATA)
+six,engine-package,1.17.0,MIT,VERIFIED,,pypi (METADATA)
+soundcard,engine-package,0.4.6,BSD 3-clause,VERIFIED,,pypi (METADATA)
+sounddevice,engine-package,0.5.6,MIT,VERIFIED,,pypi (METADATA)
+soundfile,engine-package,0.14.0,BSD 3-Clause License,VERIFIED,,pypi (METADATA)
+sox,engine-package,1.5.0,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+soxr,engine-package,1.1.0,LGPL-2.1-or-later,VERIFIED_WITH_OBLIGATIONS,LGPL-2.1-or-later: уведомление,pypi (METADATA)
+speechbrain,engine-package,1.1.2,Apache-2.0,VERIFIED,,pypi (METADATA)
+starlette,engine-package,1.10.0,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+sympy,engine-package,1.14.0,BSD,VERIFIED,,pypi (METADATA)
+tensorboard,engine-package,2.21.0,Apache 2.0,VERIFIED,,pypi (METADATA)
+tensorboard_data_server,engine-package,0.7.2,Apache 2.0,VERIFIED,,pypi (METADATA)
+threadpoolctl,engine-package,3.8.0,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+tokenizers,engine-package,0.22.2,Apache Software License,VERIFIED,,pypi (METADATA)
+tomlkit,engine-package,0.14.0,MIT,VERIFIED,,pypi (METADATA)
+torch,engine-package,2.11.0+cu128,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+torchaudio,engine-package,2.11.0+cu128,BSD License,VERIFIED,,pypi (METADATA)
+torchcodec,engine-package,0.17.0,NOASSERTION,UNVERIFIED,лицензия не указана в метаданных,pypi (METADATA)
+tqdm,engine-package,4.70.1,MPL-2.0 AND MIT,VERIFIED_WITH_OBLIGATIONS,MPL-2.0: уведомление,pypi (METADATA)
+transformers,engine-package,4.57.3,Apache 2.0 License,VERIFIED,,pypi (METADATA)
+truststore,engine-package,0.10.5,MIT,VERIFIED,,pypi (METADATA)
+typeguard,engine-package,4.6.0,MIT,VERIFIED,,pypi (METADATA)
+typer,engine-package,0.29.0,MIT,VERIFIED,,pypi (METADATA)
+typing_extensions,engine-package,4.16.0,PSF-2.0,VERIFIED,,pypi (METADATA)
+typing_inspection,engine-package,0.4.5,MIT,VERIFIED,,pypi (METADATA)
+tzdata,engine-package,2026.6,Apache-2.0,VERIFIED,,pypi (METADATA)
+urllib3,engine-package,2.8.0,MIT,VERIFIED,,pypi (METADATA)
+uvicorn,engine-package,0.54.0,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+werkzeug,engine-package,3.1.9,BSD-3-Clause,VERIFIED,,pypi (METADATA)
+yarl,engine-package,1.25.1,Apache-2.0,VERIFIED,,pypi (METADATA)
+zyphra_textnorm,engine-package,0.3.1,MIT AND Apache-2.0 AND Unicode-3.0,VERIFIED,,pypi (METADATA)
+Helsinki-NLP/opus-mt-ar-de,mt-model,8e6cbcce68fe,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ar-de
+Helsinki-NLP/opus-mt-ar-en,mt-model,c5b2a50db78d,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ar-en
+Helsinki-NLP/opus-mt-ar-es,mt-model,da86e973e723,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ar-es
+Helsinki-NLP/opus-mt-ar-fr,mt-model,e507d7bc8508,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ar-fr
+Helsinki-NLP/opus-mt-ar-it,mt-model,a9cd988d359c,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ar-it
+Helsinki-NLP/opus-mt-ar-ru,mt-model,89f6e2ad2cca,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ar-ru
+Helsinki-NLP/opus-mt-de-ar,mt-model,d5d9d874e996,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-de-ar
+Helsinki-NLP/opus-mt-de-en,mt-model,1a922f3b32a8,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-de-en
+Helsinki-NLP/opus-mt-de-es,mt-model,0c0187af74ab,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-de-es
+Helsinki-NLP/opus-mt-de-fr,mt-model,2b4fe242d21e,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-de-fr
+Helsinki-NLP/opus-mt-de-it,mt-model,9038fd00f2ee,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-de-it
+Helsinki-NLP/opus-mt-de-zh,mt-model,cf77098253bb,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-de-zh
+Helsinki-NLP/opus-mt-en-ar,mt-model,03087980e8ce,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-en-ar
+Helsinki-NLP/opus-mt-en-de,mt-model,6183067f769a,CC-BY-4.0,VERIFIED_WITH_OBLIGATIONS,обязательна атрибуция Helsinki-NLP / OPUS,https://huggingface.co/Helsinki-NLP/opus-mt-en-de
+Helsinki-NLP/opus-mt-en-es,mt-model,5bc4493d463c,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-en-es
+Helsinki-NLP/opus-mt-en-fr,mt-model,dd7f6540a7a4,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-en-fr
+Helsinki-NLP/opus-mt-en-hi,mt-model,75d7f7c9232b,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-en-hi
+Helsinki-NLP/opus-mt-en-it,mt-model,be5a254d936f,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-en-it
+Helsinki-NLP/opus-mt-en-ru,mt-model,bb09c99d1800,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-en-ru
+Helsinki-NLP/opus-mt-en-zh,mt-model,408d9bc410a3,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-en-zh
+Helsinki-NLP/opus-mt-es-ar,mt-model,76efb7da47ad,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-es-ar
+Helsinki-NLP/opus-mt-es-de,mt-model,77bd27c5e41c,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-es-de
+Helsinki-NLP/opus-mt-es-en,mt-model,c96e2c5399eb,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-es-en
+Helsinki-NLP/opus-mt-es-fr,mt-model,f8be65b3aff0,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-es-fr
+Helsinki-NLP/opus-mt-es-it,mt-model,fceafc8047ea,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-es-it
+Helsinki-NLP/opus-mt-es-ru,mt-model,e49a0dcda47b,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-es-ru
+Helsinki-NLP/opus-mt-fr-ar,mt-model,5469dc759cd9,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-fr-ar
+Helsinki-NLP/opus-mt-fr-de,mt-model,db80d261062d,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-fr-de
+Helsinki-NLP/opus-mt-fr-en,mt-model,c4aed37b318c,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-fr-en
+Helsinki-NLP/opus-mt-fr-es,mt-model,f4263aff464d,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-fr-es
+Helsinki-NLP/opus-mt-fr-ru,mt-model,9e4e5772eccf,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-fr-ru
+Helsinki-NLP/opus-mt-hi-en,mt-model,a7d96a16729f,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-hi-en
+Helsinki-NLP/opus-mt-it-ar,mt-model,11004c1520b3,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-it-ar
+Helsinki-NLP/opus-mt-it-de,mt-model,11728e1aafac,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-it-de
+Helsinki-NLP/opus-mt-it-en,mt-model,42556a0848fc,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-it-en
+Helsinki-NLP/opus-mt-it-es,mt-model,bf60834fa2d3,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-it-es
+Helsinki-NLP/opus-mt-it-fr,mt-model,f28e1c68d391,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-it-fr
+Helsinki-NLP/opus-mt-ja-ar,mt-model,bc38619092d9,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ja-ar
+Helsinki-NLP/opus-mt-ja-de,mt-model,def44ae1b731,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ja-de
+Helsinki-NLP/opus-mt-ja-en,mt-model,0770961a39ba,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ja-en
+Helsinki-NLP/opus-mt-ja-es,mt-model,d1693e4d2bc2,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ja-es
+Helsinki-NLP/opus-mt-ja-fr,mt-model,a14bc251dd3c,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ja-fr
+Helsinki-NLP/opus-mt-ja-it,mt-model,3bcf51adb7fc,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ja-it
+Helsinki-NLP/opus-mt-ja-pt,mt-model,15f163ca52b8,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ja-pt
+Helsinki-NLP/opus-mt-ja-ru,mt-model,a6c096d3caf5,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ja-ru
+Helsinki-NLP/opus-mt-ru-ar,mt-model,c76297881a85,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ru-ar
+Helsinki-NLP/opus-mt-ru-en,mt-model,fbd6dc73284f,CC-BY-4.0,VERIFIED_WITH_OBLIGATIONS,обязательна атрибуция Helsinki-NLP / OPUS,https://huggingface.co/Helsinki-NLP/opus-mt-ru-en
+Helsinki-NLP/opus-mt-ru-es,mt-model,f7fd0cd65fab,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ru-es
+Helsinki-NLP/opus-mt-ru-fr,mt-model,344bcc7893f3,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-ru-fr
+Helsinki-NLP/opus-mt-zh-de,mt-model,799162f10e25,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-zh-de
+Helsinki-NLP/opus-mt-zh-en,mt-model,cf109095479d,CC-BY-4.0,VERIFIED_WITH_OBLIGATIONS,обязательна атрибуция Helsinki-NLP / OPUS,https://huggingface.co/Helsinki-NLP/opus-mt-zh-en
+Helsinki-NLP/opus-mt-zh-it,mt-model,b6b0e76640b7,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-zh-it

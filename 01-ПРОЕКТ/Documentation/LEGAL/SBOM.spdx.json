@@ -1,0 +1,3490 @@
+{
+ "spdxVersion": "SPDX-2.3",
+ "dataLicense": "CC0-1.0",
+ "SPDXID": "SPDXRef-DOCUMENT",
+ "name": "Auraloom-RC3-d9420ed",
+ "documentNamespace": "https://auraloom.local/spdx/REDZVoiceStudio/rc3-d9420ed-2026-12-01",
+ "creationInfo": {
+  "created": "2026-12-01T00:00:00Z",
+  "creators": [
+   "Tool: tools/legal_report.py"
+  ],
+  "comment": "Licence audit of Auraloom. Statuses and obligations are in Documentation/LEGAL/LICENSE_MATRIX.json."
+ },
+ "packages": [
+  {
+   "SPDXID": "SPDXRef-Package-1",
+   "name": "Python",
+   "versionInfo": "3.14",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "PSF-2.0",
+   "licenseDeclared": "PSF-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-2",
+   "name": "PySide6",
+   "versionInfo": "6.12.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+   "licenseDeclared": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-3",
+   "name": "shiboken6",
+   "versionInfo": "6.12.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+   "licenseDeclared": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-4",
+   "name": "PyInstaller",
+   "versionInfo": "6.22.3",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "GPL-2.0-or-later WITH exception for building proprietary applications",
+   "licenseDeclared": "GPL-2.0-or-later WITH exception for building proprietary applications",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-5",
+   "name": "PyAudioWPatch",
+   "versionInfo": "0.2.12.9",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-6",
+   "name": "numpy",
+   "versionInfo": "2.5.x",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+   "licenseDeclared": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-7",
+   "name": "soundfile",
+   "versionInfo": "0.14.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-8",
+   "name": "sounddevice",
+   "versionInfo": "0.5.6",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-9",
+   "name": "Pillow",
+   "versionInfo": "12.3.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT-CMU",
+   "licenseDeclared": "MIT-CMU",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-10",
+   "name": "Tcl/Tk",
+   "versionInfo": "8.6",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Tcl/Tk license",
+   "licenseDeclared": "Tcl/Tk license",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-11",
+   "name": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-12",
+   "name": "Systran/faster-whisper-small",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "https://huggingface.co/Systran/faster-whisper-small",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-13",
+   "name": "Zyphra/ZONOS3-Mini-hf",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "https://huggingface.co/Zyphra/ZONOS3-Mini-hf",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-14",
+   "name": "Zyphra/ZONOS3-Mini",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "https://huggingface.co/Zyphra/ZONOS3-Mini",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-15",
+   "name": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-16",
+   "name": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-17",
+   "name": "Qwen/Qwen3-TTS-Tokenizer-12Hz",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "https://huggingface.co/Qwen/Qwen3-TTS-Tokenizer-12Hz",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-18",
+   "name": "OpenMOSS-Team/MOSS-TTS-Realtime",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Realtime",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-19",
+   "name": "OpenMOSS-Team/MOSS-Audio-Tokenizer",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-20",
+   "name": "OpenMOSS/MOSS-TTS",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "https://huggingface.co/OpenMOSS/MOSS-TTS",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-21",
+   "name": "tts-hub/XTTS-v2",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "https://huggingface.co/tts-hub/XTTS-v2",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Coqui Public Model License (CPML)",
+   "licenseDeclared": "Coqui Public Model License (CPML)",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-22",
+   "name": "speechbrain/spkrec-ecapa-voxceleb",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-23",
+   "name": "rhasspy/piper-voices es_MX-claude-high",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "https://huggingface.co/rhasspy/piper-voices es_MX-claude-high",
+   "filesAnalyzed": false,
+   "licenseConcluded": "NOASSERTION",
+   "licenseDeclared": "NOASSERTION",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-24",
+   "name": "absl_py",
+   "versionInfo": "2.5.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-25",
+   "name": "accelerate",
+   "versionInfo": "1.12.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache",
+   "licenseDeclared": "Apache",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-26",
+   "name": "aiohappyeyeballs",
+   "versionInfo": "2.7.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "PSF-2.0",
+   "licenseDeclared": "PSF-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-27",
+   "name": "aiohttp",
+   "versionInfo": "3.14.5",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0 AND MIT",
+   "licenseDeclared": "Apache-2.0 AND MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-28",
+   "name": "aiosignal",
+   "versionInfo": "1.4.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache 2.0",
+   "licenseDeclared": "Apache 2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-29",
+   "name": "annotated_doc",
+   "versionInfo": "0.0.6",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-30",
+   "name": "annotated_types",
+   "versionInfo": "0.8.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-31",
+   "name": "anyascii",
+   "versionInfo": "0.3.3",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "ISC License (ISCL)",
+   "licenseDeclared": "ISC License (ISCL)",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-32",
+   "name": "anyio",
+   "versionInfo": "4.16.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-33",
+   "name": "attrs",
+   "versionInfo": "26.1.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-34",
+   "name": "av",
+   "versionInfo": "19.0.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-35",
+   "name": "brotli",
+   "versionInfo": "1.2.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-36",
+   "name": "certifi",
+   "versionInfo": "2026.10.23",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MPL-2.0",
+   "licenseDeclared": "MPL-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-37",
+   "name": "cffi",
+   "versionInfo": "2.1.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT-0",
+   "licenseDeclared": "MIT-0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-38",
+   "name": "charset_normalizer",
+   "versionInfo": "3.5.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-39",
+   "name": "click",
+   "versionInfo": "8.5.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-40",
+   "name": "cloudpickle",
+   "versionInfo": "3.1.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-41",
+   "name": "colorama",
+   "versionInfo": "0.4.6",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD License",
+   "licenseDeclared": "BSD License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-42",
+   "name": "contourpy",
+   "versionInfo": "1.4.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-43",
+   "name": "coqpit_config",
+   "versionInfo": "0.2.5",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-44",
+   "name": "coqui_tts",
+   "versionInfo": "0.28.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MPL-2.0",
+   "licenseDeclared": "MPL-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-45",
+   "name": "coqui_tts_trainer",
+   "versionInfo": "0.4.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-46",
+   "name": "ctranslate2",
+   "versionInfo": "4.8.5",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-47",
+   "name": "cycler",
+   "versionInfo": "0.12.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Copyright (c) 2015, matplotlib project",
+   "licenseDeclared": "Copyright (c) 2015, matplotlib project",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-48",
+   "name": "decorator",
+   "versionInfo": "5.3.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-2-Clause",
+   "licenseDeclared": "BSD-2-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-49",
+   "name": "docopt",
+   "versionInfo": "0.6.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-50",
+   "name": "einops",
+   "versionInfo": "0.8.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-51",
+   "name": "fastapi",
+   "versionInfo": "0.165.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-52",
+   "name": "faster_whisper",
+   "versionInfo": "1.2.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-53",
+   "name": "filelock",
+   "versionInfo": "4.2.4",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-54",
+   "name": "flatbuffers",
+   "versionInfo": "25.12.19",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache 2.0",
+   "licenseDeclared": "Apache 2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-55",
+   "name": "fonttools",
+   "versionInfo": "4.68.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-56",
+   "name": "frozenlist",
+   "versionInfo": "1.8.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-57",
+   "name": "fsspec",
+   "versionInfo": "2026.9.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-58",
+   "name": "gradio",
+   "versionInfo": "6.17.3",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-59",
+   "name": "gradio_client",
+   "versionInfo": "2.5.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-60",
+   "name": "groovy",
+   "versionInfo": "0.1.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT License",
+   "licenseDeclared": "MIT License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-61",
+   "name": "grpcio",
+   "versionInfo": "1.85.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-62",
+   "name": "h11",
+   "versionInfo": "0.16.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-63",
+   "name": "hf_gradio",
+   "versionInfo": "0.4.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-64",
+   "name": "hf_xet",
+   "versionInfo": "1.8.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-65",
+   "name": "httpcore",
+   "versionInfo": "1.0.9",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-66",
+   "name": "httpcore2",
+   "versionInfo": "2.16.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-67",
+   "name": "httpx",
+   "versionInfo": "0.28.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-68",
+   "name": "httpx2",
+   "versionInfo": "2.16.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-69",
+   "name": "huggingface_hub",
+   "versionInfo": "0.36.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache",
+   "licenseDeclared": "Apache",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-70",
+   "name": "hyperpyyaml",
+   "versionInfo": "1.2.3",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache Software License",
+   "licenseDeclared": "Apache Software License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-71",
+   "name": "idna",
+   "versionInfo": "3.20",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-72",
+   "name": "inflect",
+   "versionInfo": "7.6.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-73",
+   "name": "jaraco_functools",
+   "versionInfo": "4.6.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-74",
+   "name": "jinja2",
+   "versionInfo": "3.1.6",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD License",
+   "licenseDeclared": "BSD License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-75",
+   "name": "joblib",
+   "versionInfo": "1.6.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-76",
+   "name": "kiwisolver",
+   "versionInfo": "1.5.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "=========================",
+   "licenseDeclared": "=========================",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-77",
+   "name": "ko_speech_tools",
+   "versionInfo": "0.1.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-78",
+   "name": "lameenc",
+   "versionInfo": "1.9.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "LGPL-3.0-or-later",
+   "licenseDeclared": "LGPL-3.0-or-later",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-79",
+   "name": "lazy_loader",
+   "versionInfo": "0.6",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-80",
+   "name": "librosa",
+   "versionInfo": "1.0.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "ISC",
+   "licenseDeclared": "ISC",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-81",
+   "name": "llvmlite",
+   "versionInfo": "0.50.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-2-Clause AND Apache-2.0 WITH LLVM-exception",
+   "licenseDeclared": "BSD-2-Clause AND Apache-2.0 WITH LLVM-exception",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-82",
+   "name": "markdown",
+   "versionInfo": "3.11.3",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-83",
+   "name": "markdown_it_py",
+   "versionInfo": "4.3.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT License",
+   "licenseDeclared": "MIT License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-84",
+   "name": "markupsafe",
+   "versionInfo": "3.0.3",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-85",
+   "name": "matplotlib",
+   "versionInfo": "3.11.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "License agreement for matplotlib versions 1.3.0 and later",
+   "licenseDeclared": "License agreement for matplotlib versions 1.3.0 and later",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-86",
+   "name": "mdurl",
+   "versionInfo": "0.1.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT License",
+   "licenseDeclared": "MIT License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-87",
+   "name": "monotonic_alignment_search",
+   "versionInfo": "0.2.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-88",
+   "name": "more_itertools",
+   "versionInfo": "11.2.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-89",
+   "name": "mpmath",
+   "versionInfo": "1.3.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD",
+   "licenseDeclared": "BSD",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-90",
+   "name": "msgpack",
+   "versionInfo": "1.2.4",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-91",
+   "name": "multidict",
+   "versionInfo": "7.2.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-92",
+   "name": "narwhals",
+   "versionInfo": "2.28.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-93",
+   "name": "networkx",
+   "versionInfo": "3.7",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-94",
+   "name": "num2words",
+   "versionInfo": "0.5.14",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "LGPL",
+   "licenseDeclared": "LGPL",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-95",
+   "name": "numba",
+   "versionInfo": "0.68.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD",
+   "licenseDeclared": "BSD",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-96",
+   "name": "numpy",
+   "versionInfo": "2.5.4",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+   "licenseDeclared": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-97",
+   "name": "onnxruntime",
+   "versionInfo": "1.31.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT License",
+   "licenseDeclared": "MIT License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-98",
+   "name": "opentelemetry_api",
+   "versionInfo": "1.45.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-99",
+   "name": "orjson",
+   "versionInfo": "3.13.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MPL-2.0 AND (Apache-2.0 OR MIT)",
+   "licenseDeclared": "MPL-2.0 AND (Apache-2.0 OR MIT)",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-100",
+   "name": "packaging",
+   "versionInfo": "26.3",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0 OR BSD-2-Clause",
+   "licenseDeclared": "Apache-2.0 OR BSD-2-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-101",
+   "name": "pandas",
+   "versionInfo": "3.1.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-102",
+   "name": "pathvalidate",
+   "versionInfo": "3.3.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT License",
+   "licenseDeclared": "MIT License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-103",
+   "name": "pillow",
+   "versionInfo": "12.3.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT-CMU",
+   "licenseDeclared": "MIT-CMU",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-104",
+   "name": "pip",
+   "versionInfo": "26.3",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-105",
+   "name": "piper_tts",
+   "versionInfo": "1.8.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "GPL-3.0-or-later",
+   "licenseDeclared": "GPL-3.0-or-later",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-106",
+   "name": "platformdirs",
+   "versionInfo": "4.14.5",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-107",
+   "name": "pooch",
+   "versionInfo": "1.9.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-108",
+   "name": "propcache",
+   "versionInfo": "0.5.4",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-109",
+   "name": "protobuf",
+   "versionInfo": "7.36.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "3-Clause BSD License",
+   "licenseDeclared": "3-Clause BSD License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-110",
+   "name": "psutil",
+   "versionInfo": "7.2.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-111",
+   "name": "pycparser",
+   "versionInfo": "3.12",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-112",
+   "name": "pydantic",
+   "versionInfo": "2.14.3",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-113",
+   "name": "pydantic_core",
+   "versionInfo": "2.50.4",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-114",
+   "name": "pydub",
+   "versionInfo": "0.25.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-115",
+   "name": "pygments",
+   "versionInfo": "2.21.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-2-Clause",
+   "licenseDeclared": "BSD-2-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-116",
+   "name": "pyparsing",
+   "versionInfo": "3.3.3",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-117",
+   "name": "pysbd",
+   "versionInfo": "0.3.4",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-118",
+   "name": "python_dateutil",
+   "versionInfo": "4.0.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-119",
+   "name": "python_multipart",
+   "versionInfo": "0.0.34",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-120",
+   "name": "pytz",
+   "versionInfo": "2026.6",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-121",
+   "name": "pyyaml",
+   "versionInfo": "6.0.3",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-122",
+   "name": "qwen_tts",
+   "versionInfo": "0.1.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-123",
+   "name": "regex",
+   "versionInfo": "2026.11.9",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0 AND CNRI-Python",
+   "licenseDeclared": "Apache-2.0 AND CNRI-Python",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-124",
+   "name": "requests",
+   "versionInfo": "2.34.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-125",
+   "name": "rich",
+   "versionInfo": "15.0.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-126",
+   "name": "ruamel_yaml",
+   "versionInfo": "0.18.17",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-127",
+   "name": "ruamel_yaml_clib",
+   "versionInfo": "0.2.15",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-128",
+   "name": "safehttpx",
+   "versionInfo": "0.1.7",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT License",
+   "licenseDeclared": "MIT License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-129",
+   "name": "safetensors",
+   "versionInfo": "0.8.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache Software License",
+   "licenseDeclared": "Apache Software License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-130",
+   "name": "scikit_learn",
+   "versionInfo": "1.9.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-131",
+   "name": "scipy",
+   "versionInfo": "1.18.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD License",
+   "licenseDeclared": "BSD License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-132",
+   "name": "semantic_version",
+   "versionInfo": "2.10.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD",
+   "licenseDeclared": "BSD",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-133",
+   "name": "sentencepiece",
+   "versionInfo": "0.2.3",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-134",
+   "name": "setuptools",
+   "versionInfo": "78.1.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT License",
+   "licenseDeclared": "MIT License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-135",
+   "name": "shellingham",
+   "versionInfo": "1.5.4",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "ISC License",
+   "licenseDeclared": "ISC License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-136",
+   "name": "six",
+   "versionInfo": "1.17.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-137",
+   "name": "soundcard",
+   "versionInfo": "0.4.6",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD 3-clause",
+   "licenseDeclared": "BSD 3-clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-138",
+   "name": "sounddevice",
+   "versionInfo": "0.5.6",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-139",
+   "name": "soundfile",
+   "versionInfo": "0.14.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD 3-Clause License",
+   "licenseDeclared": "BSD 3-Clause License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-140",
+   "name": "sox",
+   "versionInfo": "1.5.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-141",
+   "name": "soxr",
+   "versionInfo": "1.1.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "LGPL-2.1-or-later",
+   "licenseDeclared": "LGPL-2.1-or-later",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-142",
+   "name": "speechbrain",
+   "versionInfo": "1.1.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-143",
+   "name": "starlette",
+   "versionInfo": "1.10.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-144",
+   "name": "sympy",
+   "versionInfo": "1.14.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD",
+   "licenseDeclared": "BSD",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-145",
+   "name": "tensorboard",
+   "versionInfo": "2.21.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache 2.0",
+   "licenseDeclared": "Apache 2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-146",
+   "name": "tensorboard_data_server",
+   "versionInfo": "0.7.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache 2.0",
+   "licenseDeclared": "Apache 2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-147",
+   "name": "threadpoolctl",
+   "versionInfo": "3.8.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-148",
+   "name": "tokenizers",
+   "versionInfo": "0.22.2",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache Software License",
+   "licenseDeclared": "Apache Software License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-149",
+   "name": "tomlkit",
+   "versionInfo": "0.14.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-150",
+   "name": "torch",
+   "versionInfo": "2.11.0+cu128",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-151",
+   "name": "torchaudio",
+   "versionInfo": "2.11.0+cu128",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD License",
+   "licenseDeclared": "BSD License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-152",
+   "name": "torchcodec",
+   "versionInfo": "0.17.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "NOASSERTION",
+   "licenseDeclared": "NOASSERTION",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-153",
+   "name": "tqdm",
+   "versionInfo": "4.70.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MPL-2.0 AND MIT",
+   "licenseDeclared": "MPL-2.0 AND MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-154",
+   "name": "transformers",
+   "versionInfo": "4.57.3",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache 2.0 License",
+   "licenseDeclared": "Apache 2.0 License",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-155",
+   "name": "truststore",
+   "versionInfo": "0.10.5",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-156",
+   "name": "typeguard",
+   "versionInfo": "4.6.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-157",
+   "name": "typer",
+   "versionInfo": "0.29.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-158",
+   "name": "typing_extensions",
+   "versionInfo": "4.16.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "PSF-2.0",
+   "licenseDeclared": "PSF-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-159",
+   "name": "typing_inspection",
+   "versionInfo": "0.4.5",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-160",
+   "name": "tzdata",
+   "versionInfo": "2026.6",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-161",
+   "name": "urllib3",
+   "versionInfo": "2.8.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-162",
+   "name": "uvicorn",
+   "versionInfo": "0.54.0",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-163",
+   "name": "werkzeug",
+   "versionInfo": "3.1.9",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-164",
+   "name": "yarl",
+   "versionInfo": "1.25.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-165",
+   "name": "zyphra_textnorm",
+   "versionInfo": "0.3.1",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT AND Apache-2.0 AND Unicode-3.0",
+   "licenseDeclared": "MIT AND Apache-2.0 AND Unicode-3.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-166",
+   "name": "Helsinki-NLP/opus-mt-ar-de",
+   "versionInfo": "8e6cbcce68fe",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-de",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-167",
+   "name": "Helsinki-NLP/opus-mt-ar-en",
+   "versionInfo": "c5b2a50db78d",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-en",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-168",
+   "name": "Helsinki-NLP/opus-mt-ar-es",
+   "versionInfo": "da86e973e723",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-es",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-169",
+   "name": "Helsinki-NLP/opus-mt-ar-fr",
+   "versionInfo": "e507d7bc8508",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-fr",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-170",
+   "name": "Helsinki-NLP/opus-mt-ar-it",
+   "versionInfo": "a9cd988d359c",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-it",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-171",
+   "name": "Helsinki-NLP/opus-mt-ar-ru",
+   "versionInfo": "89f6e2ad2cca",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-ru",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-172",
+   "name": "Helsinki-NLP/opus-mt-de-ar",
+   "versionInfo": "d5d9d874e996",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-de-ar",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-173",
+   "name": "Helsinki-NLP/opus-mt-de-en",
+   "versionInfo": "1a922f3b32a8",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-de-en",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-174",
+   "name": "Helsinki-NLP/opus-mt-de-es",
+   "versionInfo": "0c0187af74ab",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-de-es",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-175",
+   "name": "Helsinki-NLP/opus-mt-de-fr",
+   "versionInfo": "2b4fe242d21e",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-de-fr",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-176",
+   "name": "Helsinki-NLP/opus-mt-de-it",
+   "versionInfo": "9038fd00f2ee",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-de-it",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-177",
+   "name": "Helsinki-NLP/opus-mt-de-zh",
+   "versionInfo": "cf77098253bb",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-de-zh",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-178",
+   "name": "Helsinki-NLP/opus-mt-en-ar",
+   "versionInfo": "03087980e8ce",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-ar",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-179",
+   "name": "Helsinki-NLP/opus-mt-en-de",
+   "versionInfo": "6183067f769a",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-de",
+   "filesAnalyzed": false,
+   "licenseConcluded": "CC-BY-4.0",
+   "licenseDeclared": "CC-BY-4.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-180",
+   "name": "Helsinki-NLP/opus-mt-en-es",
+   "versionInfo": "5bc4493d463c",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-es",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-181",
+   "name": "Helsinki-NLP/opus-mt-en-fr",
+   "versionInfo": "dd7f6540a7a4",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-fr",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-182",
+   "name": "Helsinki-NLP/opus-mt-en-hi",
+   "versionInfo": "75d7f7c9232b",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-hi",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-183",
+   "name": "Helsinki-NLP/opus-mt-en-it",
+   "versionInfo": "be5a254d936f",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-it",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-184",
+   "name": "Helsinki-NLP/opus-mt-en-ru",
+   "versionInfo": "bb09c99d1800",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-ru",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-185",
+   "name": "Helsinki-NLP/opus-mt-en-zh",
+   "versionInfo": "408d9bc410a3",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-zh",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-186",
+   "name": "Helsinki-NLP/opus-mt-es-ar",
+   "versionInfo": "76efb7da47ad",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-es-ar",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-187",
+   "name": "Helsinki-NLP/opus-mt-es-de",
+   "versionInfo": "77bd27c5e41c",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-es-de",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-188",
+   "name": "Helsinki-NLP/opus-mt-es-en",
+   "versionInfo": "c96e2c5399eb",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-es-en",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-189",
+   "name": "Helsinki-NLP/opus-mt-es-fr",
+   "versionInfo": "f8be65b3aff0",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-es-fr",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-190",
+   "name": "Helsinki-NLP/opus-mt-es-it",
+   "versionInfo": "fceafc8047ea",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-es-it",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-191",
+   "name": "Helsinki-NLP/opus-mt-es-ru",
+   "versionInfo": "e49a0dcda47b",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-es-ru",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-192",
+   "name": "Helsinki-NLP/opus-mt-fr-ar",
+   "versionInfo": "5469dc759cd9",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-ar",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-193",
+   "name": "Helsinki-NLP/opus-mt-fr-de",
+   "versionInfo": "db80d261062d",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-de",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-194",
+   "name": "Helsinki-NLP/opus-mt-fr-en",
+   "versionInfo": "c4aed37b318c",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-en",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-195",
+   "name": "Helsinki-NLP/opus-mt-fr-es",
+   "versionInfo": "f4263aff464d",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-es",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-196",
+   "name": "Helsinki-NLP/opus-mt-fr-ru",
+   "versionInfo": "9e4e5772eccf",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-ru",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-197",
+   "name": "Helsinki-NLP/opus-mt-hi-en",
+   "versionInfo": "a7d96a16729f",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-hi-en",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-198",
+   "name": "Helsinki-NLP/opus-mt-it-ar",
+   "versionInfo": "11004c1520b3",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-it-ar",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-199",
+   "name": "Helsinki-NLP/opus-mt-it-de",
+   "versionInfo": "11728e1aafac",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-it-de",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-200",
+   "name": "Helsinki-NLP/opus-mt-it-en",
+   "versionInfo": "42556a0848fc",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-it-en",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-201",
+   "name": "Helsinki-NLP/opus-mt-it-es",
+   "versionInfo": "bf60834fa2d3",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-it-es",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-202",
+   "name": "Helsinki-NLP/opus-mt-it-fr",
+   "versionInfo": "f28e1c68d391",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-it-fr",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-203",
+   "name": "Helsinki-NLP/opus-mt-ja-ar",
+   "versionInfo": "bc38619092d9",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-ar",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-204",
+   "name": "Helsinki-NLP/opus-mt-ja-de",
+   "versionInfo": "def44ae1b731",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-de",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-205",
+   "name": "Helsinki-NLP/opus-mt-ja-en",
+   "versionInfo": "0770961a39ba",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-en",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-206",
+   "name": "Helsinki-NLP/opus-mt-ja-es",
+   "versionInfo": "d1693e4d2bc2",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-es",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-207",
+   "name": "Helsinki-NLP/opus-mt-ja-fr",
+   "versionInfo": "a14bc251dd3c",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-fr",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-208",
+   "name": "Helsinki-NLP/opus-mt-ja-it",
+   "versionInfo": "3bcf51adb7fc",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-it",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-209",
+   "name": "Helsinki-NLP/opus-mt-ja-pt",
+   "versionInfo": "15f163ca52b8",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-pt",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-210",
+   "name": "Helsinki-NLP/opus-mt-ja-ru",
+   "versionInfo": "a6c096d3caf5",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-ru",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-211",
+   "name": "Helsinki-NLP/opus-mt-ru-ar",
+   "versionInfo": "c76297881a85",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ru-ar",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-212",
+   "name": "Helsinki-NLP/opus-mt-ru-en",
+   "versionInfo": "fbd6dc73284f",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ru-en",
+   "filesAnalyzed": false,
+   "licenseConcluded": "CC-BY-4.0",
+   "licenseDeclared": "CC-BY-4.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-213",
+   "name": "Helsinki-NLP/opus-mt-ru-es",
+   "versionInfo": "f7fd0cd65fab",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ru-es",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-214",
+   "name": "Helsinki-NLP/opus-mt-ru-fr",
+   "versionInfo": "344bcc7893f3",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ru-fr",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-215",
+   "name": "Helsinki-NLP/opus-mt-zh-de",
+   "versionInfo": "799162f10e25",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-zh-de",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-216",
+   "name": "Helsinki-NLP/opus-mt-zh-en",
+   "versionInfo": "cf109095479d",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-zh-en",
+   "filesAnalyzed": false,
+   "licenseConcluded": "CC-BY-4.0",
+   "licenseDeclared": "CC-BY-4.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-217",
+   "name": "Helsinki-NLP/opus-mt-zh-it",
+   "versionInfo": "b6b0e76640b7",
+   "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-zh-it",
+   "filesAnalyzed": false,
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  }
+ ],
+ "relationships": [
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-1"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-2"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-3"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-4"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-5"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-6"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-7"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-8"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-9"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-10"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-11"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-12"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-13"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-14"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-15"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-16"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-17"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-18"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-19"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-20"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-21"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-22"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-23"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-24"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-25"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-26"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-27"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-28"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-29"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-30"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-31"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-32"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-33"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-34"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-35"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-36"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-37"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-38"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-39"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-40"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-41"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-42"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-43"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-44"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-45"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-46"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-47"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-48"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-49"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-50"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-51"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-52"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-53"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-54"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-55"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-56"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-57"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-58"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-59"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-60"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-61"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-62"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-63"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-64"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-65"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-66"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-67"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-68"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-69"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-70"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-71"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-72"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-73"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-74"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-75"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-76"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-77"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-78"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-79"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-80"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-81"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-82"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-83"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-84"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-85"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-86"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-87"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-88"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-89"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-90"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-91"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-92"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-93"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-94"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-95"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-96"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-97"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-98"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-99"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-100"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-101"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-102"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-103"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-104"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-105"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-106"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-107"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-108"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-109"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-110"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-111"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-112"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-113"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-114"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-115"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-116"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-117"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-118"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-119"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-120"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-121"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-122"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-123"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-124"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-125"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-126"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-127"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-128"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-129"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-130"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-131"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-132"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-133"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-134"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-135"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-136"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-137"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-138"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-139"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-140"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-141"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-142"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-143"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-144"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-145"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-146"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-147"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-148"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-149"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-150"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-151"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-152"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-153"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-154"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-155"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-156"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-157"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-158"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-159"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-160"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-161"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-162"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-163"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-164"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-165"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-166"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-167"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-168"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-169"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-170"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-171"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-172"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-173"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-174"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-175"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-176"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-177"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-178"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-179"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-180"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-181"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-182"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-183"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-184"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-185"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-186"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-187"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-188"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-189"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-190"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-191"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-192"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-193"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-194"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-195"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-196"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-197"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-198"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-199"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-200"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-201"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-202"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-203"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-204"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-205"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-206"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-207"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-208"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-209"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-210"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-211"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-212"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-213"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-214"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-215"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-216"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-217"
+  }
+ ]
+}

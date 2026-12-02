@@ -1,0 +1,127 @@
+# Third-Party Notices — Auraloom
+
+This file is the text that must ship with the product (install directory as
+`LICENSES/THIRD-PARTY-NOTICES.txt`, and the "About / Third-party notices"
+screen of the application). Keep it in English: it is a legal notice for end
+users, not internal documentation.
+
+Audit date: 2026-12-01. Versions refer to the RC3 builder (`d9420ed`) and the
+engine shipped with it.
+
+---
+
+## Qt / PySide6
+
+This product uses Qt 6.12 and PySide6 6.12 (The Qt Company Ltd. and
+contributors), licensed under the GNU Lesser General Public License, version 3
+(LGPLv3).
+
+- Qt is used as shared libraries (`Qt6*.dll` next to the executable). You may
+  replace these libraries with compatible modified versions; the application
+  loads them at run time and does not prevent replacement.
+- Complete corresponding source code of the Qt libraries used is available
+  from <https://download.qt.io/official_releases/qt/6.12/> (unmodified
+  upstream sources) and, on request, from the contact address in the product
+  page.
+- Copies of the LGPLv3 and GPLv3 texts are provided in `LICENSES/`.
+- Qt is a trademark of The Qt Company Ltd. and is used under the terms of the
+  LGPLv3; this product is not endorsed by The Qt Company.
+
+Qt modules that are licensed only under GPLv3 (Qt Charts, Qt Data
+Visualization, Qt Graphs, Qt Virtual Keyboard, Qt Quick 3D, Qt Quick Timeline)
+are **not** included in this product.
+
+Third-party components inside Qt (e.g. zlib, libpng, PCRE2, HarfBuzz) are
+listed in Qt's own `LICENSES` directory and are redistributed under their
+respective licences as part of the Qt libraries.
+
+## Python
+
+This product includes Python (Python Software Foundation License 2.0),
+Copyright (c) Python Software Foundation.
+
+## PyInstaller
+
+The executable is built with PyInstaller 6.22 (GPLv2-or-later **with a special
+exception** that permits building and distributing proprietary applications).
+The exception applies to the bootloader embedded in this executable.
+
+## Audio and numerics
+
+- **numpy** — BSD-3-Clause, Copyright (c) NumPy developers.
+- **soundfile** — BSD-3-Clause, Copyright (c) Matthias Geier; includes
+  **libsndfile** — LGPL-2.1-or-later, Copyright (c) Erik de Castro Lopo.
+- **sounddevice** — MIT, Copyright (c) Matthias Geier; includes **PortAudio**
+  — MIT, Copyright (c) PortAudio contributors.
+- **PyAudioWPatch** — Apache-2.0, Copyright (c) Stefan Scheller and
+  contributors (WASAPI loopback support).
+- **Pillow** — MIT-CMU, Copyright (c) Jeffrey A. Clark and contributors.
+- **soxr** — LGPL-2.1-or-later; **lameenc** — LGPL-3.0-or-later;
+  **num2words** — LGPL-2.1-or-later. These ship as separate, replaceable
+  modules inside `engine/`.
+- **Tcl/Tk** — Tcl/Tk licence (BSD-style), only used by the legacy interface.
+
+## Machine learning runtime
+
+- **PyTorch / torchaudio** — BSD-3-Clause, Copyright (c) Meta Platforms, Inc.
+- **NVIDIA CUDA runtime and cuDNN** — redistributed under the NVIDIA CUDA
+  Toolkit EULA and cuDNN Supplemental License Terms. NVIDIA, the NVIDIA logo,
+  CUDA and cuDNN are trademarks of NVIDIA Corporation.
+- **Transformers, tokenizers, safetensors, huggingface_hub, accelerate** —
+  Apache-2.0, Copyright Hugging Face.
+- **CTranslate2** — MIT, Copyright (c) OpenNMT.
+- **faster-whisper** — MIT, Copyright (c) SYSTRAN.
+- **Coqui TTS** — Mozilla Public License 2.0, Copyright (c) Coqui GmbH.
+  Source code of this component, including any modifications, is available on
+  request.
+- **qwen-tts** — Apache-2.0, Copyright Alibaba Cloud.
+- **SpeechBrain** — Apache-2.0 (tooling only, not part of the shipped audio
+  path).
+- **librosa** — ISC; **scipy** — BSD-3-Clause; **numba / llvmlite** — BSD;
+  **onnxruntime** — MIT; **pandas** — BSD-3-Clause.
+
+## Speech models
+
+Models are **not** bundled. Auraloom downloads them from their official
+repositories at the user's request.
+
+- **Whisper** (via `mobiuslabsgmbh/faster-whisper-large-v3-turbo`,
+  `Systran/faster-whisper-small`) — MIT, Copyright (c) OpenAI.
+- **OPUS-MT** (`Helsinki-NLP/opus-mt-*`) — models are licensed
+  **Apache-2.0** (49 language pairs) or **CC-BY-4.0** (en-de, ru-en, zh-en),
+  Copyright (c) Helsinki-NLP / University of Helsinki. CC-BY-4.0 models
+  require attribution: *"Translation models: Helsinki-NLP OPUS-MT
+  (https://github.com/Helsinki-NLP/OPUS-MT), licensed under CC-BY-4.0."*
+  Marian runtime — MIT.
+- **ZONOS3-Mini** (`Zyphra/ZONOS3-Mini-hf`) — Apache-2.0, Copyright Zyphra.
+- **Qwen3-TTS** (`Qwen/Qwen3-TTS-12Hz-0.6B-Base`,
+  `Qwen/Qwen3-TTS-12Hz-1.7B-Base`, `Qwen/Qwen3-TTS-Tokenizer-12Hz`) —
+  Apache-2.0, Copyright Alibaba Cloud.
+- **MOSS-TTS-Realtime / MOSS-Audio-Tokenizer** (`OpenMOSS-Team/*`) —
+  Apache-2.0, Copyright OpenMOSS.
+- **XTTS-v2** — Coqui Public Model License; non-commercial. Not offered in
+  this build; the user must accept the CPML and download the weights
+  themselves from `tts-hub/XTTS-v2`.
+
+## Virtual audio device
+
+**VB-CABLE** — virtual audio cable driver, Copyright (c) Vincent Burel /
+VB-Audio (2010-2024), <https://www.vb-cable.com>.
+
+VB-CABLE is a donationware: all participations are welcome. It is downloaded
+and installed by the user from the official VB-Audio package; the application
+verifies the official SHA-256 or the VB-Audio code signature before running
+the installer. VB-CABLE is not covered by the licence of this product.
+
+## Icons, fonts, sounds
+
+- UI icons: SVG files in `app/qtapp/qml/icons/`, drawn for this project.
+- Application icon: `app/studio.ico`, created for this project.
+- Voice prompt samples in `voices/prompts/`: pre-rendered speech used as
+  pronunciation examples. Their dataset licence is **not confirmed** — see
+  `Documentation/LEGAL/MODEL_LICENSES.md`.
+- Fonts: system fonts only (Segoe UI); no font files are redistributed.
+
+---
+
+Questions about these notices: see the contact address on the product page.
