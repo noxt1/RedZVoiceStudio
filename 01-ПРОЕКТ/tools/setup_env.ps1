@@ -33,8 +33,13 @@ Write-Host "Installing torch (CUDA)..." -ForegroundColor Cyan
 Write-Host "Installing coqui-tts..." -ForegroundColor Cyan
 & $vp -m pip install --disable-pip-version-check "coqui-tts[codec]" six soundfile numpy lameenc scipy
 
-Write-Host "Installing piper-tts (offline Mexican voice)..." -ForegroundColor Cyan
-& $vp -m pip install --disable-pip-version-check piper-tts sounddevice
+# piper-tts NOT installed on purpose. The package on PyPI is now
+# `piper1-gpl` and is licensed GPL-3.0-or-later, which cannot be distributed
+# with a closed-source product. Piper was removed from the product earlier
+# (see CHANGELOG); the pre-rendered prompts in voices/prompts only need the
+# wav files, not the runtime. `tools/check_engine_licenses.py` fails the build
+# if a GPL package is ever present in the engine again.
+Write-Host "Skipping piper-tts (GPL-3.0-or-later, removed from the product)..." -ForegroundColor DarkGray
 
 Write-Host "Installing faster-whisper (quality checks)..." -ForegroundColor Cyan
 & $vp -m pip install --disable-pip-version-check faster-whisper
@@ -44,6 +49,9 @@ Write-Host "Installing speechbrain (voice similarity)..." -ForegroundColor Cyan
 
 Write-Host "Verifying..." -ForegroundColor Cyan
 & $vp -c "import TTS, torch, torchaudio, soundfile; print('TTS', TTS.__version__, '| torch', torch.__version__, '| cuda', torch.cuda.is_available())"
+
+Write-Host "Checking engine licences..." -ForegroundColor Cyan
+& $vp (Join-Path $PSScriptRoot 'check_engine_licenses.py') --engine $venv
 
 Write-Host ""
 Write-Host "Done. Next steps:" -ForegroundColor Green

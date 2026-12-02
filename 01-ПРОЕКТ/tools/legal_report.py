@@ -1,0 +1,276 @@
+"""Собрать лицензионную матрицу и SBOM из фактических данных.
+
+    python tools/legal_report.py --engine <движок> --out Documentation/LEGAL
+
+Что читает:
+
+  * метаданные пакетов движка (`*.dist-info/METADATA`) — имя, версия,
+    лицензия, статус;
+  * `tools/mt_licenses.json` — проверенные лицензии моделей перевода;
+  * список моделей ASR/TTS и пакетов бандла, зафиксированный ниже (это
+    единственное место, где такие данные записаны в коде: документы и
+    матрица ссылаются на результат, а не наоборот).
+
+Что пишет в `--out`:
+
+  * `LICENSE_MATRIX.csv` — плоская таблица для людей и Excel;
+  * `LICENSE_MATRIX.json` — та же таблица для машин;
+  * `SBOM.spdx.json` — SBOM в SPDX 2.3.
+
+Ничего не выдумывает: если лицензия в метаданных не указана, в SBOM попадает
+`NOASSERTION`, в матрице — статус `UNVERIFIED`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import sys
+
+APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(APP, "tools"))
+
+import check_engine_licenses as lic  # noqa: E402
+
+AUDIT_DATE = "2026-12-01"
+
+# Компоненты бандла приложения: (имя, версия, лицензия, статус, обязательства)
+APP_PACKAGES = [
+    ("Python", "3.14", "PSF-2.0", "VERIFIED", "уведомление PSF"),
+    ("PySide6", "6.12.0", "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+     "VERIFIED_WITH_OBLIGATIONS",
+     "LGPLv3: тексты лицензий, уведомление, исходники Qt 6.12, заменяемые DLL"),
+    ("shiboken6", "6.12.0", "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+     "VERIFIED_WITH_OBLIGATIONS", "входит в комплект Qt"),
+    ("PyInstaller", "6.22.3",
+     "GPL-2.0-or-later WITH exception for building proprietary applications",
+     "VERIFIED_WITH_OBLIGATIONS", "исключение покрывает bootloader в EXE"),
+    ("PyAudioWPatch", "0.2.12.9", "Apache-2.0", "VERIFIED", "уведомление"),
+    ("numpy", "2.5.x", "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+     "VERIFIED", "уведомления"),
+    ("soundfile", "0.14.0", "BSD-3-Clause", "VERIFIED",
+     "libsndfile внутри — LGPL-2.1-or-later"),
+    ("sounddevice", "0.5.6", "MIT", "VERIFIED", "PortAudio внутри — MIT"),
+    ("Pillow", "12.3.0", "MIT-CMU", "VERIFIED", "уведомление"),
+    ("Tcl/Tk", "8.6", "Tcl/Tk license", "VERIFIED", "уведомление"),
+]
+
+# Модели и модельные компоненты.
+MODELS = [
+    ("mobiuslabsgmbh/faster-whisper-large-v3-turbo", "ASR", "MIT", "VERIFIED",
+     "уведомление MIT", "MIT"),
+    ("Systran/faster-whisper-small", "ASR", "MIT", "VERIFIED",
+     "уведомление MIT", "MIT"),
+    ("Zyphra/ZONOS3-Mini-hf", "TTS", "Apache-2.0", "VERIFIED",
+     "уведомление Apache-2.0 + NOTICE", "Apache-2.0"),
+    ("Zyphra/ZONOS3-Mini", "TTS", "Apache-2.0", "VERIFIED",
+     "уведомление Apache-2.0", "Apache-2.0"),
+    ("Qwen/Qwen3-TTS-12Hz-0.6B-Base", "TTS", "Apache-2.0", "VERIFIED",
+     "уведомление Apache-2.0", "Apache-2.0"),
+    ("Qwen/Qwen3-TTS-12Hz-1.7B-Base", "TTS", "Apache-2.0", "VERIFIED",
+     "уведомление Apache-2.0", "Apache-2.0"),
+    ("Qwen/Qwen3-TTS-Tokenizer-12Hz", "TTS tokenizer", "Apache-2.0",
+     "VERIFIED", "уведомление Apache-2.0", "Apache-2.0"),
+    ("OpenMOSS-Team/MOSS-TTS-Realtime", "TTS", "Apache-2.0", "VERIFIED",
+     "уведомление Apache-2.0", "Apache-2.0"),
+    ("OpenMOSS-Team/MOSS-Audio-Tokenizer", "TTS codec", "Apache-2.0",
+     "VERIFIED", "уведомление Apache-2.0", "Apache-2.0"),
+    ("OpenMOSS/MOSS-TTS", "TTS runtime", "Apache-2.0", "VERIFIED",
+     "уведомление Apache-2.0", "Apache-2.0"),
+    ("tts-hub/XTTS-v2", "TTS", "Coqui Public Model License (CPML)", "BLOCKED",
+     "некоммерческая лицензия: нужно письменное разрешение Coqui", "NOASSERTION"),
+    ("speechbrain/spkrec-ecapa-voxceleb", "speaker encoder", "Apache-2.0",
+     "NOT_APPLICABLE", "только инструмент, в поставку не входит",
+     "Apache-2.0"),
+    ("rhasspy/piper-voices es_MX-claude-high", "voice prompts", "UNVERIFIED",
+     "UNVERIFIED", "лицензия датасета не заявлена; заменить подсказки",
+     "NOASSERTION"),
+]
+
+# Переопределения статусов для пакетов движка.
+STATUS_OVERRIDES = {
+    "piper_tts": ("BLOCKED", "GPL-3.0-or-later: удалить из движка"),
+    "coqui_tts": ("VERIFIED_WITH_OBLIGATIONS",
+                  "MPL-2.0: уведомление + исходники пакета"),
+    "lameenc": ("VERIFIED_WITH_OBLIGATIONS", "LGPL-3.0-or-later: уведомление"),
+    "soxr": ("VERIFIED_WITH_OBLIGATIONS", "LGPL-2.1-or-later: уведомление"),
+    "num2words": ("VERIFIED_WITH_OBLIGATIONS", "LGPL: уведомление"),
+    "certifi": ("VERIFIED_WITH_OBLIGATIONS", "MPL-2.0: уведомление"),
+    "orjson": ("VERIFIED_WITH_OBLIGATIONS", "MPL-2.0: уведомление"),
+    "tqdm": ("VERIFIED_WITH_OBLIGATIONS", "MPL-2.0: уведомление"),
+    "matplotlib": ("UNVERIFIED", "лицензия не читается из метаданных"),
+    "cycler": ("UNVERIFIED", "лицензия не читается из метаданных"),
+    "kiwisolver": ("UNVERIFIED", "лицензия не читается из метаданных"),
+    "torchcodec": ("UNVERIFIED", "лицензия не указана в метаданных"),
+}
+
+CLASS_STATUS = {
+    "permissive": "VERIFIED",
+    "blocked": "BLOCKED",
+    "obligations": "VERIFIED_WITH_OBLIGATIONS",
+    "unknown": "UNVERIFIED",
+}
+
+
+def _engine_rows(engine: str) -> list[dict]:
+    rows = []
+    for row in lic.scan(engine):
+        status, note = STATUS_OVERRIDES.get(
+            row["name"], (CLASS_STATUS.get(row["class"], "UNVERIFIED"), ""))
+        rows.append({
+            "component": row["name"],
+            "kind": "engine-package",
+            "version": row["version"],
+            "license": row["license"] or "NOASSERTION",
+            "status": status,
+            "obligations": note,
+            "source": "pypi (METADATA)",
+        })
+    return rows
+
+
+def _mt_rows() -> list[dict]:
+    path = os.path.join(APP, "tools", "mt_licenses.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    rows = []
+    for repo, info in sorted((data.get("models") or {}).items()):
+        licence = (info.get("license") or "UNVERIFIED")
+        if licence.lower() == "apache-2.0":
+            licence, status = "Apache-2.0", "VERIFIED_WITH_OBLIGATIONS"
+            note = "уведомление Apache-2.0"
+        elif licence.lower() == "cc-by-4.0":
+            licence, status = "CC-BY-4.0", "VERIFIED_WITH_OBLIGATIONS"
+            note = "обязательна атрибуция Helsinki-NLP / OPUS"
+        else:
+            licence, status, note = "UNVERIFIED", "UNVERIFIED", \
+                "лицензия не подтверждена"
+        rows.append({
+            "component": repo,
+            "kind": "mt-model",
+            "version": (info.get("sha") or "")[:12],
+            "license": licence,
+            "status": status,
+            "obligations": note,
+            "source": "https://huggingface.co/" + repo,
+        })
+    return rows
+
+
+def build_rows(engine: str) -> list[dict]:
+    rows = []
+    for name, version, licence, status, note in APP_PACKAGES:
+        rows.append({
+            "component": name, "kind": "app-package", "version": version,
+            "license": licence, "status": status, "obligations": note,
+            "source": "pypi",
+        })
+    for name, kind, licence, status, note, _spdx in MODELS:
+        rows.append({
+            "component": name, "kind": kind, "version": "", "license": licence,
+            "status": status, "obligations": note,
+            "source": ("https://huggingface.co/" + name
+                       if "/" in name else "local"),
+        })
+    if engine:
+        rows.extend(_engine_rows(engine))
+    rows.extend(_mt_rows())
+    return rows
+
+
+def write_csv(path: str, rows: list[dict]) -> None:
+    fields = ["component", "kind", "version", "license", "status",
+              "obligations", "source"]
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fields)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({k: row.get(k, "") for k in fields})
+
+
+def spdx_id(index: int) -> str:
+    return f"SPDXRef-Package-{index}"
+
+
+def write_sbom(path: str, rows: list[dict]) -> None:
+    packages = []
+    for index, row in enumerate(rows, start=1):
+        licence = row["license"] or "NOASSERTION"
+        if licence == "UNVERIFIED":
+            licence = "NOASSERTION"
+        packages.append({
+            "SPDXID": spdx_id(index),
+            "name": row["component"],
+            "versionInfo": row["version"] or "NOASSERTION",
+            "downloadLocation": (row["source"]
+                                 if row["source"].startswith("http")
+                                 else "NOASSERTION"),
+            "filesAnalyzed": False,
+            "licenseConcluded": licence,
+            "licenseDeclared": licence,
+            "copyrightText": "NOASSERTION",
+            "supplier": "NOASSERTION",
+        })
+    document = {
+        "spdxVersion": "SPDX-2.3",
+        "dataLicense": "CC0-1.0",
+        "SPDXID": "SPDXRef-DOCUMENT",
+        "name": "Auraloom-RC3-d9420ed",
+        "documentNamespace": ("https://auraloom.local/spdx/REDZVoiceStudio/"
+                              "rc3-d9420ed-2026-12-01"),
+        "creationInfo": {
+            "created": f"{AUDIT_DATE}T00:00:00Z",
+            "creators": ["Tool: tools/legal_report.py"],
+            "comment": ("Licence audit of Auraloom. Statuses and obligations "
+                        "are in Documentation/LEGAL/LICENSE_MATRIX.json."),
+        },
+        "packages": packages,
+        "relationships": [
+            {"spdxElementId": "SPDXRef-DOCUMENT",
+             "relationshipType": "DESCRIBES",
+             "relatedSpdxElement": pkg["SPDXID"]}
+            for pkg in packages
+        ],
+    }
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(document, fh, ensure_ascii=False, indent=1)
+        fh.write("\n")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--engine", default="",
+                        help="папка движка (необязательно: без неё матрица "
+                             "будет без пакетов движка)")
+    parser.add_argument("--out", default=os.path.join(
+        APP, "Documentation", "LEGAL"))
+    args = parser.parse_args(argv)
+
+    out = os.path.abspath(args.out)
+    os.makedirs(out, exist_ok=True)
+    rows = build_rows(args.engine)
+    write_csv(os.path.join(out, "LICENSE_MATRIX.csv"), rows)
+    with open(os.path.join(out, "LICENSE_MATRIX.json"), "w",
+              encoding="utf-8", newline="\n") as fh:
+        json.dump({"audit_date": AUDIT_DATE, "components": rows}, fh,
+                  ensure_ascii=False, indent=1)
+        fh.write("\n")
+    write_sbom(os.path.join(out, "SBOM.spdx.json"), rows)
+
+    counts: dict[str, int] = {}
+    for row in rows:
+        counts[row["status"]] = counts.get(row["status"], 0) + 1
+    print(f"компонентов: {len(rows)}")
+    for status, count in sorted(counts.items()):
+        print(f"  {status}: {count}")
+    print(f"записано в {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

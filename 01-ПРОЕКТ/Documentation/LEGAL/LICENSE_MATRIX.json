@@ -1,0 +1,1958 @@
+{
+ "audit_date": "2026-12-01",
+ "components": [
+  {
+   "component": "Python",
+   "kind": "app-package",
+   "version": "3.14",
+   "license": "PSF-2.0",
+   "status": "VERIFIED",
+   "obligations": "уведомление PSF",
+   "source": "pypi"
+  },
+  {
+   "component": "PySide6",
+   "kind": "app-package",
+   "version": "6.12.0",
+   "license": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "LGPLv3: тексты лицензий, уведомление, исходники Qt 6.12, заменяемые DLL",
+   "source": "pypi"
+  },
+  {
+   "component": "shiboken6",
+   "kind": "app-package",
+   "version": "6.12.0",
+   "license": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "входит в комплект Qt",
+   "source": "pypi"
+  },
+  {
+   "component": "PyInstaller",
+   "kind": "app-package",
+   "version": "6.22.3",
+   "license": "GPL-2.0-or-later WITH exception for building proprietary applications",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "исключение покрывает bootloader в EXE",
+   "source": "pypi"
+  },
+  {
+   "component": "PyAudioWPatch",
+   "kind": "app-package",
+   "version": "0.2.12.9",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "уведомление",
+   "source": "pypi"
+  },
+  {
+   "component": "numpy",
+   "kind": "app-package",
+   "version": "2.5.x",
+   "license": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+   "status": "VERIFIED",
+   "obligations": "уведомления",
+   "source": "pypi"
+  },
+  {
+   "component": "soundfile",
+   "kind": "app-package",
+   "version": "0.14.0",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "libsndfile внутри — LGPL-2.1-or-later",
+   "source": "pypi"
+  },
+  {
+   "component": "sounddevice",
+   "kind": "app-package",
+   "version": "0.5.6",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "PortAudio внутри — MIT",
+   "source": "pypi"
+  },
+  {
+   "component": "Pillow",
+   "kind": "app-package",
+   "version": "12.3.0",
+   "license": "MIT-CMU",
+   "status": "VERIFIED",
+   "obligations": "уведомление",
+   "source": "pypi"
+  },
+  {
+   "component": "Tcl/Tk",
+   "kind": "app-package",
+   "version": "8.6",
+   "license": "Tcl/Tk license",
+   "status": "VERIFIED",
+   "obligations": "уведомление",
+   "source": "pypi"
+  },
+  {
+   "component": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+   "kind": "ASR",
+   "version": "",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "уведомление MIT",
+   "source": "https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo"
+  },
+  {
+   "component": "Systran/faster-whisper-small",
+   "kind": "ASR",
+   "version": "",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "уведомление MIT",
+   "source": "https://huggingface.co/Systran/faster-whisper-small"
+  },
+  {
+   "component": "Zyphra/ZONOS3-Mini-hf",
+   "kind": "TTS",
+   "version": "",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "уведомление Apache-2.0 + NOTICE",
+   "source": "https://huggingface.co/Zyphra/ZONOS3-Mini-hf"
+  },
+  {
+   "component": "Zyphra/ZONOS3-Mini",
+   "kind": "TTS",
+   "version": "",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Zyphra/ZONOS3-Mini"
+  },
+  {
+   "component": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+   "kind": "TTS",
+   "version": "",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base"
+  },
+  {
+   "component": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+   "kind": "TTS",
+   "version": "",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base"
+  },
+  {
+   "component": "Qwen/Qwen3-TTS-Tokenizer-12Hz",
+   "kind": "TTS tokenizer",
+   "version": "",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Qwen/Qwen3-TTS-Tokenizer-12Hz"
+  },
+  {
+   "component": "OpenMOSS-Team/MOSS-TTS-Realtime",
+   "kind": "TTS",
+   "version": "",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Realtime"
+  },
+  {
+   "component": "OpenMOSS-Team/MOSS-Audio-Tokenizer",
+   "kind": "TTS codec",
+   "version": "",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer"
+  },
+  {
+   "component": "OpenMOSS/MOSS-TTS",
+   "kind": "TTS runtime",
+   "version": "",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/OpenMOSS/MOSS-TTS"
+  },
+  {
+   "component": "tts-hub/XTTS-v2",
+   "kind": "TTS",
+   "version": "",
+   "license": "Coqui Public Model License (CPML)",
+   "status": "BLOCKED",
+   "obligations": "некоммерческая лицензия: нужно письменное разрешение Coqui",
+   "source": "https://huggingface.co/tts-hub/XTTS-v2"
+  },
+  {
+   "component": "speechbrain/spkrec-ecapa-voxceleb",
+   "kind": "speaker encoder",
+   "version": "",
+   "license": "Apache-2.0",
+   "status": "NOT_APPLICABLE",
+   "obligations": "только инструмент, в поставку не входит",
+   "source": "https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb"
+  },
+  {
+   "component": "rhasspy/piper-voices es_MX-claude-high",
+   "kind": "voice prompts",
+   "version": "",
+   "license": "UNVERIFIED",
+   "status": "UNVERIFIED",
+   "obligations": "лицензия датасета не заявлена; заменить подсказки",
+   "source": "https://huggingface.co/rhasspy/piper-voices es_MX-claude-high"
+  },
+  {
+   "component": "absl_py",
+   "kind": "engine-package",
+   "version": "2.5.1",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "accelerate",
+   "kind": "engine-package",
+   "version": "1.12.0",
+   "license": "Apache",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "aiohappyeyeballs",
+   "kind": "engine-package",
+   "version": "2.7.1",
+   "license": "PSF-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "aiohttp",
+   "kind": "engine-package",
+   "version": "3.14.5",
+   "license": "Apache-2.0 AND MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "aiosignal",
+   "kind": "engine-package",
+   "version": "1.4.0",
+   "license": "Apache 2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "annotated_doc",
+   "kind": "engine-package",
+   "version": "0.0.6",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "annotated_types",
+   "kind": "engine-package",
+   "version": "0.8.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "anyascii",
+   "kind": "engine-package",
+   "version": "0.3.3",
+   "license": "ISC License (ISCL)",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "anyio",
+   "kind": "engine-package",
+   "version": "4.16.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "attrs",
+   "kind": "engine-package",
+   "version": "26.1.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "av",
+   "kind": "engine-package",
+   "version": "19.0.2",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "brotli",
+   "kind": "engine-package",
+   "version": "1.2.1",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "certifi",
+   "kind": "engine-package",
+   "version": "2026.10.23",
+   "license": "MPL-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "MPL-2.0: уведомление",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "cffi",
+   "kind": "engine-package",
+   "version": "2.1.1",
+   "license": "MIT-0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "charset_normalizer",
+   "kind": "engine-package",
+   "version": "3.5.2",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "click",
+   "kind": "engine-package",
+   "version": "8.5.1",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "cloudpickle",
+   "kind": "engine-package",
+   "version": "3.1.2",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "colorama",
+   "kind": "engine-package",
+   "version": "0.4.6",
+   "license": "BSD License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "contourpy",
+   "kind": "engine-package",
+   "version": "1.4.0",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "coqpit_config",
+   "kind": "engine-package",
+   "version": "0.2.5",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "coqui_tts",
+   "kind": "engine-package",
+   "version": "0.28.0",
+   "license": "MPL-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "MPL-2.0: уведомление + исходники пакета",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "coqui_tts_trainer",
+   "kind": "engine-package",
+   "version": "0.4.0",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "ctranslate2",
+   "kind": "engine-package",
+   "version": "4.8.5",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "cycler",
+   "kind": "engine-package",
+   "version": "0.12.1",
+   "license": "Copyright (c) 2015, matplotlib project",
+   "status": "UNVERIFIED",
+   "obligations": "лицензия не читается из метаданных",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "decorator",
+   "kind": "engine-package",
+   "version": "5.3.1",
+   "license": "BSD-2-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "docopt",
+   "kind": "engine-package",
+   "version": "0.6.2",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "einops",
+   "kind": "engine-package",
+   "version": "0.8.2",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "fastapi",
+   "kind": "engine-package",
+   "version": "0.165.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "faster_whisper",
+   "kind": "engine-package",
+   "version": "1.2.1",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "filelock",
+   "kind": "engine-package",
+   "version": "4.2.4",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "flatbuffers",
+   "kind": "engine-package",
+   "version": "25.12.19",
+   "license": "Apache 2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "fonttools",
+   "kind": "engine-package",
+   "version": "4.68.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "frozenlist",
+   "kind": "engine-package",
+   "version": "1.8.0",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "fsspec",
+   "kind": "engine-package",
+   "version": "2026.9.0",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "gradio",
+   "kind": "engine-package",
+   "version": "6.17.3",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "gradio_client",
+   "kind": "engine-package",
+   "version": "2.5.0",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "groovy",
+   "kind": "engine-package",
+   "version": "0.1.2",
+   "license": "MIT License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "grpcio",
+   "kind": "engine-package",
+   "version": "1.85.1",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "h11",
+   "kind": "engine-package",
+   "version": "0.16.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "hf_gradio",
+   "kind": "engine-package",
+   "version": "0.4.1",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "hf_xet",
+   "kind": "engine-package",
+   "version": "1.8.0",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "httpcore",
+   "kind": "engine-package",
+   "version": "1.0.9",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "httpcore2",
+   "kind": "engine-package",
+   "version": "2.16.0",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "httpx",
+   "kind": "engine-package",
+   "version": "0.28.1",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "httpx2",
+   "kind": "engine-package",
+   "version": "2.16.0",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "huggingface_hub",
+   "kind": "engine-package",
+   "version": "0.36.2",
+   "license": "Apache",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "hyperpyyaml",
+   "kind": "engine-package",
+   "version": "1.2.3",
+   "license": "Apache Software License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "idna",
+   "kind": "engine-package",
+   "version": "3.20",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "inflect",
+   "kind": "engine-package",
+   "version": "7.6.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "jaraco_functools",
+   "kind": "engine-package",
+   "version": "4.6.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "jinja2",
+   "kind": "engine-package",
+   "version": "3.1.6",
+   "license": "BSD License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "joblib",
+   "kind": "engine-package",
+   "version": "1.6.0",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "kiwisolver",
+   "kind": "engine-package",
+   "version": "1.5.1",
+   "license": "=========================",
+   "status": "UNVERIFIED",
+   "obligations": "лицензия не читается из метаданных",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "ko_speech_tools",
+   "kind": "engine-package",
+   "version": "0.1.1",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "lameenc",
+   "kind": "engine-package",
+   "version": "1.9.0",
+   "license": "LGPL-3.0-or-later",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "LGPL-3.0-or-later: уведомление",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "lazy_loader",
+   "kind": "engine-package",
+   "version": "0.6",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "librosa",
+   "kind": "engine-package",
+   "version": "1.0.0",
+   "license": "ISC",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "llvmlite",
+   "kind": "engine-package",
+   "version": "0.50.0",
+   "license": "BSD-2-Clause AND Apache-2.0 WITH LLVM-exception",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "markdown",
+   "kind": "engine-package",
+   "version": "3.11.3",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "markdown_it_py",
+   "kind": "engine-package",
+   "version": "4.3.0",
+   "license": "MIT License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "markupsafe",
+   "kind": "engine-package",
+   "version": "3.0.3",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "matplotlib",
+   "kind": "engine-package",
+   "version": "3.11.2",
+   "license": "License agreement for matplotlib versions 1.3.0 and later",
+   "status": "UNVERIFIED",
+   "obligations": "лицензия не читается из метаданных",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "mdurl",
+   "kind": "engine-package",
+   "version": "0.1.2",
+   "license": "MIT License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "monotonic_alignment_search",
+   "kind": "engine-package",
+   "version": "0.2.2",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "more_itertools",
+   "kind": "engine-package",
+   "version": "11.2.1",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "mpmath",
+   "kind": "engine-package",
+   "version": "1.3.0",
+   "license": "BSD",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "msgpack",
+   "kind": "engine-package",
+   "version": "1.2.4",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "multidict",
+   "kind": "engine-package",
+   "version": "7.2.1",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "narwhals",
+   "kind": "engine-package",
+   "version": "2.28.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "networkx",
+   "kind": "engine-package",
+   "version": "3.7",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "num2words",
+   "kind": "engine-package",
+   "version": "0.5.14",
+   "license": "LGPL",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "LGPL: уведомление",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "numba",
+   "kind": "engine-package",
+   "version": "0.68.1",
+   "license": "BSD",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "numpy",
+   "kind": "engine-package",
+   "version": "2.5.4",
+   "license": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "onnxruntime",
+   "kind": "engine-package",
+   "version": "1.31.1",
+   "license": "MIT License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "opentelemetry_api",
+   "kind": "engine-package",
+   "version": "1.45.2",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "orjson",
+   "kind": "engine-package",
+   "version": "3.13.0",
+   "license": "MPL-2.0 AND (Apache-2.0 OR MIT)",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "MPL-2.0: уведомление",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "packaging",
+   "kind": "engine-package",
+   "version": "26.3",
+   "license": "Apache-2.0 OR BSD-2-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "pandas",
+   "kind": "engine-package",
+   "version": "3.1.1",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "pathvalidate",
+   "kind": "engine-package",
+   "version": "3.3.1",
+   "license": "MIT License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "pillow",
+   "kind": "engine-package",
+   "version": "12.3.0",
+   "license": "MIT-CMU",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "pip",
+   "kind": "engine-package",
+   "version": "26.3",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "piper_tts",
+   "kind": "engine-package",
+   "version": "1.8.0",
+   "license": "GPL-3.0-or-later",
+   "status": "BLOCKED",
+   "obligations": "GPL-3.0-or-later: удалить из движка",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "platformdirs",
+   "kind": "engine-package",
+   "version": "4.14.5",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "pooch",
+   "kind": "engine-package",
+   "version": "1.9.0",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "propcache",
+   "kind": "engine-package",
+   "version": "0.5.4",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "protobuf",
+   "kind": "engine-package",
+   "version": "7.36.2",
+   "license": "3-Clause BSD License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "psutil",
+   "kind": "engine-package",
+   "version": "7.2.2",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "pycparser",
+   "kind": "engine-package",
+   "version": "3.12",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "pydantic",
+   "kind": "engine-package",
+   "version": "2.14.3",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "pydantic_core",
+   "kind": "engine-package",
+   "version": "2.50.4",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "pydub",
+   "kind": "engine-package",
+   "version": "0.25.1",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "pygments",
+   "kind": "engine-package",
+   "version": "2.21.0",
+   "license": "BSD-2-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "pyparsing",
+   "kind": "engine-package",
+   "version": "3.3.3",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "pysbd",
+   "kind": "engine-package",
+   "version": "0.3.4",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "python_dateutil",
+   "kind": "engine-package",
+   "version": "4.0.0",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "python_multipart",
+   "kind": "engine-package",
+   "version": "0.0.34",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "pytz",
+   "kind": "engine-package",
+   "version": "2026.6",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "pyyaml",
+   "kind": "engine-package",
+   "version": "6.0.3",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "qwen_tts",
+   "kind": "engine-package",
+   "version": "0.1.1",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "regex",
+   "kind": "engine-package",
+   "version": "2026.11.9",
+   "license": "Apache-2.0 AND CNRI-Python",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "requests",
+   "kind": "engine-package",
+   "version": "2.34.2",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "rich",
+   "kind": "engine-package",
+   "version": "15.0.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "ruamel_yaml",
+   "kind": "engine-package",
+   "version": "0.18.17",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "ruamel_yaml_clib",
+   "kind": "engine-package",
+   "version": "0.2.15",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "safehttpx",
+   "kind": "engine-package",
+   "version": "0.1.7",
+   "license": "MIT License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "safetensors",
+   "kind": "engine-package",
+   "version": "0.8.0",
+   "license": "Apache Software License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "scikit_learn",
+   "kind": "engine-package",
+   "version": "1.9.1",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "scipy",
+   "kind": "engine-package",
+   "version": "1.18.1",
+   "license": "BSD License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "semantic_version",
+   "kind": "engine-package",
+   "version": "2.10.0",
+   "license": "BSD",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "sentencepiece",
+   "kind": "engine-package",
+   "version": "0.2.3",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "setuptools",
+   "kind": "engine-package",
+   "version": "78.1.0",
+   "license": "MIT License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "shellingham",
+   "kind": "engine-package",
+   "version": "1.5.4",
+   "license": "ISC License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "six",
+   "kind": "engine-package",
+   "version": "1.17.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "soundcard",
+   "kind": "engine-package",
+   "version": "0.4.6",
+   "license": "BSD 3-clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "sounddevice",
+   "kind": "engine-package",
+   "version": "0.5.6",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "soundfile",
+   "kind": "engine-package",
+   "version": "0.14.0",
+   "license": "BSD 3-Clause License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "sox",
+   "kind": "engine-package",
+   "version": "1.5.0",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "soxr",
+   "kind": "engine-package",
+   "version": "1.1.0",
+   "license": "LGPL-2.1-or-later",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "LGPL-2.1-or-later: уведомление",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "speechbrain",
+   "kind": "engine-package",
+   "version": "1.1.2",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "starlette",
+   "kind": "engine-package",
+   "version": "1.10.0",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "sympy",
+   "kind": "engine-package",
+   "version": "1.14.0",
+   "license": "BSD",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "tensorboard",
+   "kind": "engine-package",
+   "version": "2.21.0",
+   "license": "Apache 2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "tensorboard_data_server",
+   "kind": "engine-package",
+   "version": "0.7.2",
+   "license": "Apache 2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "threadpoolctl",
+   "kind": "engine-package",
+   "version": "3.8.0",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "tokenizers",
+   "kind": "engine-package",
+   "version": "0.22.2",
+   "license": "Apache Software License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "tomlkit",
+   "kind": "engine-package",
+   "version": "0.14.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "torch",
+   "kind": "engine-package",
+   "version": "2.11.0+cu128",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "torchaudio",
+   "kind": "engine-package",
+   "version": "2.11.0+cu128",
+   "license": "BSD License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "torchcodec",
+   "kind": "engine-package",
+   "version": "0.17.0",
+   "license": "NOASSERTION",
+   "status": "UNVERIFIED",
+   "obligations": "лицензия не указана в метаданных",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "tqdm",
+   "kind": "engine-package",
+   "version": "4.70.1",
+   "license": "MPL-2.0 AND MIT",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "MPL-2.0: уведомление",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "transformers",
+   "kind": "engine-package",
+   "version": "4.57.3",
+   "license": "Apache 2.0 License",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "truststore",
+   "kind": "engine-package",
+   "version": "0.10.5",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "typeguard",
+   "kind": "engine-package",
+   "version": "4.6.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "typer",
+   "kind": "engine-package",
+   "version": "0.29.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "typing_extensions",
+   "kind": "engine-package",
+   "version": "4.16.0",
+   "license": "PSF-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "typing_inspection",
+   "kind": "engine-package",
+   "version": "0.4.5",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "tzdata",
+   "kind": "engine-package",
+   "version": "2026.6",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "urllib3",
+   "kind": "engine-package",
+   "version": "2.8.0",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "uvicorn",
+   "kind": "engine-package",
+   "version": "0.54.0",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "werkzeug",
+   "kind": "engine-package",
+   "version": "3.1.9",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "yarl",
+   "kind": "engine-package",
+   "version": "1.25.1",
+   "license": "Apache-2.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "zyphra_textnorm",
+   "kind": "engine-package",
+   "version": "0.3.1",
+   "license": "MIT AND Apache-2.0 AND Unicode-3.0",
+   "status": "VERIFIED",
+   "obligations": "",
+   "source": "pypi (METADATA)"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ar-de",
+   "kind": "mt-model",
+   "version": "8e6cbcce68fe",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-de"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ar-en",
+   "kind": "mt-model",
+   "version": "c5b2a50db78d",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-en"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ar-es",
+   "kind": "mt-model",
+   "version": "da86e973e723",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-es"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ar-fr",
+   "kind": "mt-model",
+   "version": "e507d7bc8508",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-fr"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ar-it",
+   "kind": "mt-model",
+   "version": "a9cd988d359c",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-it"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ar-ru",
+   "kind": "mt-model",
+   "version": "89f6e2ad2cca",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-ru"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-de-ar",
+   "kind": "mt-model",
+   "version": "d5d9d874e996",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-de-ar"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-de-en",
+   "kind": "mt-model",
+   "version": "1a922f3b32a8",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-de-en"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-de-es",
+   "kind": "mt-model",
+   "version": "0c0187af74ab",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-de-es"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-de-fr",
+   "kind": "mt-model",
+   "version": "2b4fe242d21e",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-de-fr"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-de-it",
+   "kind": "mt-model",
+   "version": "9038fd00f2ee",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-de-it"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-de-zh",
+   "kind": "mt-model",
+   "version": "cf77098253bb",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-de-zh"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-en-ar",
+   "kind": "mt-model",
+   "version": "03087980e8ce",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-en-ar"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-en-de",
+   "kind": "mt-model",
+   "version": "6183067f769a",
+   "license": "CC-BY-4.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "обязательна атрибуция Helsinki-NLP / OPUS",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-en-de"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-en-es",
+   "kind": "mt-model",
+   "version": "5bc4493d463c",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-en-es"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-en-fr",
+   "kind": "mt-model",
+   "version": "dd7f6540a7a4",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-en-fr"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-en-hi",
+   "kind": "mt-model",
+   "version": "75d7f7c9232b",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-en-hi"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-en-it",
+   "kind": "mt-model",
+   "version": "be5a254d936f",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-en-it"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-en-ru",
+   "kind": "mt-model",
+   "version": "bb09c99d1800",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-en-ru"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-en-zh",
+   "kind": "mt-model",
+   "version": "408d9bc410a3",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-en-zh"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-es-ar",
+   "kind": "mt-model",
+   "version": "76efb7da47ad",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-es-ar"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-es-de",
+   "kind": "mt-model",
+   "version": "77bd27c5e41c",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-es-de"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-es-en",
+   "kind": "mt-model",
+   "version": "c96e2c5399eb",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-es-en"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-es-fr",
+   "kind": "mt-model",
+   "version": "f8be65b3aff0",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-es-fr"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-es-it",
+   "kind": "mt-model",
+   "version": "fceafc8047ea",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-es-it"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-es-ru",
+   "kind": "mt-model",
+   "version": "e49a0dcda47b",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-es-ru"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-fr-ar",
+   "kind": "mt-model",
+   "version": "5469dc759cd9",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-ar"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-fr-de",
+   "kind": "mt-model",
+   "version": "db80d261062d",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-de"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-fr-en",
+   "kind": "mt-model",
+   "version": "c4aed37b318c",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-en"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-fr-es",
+   "kind": "mt-model",
+   "version": "f4263aff464d",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-es"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-fr-ru",
+   "kind": "mt-model",
+   "version": "9e4e5772eccf",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-ru"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-hi-en",
+   "kind": "mt-model",
+   "version": "a7d96a16729f",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-hi-en"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-it-ar",
+   "kind": "mt-model",
+   "version": "11004c1520b3",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-it-ar"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-it-de",
+   "kind": "mt-model",
+   "version": "11728e1aafac",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-it-de"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-it-en",
+   "kind": "mt-model",
+   "version": "42556a0848fc",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-it-en"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-it-es",
+   "kind": "mt-model",
+   "version": "bf60834fa2d3",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-it-es"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-it-fr",
+   "kind": "mt-model",
+   "version": "f28e1c68d391",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-it-fr"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ja-ar",
+   "kind": "mt-model",
+   "version": "bc38619092d9",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-ar"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ja-de",
+   "kind": "mt-model",
+   "version": "def44ae1b731",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-de"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ja-en",
+   "kind": "mt-model",
+   "version": "0770961a39ba",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-en"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ja-es",
+   "kind": "mt-model",
+   "version": "d1693e4d2bc2",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-es"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ja-fr",
+   "kind": "mt-model",
+   "version": "a14bc251dd3c",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-fr"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ja-it",
+   "kind": "mt-model",
+   "version": "3bcf51adb7fc",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-it"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ja-pt",
+   "kind": "mt-model",
+   "version": "15f163ca52b8",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-pt"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ja-ru",
+   "kind": "mt-model",
+   "version": "a6c096d3caf5",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-ru"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ru-ar",
+   "kind": "mt-model",
+   "version": "c76297881a85",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ru-ar"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ru-en",
+   "kind": "mt-model",
+   "version": "fbd6dc73284f",
+   "license": "CC-BY-4.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "обязательна атрибуция Helsinki-NLP / OPUS",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ru-en"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ru-es",
+   "kind": "mt-model",
+   "version": "f7fd0cd65fab",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ru-es"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-ru-fr",
+   "kind": "mt-model",
+   "version": "344bcc7893f3",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-ru-fr"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-zh-de",
+   "kind": "mt-model",
+   "version": "799162f10e25",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-zh-de"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-zh-en",
+   "kind": "mt-model",
+   "version": "cf109095479d",
+   "license": "CC-BY-4.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "обязательна атрибуция Helsinki-NLP / OPUS",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-zh-en"
+  },
+  {
+   "component": "Helsinki-NLP/opus-mt-zh-it",
+   "kind": "mt-model",
+   "version": "b6b0e76640b7",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "уведомление Apache-2.0",
+   "source": "https://huggingface.co/Helsinki-NLP/opus-mt-zh-it"
+  }
+ ]
+}
