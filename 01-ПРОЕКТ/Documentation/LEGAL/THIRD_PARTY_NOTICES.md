@@ -132,6 +132,10 @@ the installer. VB-CABLE is not covered by the licence of this product.
   `Documentation/LEGAL/MODEL_LICENSES.md`.
 - Licensing note: the samples must not be described as "Apache-2.0" until the
   weights licence is confirmed in writing by the dataset owner.
+- Distribution note: the 18 samples ship in the commercial ONEDIR bundle
+  (verified 2026-12-02). Commercial distribution of that bundle is therefore
+  not confirmed until the rightsholder question is resolved or the samples are
+  removed/replaced.
 - Fonts: system fonts only (Segoe UI); no font files are redistributed.
 
 ---

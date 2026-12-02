@@ -2,7 +2,14 @@
  "voice": "es_MX-claude-high",
  "samplerate": 22050,
  "ref_name": "Carlos",
- "license": "UNVERIFIED — voice weights es_MX-claude-high have no licence grant; dataset HirCoir/Piper-TTS-Spanish declares apache-2.0 only (see Documentation/LEGAL/MODEL_LICENSES.md). Synthesised by Piper (MIT), removed from the product 2026-11-24.",
+ "license": "UNVERIFIED — ready WAVs are pre-rendered speech of voice es_MX-claude-high (rhasspy/piper-voices, es/es_MX/claude/high). The voice MODEL_CARD names dataset HirCoir/Piper-TTS-Spanish and its licence apache-2.0, but says nothing about the model weights; no LICENSE file exists for the voice or the repository. The Piper runtime (MIT) was removed from the product on 2026-11-24; that licence does NOT transfer to the voice weights or to these WAV files. The tool that rendered these 18 WAV files is NOT recorded in the repository (tools/build_prompt_audio.py was deleted with Piper); origin of each individual WAV is NOT established. See Documentation/LEGAL/MODEL_LICENSES.md.",
+ "synthesis_tool": "not recorded (Piper removed 2026-11-24; build_prompt_audio.py deleted)",
+ "model": "es_MX-claude-high",
+ "model_repository": "rhasspy/piper-voices (es/es_MX/claude/high)",
+ "dataset": "HirCoir/Piper-TTS-Spanish (Space, apache-2.0 on the Space repo only)",
+ "weights_licence_status": "UNVERIFIED",
+ "derived_audio_licence_status": "UNVERIFIED",
+ "origin_established": false,
  "license_checked": "2026-12-02",
  "items": [
   {
