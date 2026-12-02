@@ -151,7 +151,7 @@ python tools\ci_release_gate.py --bundle ..\03-ТЕСТОВЫЙ-EXE\Auraloom
 | XTTS-v2 | CPML, некоммерческая | **нельзя** в коммерческой версии без письменного разрешения Coqui |
 | VB-CABLE | donationware VB-Audio | распространять с коммерческим ПО можно при указании `www.vb-cable.com` |
 | `piper_tts` в движке | GPL-3.0-or-later | **устранено 02.12**: пакет удалён, гейт движка — 0 блокеров |
-| Голос `es_MX-claude-high` | Apache-2.0 (датасет) | MODEL_CARD датасета `HirCoir/Piper-TTS-Spanish`; нужна атрибуция |
+| Голос `es_MX-claude-high` (`voices/prompts/*.wav`) | `UNVERIFIED` | лицензия **весов** не подтверждена: MODEL_CARD называет Apache-2.0 только для датасета. Подробно — `Documentation/LEGAL/MODEL_LICENSES.md` |
 
 Код самого Auraloom лицензией на распространение пока не оформлен — это
 решение владельца (см. `LEGAL/LICENSE_DECISIONS.md`).

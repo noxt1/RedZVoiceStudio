@@ -260,8 +260,8 @@
    "versionInfo": "NOASSERTION",
    "downloadLocation": "https://huggingface.co/rhasspy/piper-voices es_MX-claude-high",
    "filesAnalyzed": false,
-   "licenseConcluded": "Apache-2.0",
-   "licenseDeclared": "Apache-2.0",
+   "licenseConcluded": "NOASSERTION",
+   "licenseDeclared": "NOASSERTION",
    "copyrightText": "NOASSERTION",
    "supplier": "NOASSERTION"
   },

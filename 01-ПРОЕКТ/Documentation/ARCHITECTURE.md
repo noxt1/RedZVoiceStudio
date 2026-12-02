@@ -1,6 +1,7 @@
 # ARCHITECTURE — Auraloom
 
-Только подтверждённое кодом и запуском. Проверено 2026-11-16.
+Только подтверждённое кодом и запуском. Базовая схема проверена 2026-11-16;
+TTS-слой (пять движков вместо одного) сверен с кодом 2026-12-02.
 
 ## 1. Общая схема
 
@@ -27,7 +28,8 @@
      app/*.py: studio_paths, studio_core,     engine/python.exe
      mic_bridge, cable, hotkeys, translate,   tools/live_translate.py
      wasapi_loopback, incoming_tts            faster-whisper + opus-mt
-                                              + tts_backends (XTTS / Qwen3)
+                                              + tts_backends (ZONOS3 /
+                                                Qwen3 / MOSS / XTTS)
 ```
 
 Тяжёлый стек в GUI не импортируется: `torch`, `TTS`, `transformers` исключены
@@ -54,7 +56,7 @@
 
 | Команда | Параметры | Назначение |
 |---|---|---|
-| `load` | — | загрузить ASR + перевод + XTTS |
+| `load` | — | загрузить ASR + перевод + выбранный TTS (дефолт `zonos3-mini`; XTTS — только при принятой CPML) |
 | `lang` | `code` | язык перевода (es/en/ow/it) |
 | `peer_lang` | `code` | язык речи собеседника (`auto`/es/en/it/ru) |
 | `liveliness` | `level` 0–3 | выразительность синтеза |
@@ -64,7 +66,7 @@
 | `speak` | `text` | озвучить текст (звуковая панель) |
 | `unload` | — | выгрузить модели (RAM) |
 | `quit` | — | завершить процесс |
-| `set_tts` | `id` (`xtts`/`qwen3-tts-0.6b`/`qwen3-tts-1.7b`) | выгрузить текущий TTS и загрузить выбранный |
+| `set_tts` | `id` (`zonos3-mini`/`qwen3-tts-0.6b`/`qwen3-tts-1.7b`/`moss-tts-realtime`/`xtts`) | выгрузить текущий TTS и загрузить выбранный |
 | `tts_status` | — | текущий движок и состояние |
 | `mode` | `code` | Fast/Balanced/Quality/Manual |
 | `stats` | — | RAM/VRAM, очереди, счётчики |
@@ -115,8 +117,10 @@
 Engine.speak/_synthesize_incoming
         │  self._tts_stream(text, lang, params)
         ▼
-  TtsBackend.stream()  ── XttsBackend  (inference_stream, 24 кГц)
-        │              └─ QwenBackend  (generate_voice_clone, 24 кГц)
+  TtsBackend.stream()  ── Zonos3Backend  (transformers, 44,1 → 24 кГц)
+        │              ├─ QwenBackend    (generate_voice_clone, 24 кГц)
+        │              ├─ MossBackend    (отдельный процесс воркера)
+        │              └─ XttsBackend    (inference_stream, только при CPML)
         ▼
   _emit_chunk / _emit_incoming_chunk → очередь GUI
 ```

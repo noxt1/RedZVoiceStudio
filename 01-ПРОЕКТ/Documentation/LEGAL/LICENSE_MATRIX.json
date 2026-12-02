@@ -203,9 +203,9 @@
    "component": "rhasspy/piper-voices es_MX-claude-high",
    "kind": "voice prompts",
    "version": "",
-   "license": "Apache-2.0",
-   "status": "VERIFIED_WITH_OBLIGATIONS",
-   "obligations": "атрибуция: датасет HirCoir/Piper-TTS-Spanish (Apache-2.0), Piper (MIT)",
+   "license": "UNVERIFIED",
+   "status": "UNVERIFIED",
+   "obligations": "лицензия весов не установлена: MODEL_CARD заявляет Apache-2.0 только для датасета; нужен ответ HirCoir",
    "source": "https://huggingface.co/rhasspy/piper-voices es_MX-claude-high"
   },
   {

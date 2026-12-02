@@ -2,9 +2,10 @@
 
 Единая точка входа в документацию проекта. Актуальное состояние на
 **2026-12-02** сводят: **`AI_HANDOFF.md`** (состояние и архитектура),
-**`AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md`** (итог аудита) и
+**`AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md`** (итог аудита),
 **`AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md`** (сборки, тесты,
-комплект тестера).
+комплект тестера) и **`AUDIT/AURALOOM_DOCS_AND_VOICE_LICENSE_AUDIT_2026-12-02.md`**
+(сверка документации с кодом и лицензионная проверка голоса).
 
 Документы для внешних тестировщиков — каталог **[TESTING/](TESTING/)**:
 чек-лист, quick start и форма отчёта об ошибке. Они не требуют знания
@@ -25,7 +26,9 @@ Auraloom — локальное приложение для RP-сервера Re
 1. **Звуковая панель** — 31 реплика с мексиканским акцентом, озвученные голосом
    пользователя, доставка в игру (ресурс сервера / виртуальный кабель / плеер).
 2. **Живой перевод** — «говоришь по-русски → собеседник слышит твой голос на
-   испанском»: Whisper (ASR) → opus-mt (перевод) → XTTS-v2 (синтез твоим голосом).
+   испанском»: Whisper (ASR) → opus-mt (перевод) → TTS-движок (синтез твоим
+   голосом). TTS по умолчанию — **ZONOS3-Mini** (Apache-2.0); выбор движка и
+   порядок — в разделе «TTS: что чем является» ниже.
 3. **Voice Studio** — запись образца голоса, клонирование, профили, проверки
    качества, озвучка текстов.
 
@@ -39,11 +42,42 @@ PySide6 + QML (GUI, app/qtapp)  ──►  app/*.py (ядро, аудио, хо�
         │ JSON-lines через stdin/stdout        │ subprocess
         ▼                                     ▼
   LiveEngine (Qt-объект)  ──────────►  engine/python.exe tools/live_translate.py
-                                        faster-whisper + opus-mt + XTTS-v2
+                                        faster-whisper + opus-mt + tts_backends
 ```
 
-Тяжёлый стек (torch + coqui-tts) в EXE **не входит**, живёт отдельно в
-`%LOCALAPPDATA%\Auraloom\engine`. Подробности — [ARCHITECTURE.md](ARCHITECTURE.md).
+`tools/tts_backends.py` — единый слой синтеза: ZONOS3-Mini (дефолт),
+Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после принятия CPML).
+
+Тяжёлый стек (torch + transformers + coqui-tts) в EXE **не входит**, живёт
+отдельно в `%LOCALAPPDATA%\Auraloom\engine`. Подробности —
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+## TTS: что чем является
+
+Документация ниже описывает **пять** TTS-движков, а не один. Разделение по
+статусу (сверено с `tools/release_policy.py`, `tools/tts_backends.py` и
+`app/qtapp/app_state.py` 2026-12-02):
+
+| Что | Движок | Лицензия | Статус |
+|---|---|---|---|
+| Рабочая конфигурация и дефолт релиза | ZONOS3-Mini (`zonos3-mini`) | Apache-2.0 (веса), MIT (рантайм) | активен |
+| Тестовая сборка RC4 | ZONOS3-Mini + выбор Qwen3-TTS 0.6B/1.7B | Apache-2.0 | активны |
+| Коммерческий профиль (`steam_release.flag`) | тот же Apache-дефолт | Apache-2.0 | активен |
+| Экспериментальный | MOSS-TTS-Realtime (`moss-tts-realtime`) | Apache-2.0 | доступен, отдельный процесс, ~11 ГБ VRAM |
+| Отключён по умолчанию | XTTS-v2 (`xtts`, coqui-tts) | CPML, некоммерческая | скрыт, пока не принята CPML; в поставку не входит |
+| Историческое, не действующая функциональность | Piper и голос `es_MX-claude-high` | — | удалено из продукта 2026-11-24; остались только готовые `voices/prompts/*.wav` |
+
+Отсюда два следствия, которые важно не путать:
+
+- **XTTS-v2 не является активным коммерческим движком.** Он не входит в
+  поставку, его веса не скачиваются автоматически, а `release_policy.py`
+  запрещает выбор, загрузку и синтез без файла `cpml_acceptance.json`.
+  Упоминания XTTS в исторических разделах (`CHANGELOG.md`, `ARCHIVE/`,
+  записи замеров) описывают прошлую конфигурацию, а не текущую.
+- **Piper и его голоса не входят ни в приложение, ни в движок, ни в
+  установщик.** `voices/prompts/*.wav` — заранее синтезированные образцы
+  произношения, которые проигрываются без Piper; если файла нет, подсказка
+  просто не звучит (`app/voice_prompts.py`), а не падает.
 
 ## Документы
 
@@ -52,12 +86,13 @@ PySide6 + QML (GUI, app/qtapp)  ──►  app/*.py (ядро, аудио, хо�
 | [AI_HANDOFF.md](AI_HANDOFF.md) | **главный документ передачи**: состояние, архитектура, реализовано/проверено/нет, модели, задержки, аудио-маршруты, готовность к релизу, миграция бренда |
 | [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md) | что за продукт, экраны, сценарии, реализовано/запланировано |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | подтверждённая кодом архитектура, IPC, состояния, данные |
-| [TTS_ENGINES.md](TTS_ENGINES.md) | XTTS-v2 и Qwen3-TTS: контракт, лицензии, reference, замеры, ограничения |
+| [TTS_ENGINES.md](TTS_ENGINES.md) | все пять TTS-движков (ZONOS3-Mini, Qwen3-TTS, MOSS, XTTS-v2): контракт, лицензии, reference, замеры, ограничения |
 | [FEATURE_PARITY.md](FEATURE_PARITY.md) | **обязательный**: Legacy ↔ новый UI, что перенесено, что нет |
 | [ROADMAP.md](ROADMAP.md) | поэтапный план с ID, приоритетами и критериями закрытия (сверен с кодом 19.11) |
 | [AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md) | технический и лицензионный разбор 01.12: доказательства, блокеры, план действий |
 | [AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md) | итог аудита 02.12: что исправлено, что осталось, проверки и SHA |
 | [AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md](AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md) | **сборки и комплект тестера 02.12**: версии, SHA-256, проверки, ограничения |
+| [AUDIT/AURALOOM_DOCS_AND_VOICE_LICENSE_AUDIT_2026-12-02.md](AUDIT/AURALOOM_DOCS_AND_VOICE_LICENSE_AUDIT_2026-12-02.md) | **сверка документации с кодом и лицензия голоса**: найденные противоречия, доказательства, статус `UNVERIFIED` |
 | [TESTING/AURALOOM_EXTERNAL_TESTING_CHECKLIST.md](TESTING/AURALOOM_EXTERNAL_TESTING_CHECKLIST.md) | **чек-лист внешнего тестирования**: 13 разделов, шаги и ожидаемый результат |
 | [TESTING/AURALOOM_TESTER_QUICK_START.md](TESTING/AURALOOM_TESTER_QUICK_START.md) | короткая инструкция тестеру: установка, устройства, первый перевод |
 | [TESTING/AURALOOM_TEST_REPORT_TEMPLATE.md](TESTING/AURALOOM_TEST_REPORT_TEMPLATE.md) | форма отчёта об ошибке |
@@ -106,7 +141,7 @@ Auraloom/                    # корень проекта
 ├── tests/                   # unittest (524 теста, 1 пропущен)
 ├── voices/ player/ html/ sounds/ out/   # ресурсы озвучки и плеера
 ├── lines.json               # 33 фразы: es/ru/en/ow/it, категории, клавиши
-├── dist/Auraloom.exe          # собранное приложение (onefile)
+├── dist/beta/               # превью-сборки; рабочий ONEDIR-бандл — ../03-ТЕСТОВЫЙ-EXE/Auraloom
 └── Documentation/           # этот каталог
 ```
 

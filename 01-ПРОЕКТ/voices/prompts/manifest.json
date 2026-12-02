@@ -2,7 +2,8 @@
  "voice": "es_MX-claude-high",
  "samplerate": 22050,
  "ref_name": "Carlos",
- "license": "Apache-2.0 (es_MX-claude-high) + MIT (piper)",
+ "license": "UNVERIFIED — voice weights es_MX-claude-high have no licence grant; dataset HirCoir/Piper-TTS-Spanish declares apache-2.0 only (see Documentation/LEGAL/MODEL_LICENSES.md). Synthesised by Piper (MIT), removed from the product 2026-11-24.",
+ "license_checked": "2026-12-02",
  "items": [
   {
    "index": 0,

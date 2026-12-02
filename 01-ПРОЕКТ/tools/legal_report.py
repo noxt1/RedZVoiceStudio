@@ -85,12 +85,17 @@ MODELS = [
      "NOT_APPLICABLE", "только инструмент, в поставку не входит",
      "Apache-2.0"),
     # MODEL_CARD голоса (es/es_MX/claude/high/MODEL_CARD в rhasspy/piper-voices)
-    # указывает Dataset: HirCoir/Piper-TTS-Spanish, License: apache-2.0;
-    # сам репозиторий голосов — MIT. Проверено 2026-12-02.
-    ("rhasspy/piper-voices es_MX-claude-high", "voice prompts", "Apache-2.0",
-     "VERIFIED_WITH_OBLIGATIONS",
-     "атрибуция: датасет HirCoir/Piper-TTS-Spanish (Apache-2.0), Piper (MIT)",
-     "Apache-2.0"),
+    # называет Apache-2.0 ТОЛЬКО для датасета HirCoir/Piper-TTS-Spanish;
+    # про веса там ничего нет, отдельного LICENSE нет ни у голоса, ни у
+    # репозитория (тег cardData license:mit — общий тег коллекции без текста).
+    # Пересмотрено 2026-12-02: статус UNVERIFIED. Подробно —
+    # Documentation/LEGAL/MODEL_LICENSES.md и
+    # Documentation/AUDIT/AURALOOM_DOCS_AND_VOICE_LICENSE_AUDIT_2026-12-02.md
+    ("rhasspy/piper-voices es_MX-claude-high", "voice prompts", "UNVERIFIED",
+     "UNVERIFIED",
+     "лицензия весов не установлена: MODEL_CARD заявляет Apache-2.0 только "
+     "для датасета; нужен ответ HirCoir",
+     "NOASSERTION"),
 ]
 
 # Переопределения статусов для пакетов движка.

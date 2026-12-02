@@ -124,10 +124,14 @@ the installer. VB-CABLE is not covered by the licence of this product.
 - Application icon: `app/studio.ico`, created for this project.
 - Voice prompt samples in `voices/prompts/`: pre-rendered speech used as
   pronunciation examples. Voice model: `es_MX-claude-high` from
-  `rhasspy/piper-voices` (repository MIT); its MODEL_CARD declares the
-  training dataset `HirCoir/Piper-TTS-Spanish` under Apache-2.0. The samples
-  are distributed under Apache-2.0 with this attribution — see
+  `rhasspy/piper-voices`. **Licence status: UNVERIFIED.** The voice's
+  MODEL_CARD names the dataset `HirCoir/Piper-TTS-Spanish` and its licence
+  (Apache-2.0), but declares nothing about the model weights, and there is no
+  LICENSE file for the voice or for the repository. The weights themselves are
+  not distributed. Evidence and the pending rightsholder question are in
   `Documentation/LEGAL/MODEL_LICENSES.md`.
+- Licensing note: the samples must not be described as "Apache-2.0" until the
+  weights licence is confirmed in writing by the dataset owner.
 - Fonts: system fonts only (Segoe UI); no font files are redistributed.
 
 ---

@@ -21,7 +21,7 @@ OpenMOSS-Team/MOSS-Audio-Tokenizer,TTS codec,,Apache-2.0,VERIFIED,уведомл
 OpenMOSS/MOSS-TTS,TTS runtime,,Apache-2.0,VERIFIED,уведомление Apache-2.0,https://huggingface.co/OpenMOSS/MOSS-TTS
 tts-hub/XTTS-v2,TTS,,Coqui Public Model License (CPML),BLOCKED,некоммерческая лицензия: нужно письменное разрешение Coqui,https://huggingface.co/tts-hub/XTTS-v2
 speechbrain/spkrec-ecapa-voxceleb,speaker encoder,,Apache-2.0,NOT_APPLICABLE,"только инструмент, в поставку не входит",https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb
-rhasspy/piper-voices es_MX-claude-high,voice prompts,,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,"атрибуция: датасет HirCoir/Piper-TTS-Spanish (Apache-2.0), Piper (MIT)",https://huggingface.co/rhasspy/piper-voices es_MX-claude-high
+rhasspy/piper-voices es_MX-claude-high,voice prompts,,UNVERIFIED,UNVERIFIED,лицензия весов не установлена: MODEL_CARD заявляет Apache-2.0 только для датасета; нужен ответ HirCoir,https://huggingface.co/rhasspy/piper-voices es_MX-claude-high
 absl_py,engine-package,2.5.1,Apache-2.0,VERIFIED,,pypi (METADATA)
 accelerate,engine-package,1.12.0,Apache,VERIFIED,,pypi (METADATA)
 aiohappyeyeballs,engine-package,2.7.1,PSF-2.0,VERIFIED,,pypi (METADATA)

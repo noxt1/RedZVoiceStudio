@@ -1,6 +1,6 @@
 # Полное дерево репозитория
 
-Сгенерировано `tools/repo_tree.py` по `git ls-files` (ветка `chore/repo-structure-2026-12-01`, файлов: 535).
+Сгенерировано `tools/repo_tree.py` по `git ls-files` (ветка `docs/sync-and-voice-license-2026-12-02`, файлов: 540).
 Не отслеживаемые Git артефакты (сборки, движок, комплекты, модели) в
 дерево не входят — их состав описан отдельной таблицей.
 
@@ -173,6 +173,9 @@
 
 01-ПРОЕКТ/html/
     index.html
+
+01-ПРОЕКТ/installers/
+    README.md
 
 01-ПРОЕКТ/player/
     index.html
@@ -460,6 +463,7 @@ specs/008-release-readiness/
 01-ПРОЕКТ/Documentation/AUDIT/
     AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md
     AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md
+    AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md
 
 01-ПРОЕКТ/Documentation/INVESTIGATIONS/
     MICROPHONE_INPUT_QUALITY.md
@@ -479,6 +483,11 @@ specs/008-release-readiness/
     SBOM.spdx.json
     SOFTWARE_DEPENDENCIES.md
     THIRD_PARTY_NOTICES.md
+
+01-ПРОЕКТ/Documentation/TESTING/
+    AURALOOM_EXTERNAL_TESTING_CHECKLIST.md
+    AURALOOM_TESTER_QUICK_START.md
+    AURALOOM_TEST_REPORT_TEMPLATE.md
 
 01-ПРОЕКТ/app/qtapp/
     __init__.py

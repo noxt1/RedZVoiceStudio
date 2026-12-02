@@ -58,12 +58,18 @@ python tools/legal_report.py --engine <движок> --out Documentation/LEGAL  
 | Qt / PySide6 6.12 | `COMPLIANT AFTER FIXES` | LGPLv3 допустим, но из бандла убраны GPLv3-only модули (сделано в этой ветке) |
 | VB-CABLE | `VERIFIED_WITH_OBLIGATIONS` | распространение с коммерческим ПО разрешено при атрибуции и donationware |
 | `piper_tts` в движке | `FIXED` | пакет удалён из движка 02.12; гейт движка — 0 блокеров |
-| Голосовые подсказки `es_MX-claude-high` | `VERIFIED_WITH_OBLIGATIONS` | MODEL_CARD датасета `HirCoir/Piper-TTS-Spanish` — Apache-2.0; нужна атрибуция |
+| Голосовые подсказки `es_MX-claude-high` | `UNVERIFIED` | лицензия **весов** не подтверждена: MODEL_CARD называет Apache-2.0 только для датасета, отдельного LICENSE нет. Веса не поставляются (только 18 готовых wav); замена без кода |
 | `matplotlib` / `cycler` / `kiwisolver` / `torchcodec` | `VERIFIED` | PSF-2.0 / BSD-3-Clause; проверено по файлам `LICENSE` |
 
 **Оставшийся коммерческий блокер (P0):** XTTS-v2 в коммерческой
 конфигурации. GPLv3-only модули Qt и `piper_tts` устранены; новый комплект
 собран 02.12.2026 и прошёл `check_distribution.py`.
+
+**Открытый вопрос (P1, не блокер):** голос `es_MX-claude-high` — статус
+`UNVERIFIED` после пересмотра 2026-12-02. Запрета не найдено, разрешения
+тоже; распространяются только 18 заранее синтезированных `voices/prompts/*.wav`.
+Исключение из коммерческого профиля не требует правки кода (см.
+`MODEL_LICENSES.md`, раздел о голосе).
 
 ---
 
