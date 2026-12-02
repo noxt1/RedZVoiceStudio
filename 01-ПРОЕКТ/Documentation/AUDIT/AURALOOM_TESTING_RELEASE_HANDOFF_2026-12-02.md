@@ -18,7 +18,7 @@
 | База спринта | `093e6fe` (`origin/chore/repo-structure-2026-12-01`) |
 | `main` | `9fc19e4` — не менялся |
 | RC3-ветка | `work/auraloom-rc3-owner-feedback-2026-11-30` = `be883fb` — не менялась |
-| Итоговый коммит | этот документ входит в коммит `docs(release): prepare the tester kit and rc4 builds`; его SHA — HEAD ветки после push |
+| Итоговый коммит | `fbf99df1824e7fe348113bca6e34284b40becd70` — `build(release): ship the rc4 tester kit and close the licence blockers` (этот документ входит в него) |
 
 Merge в `main`/RC3 не выполнялся, force push и destructive-операции не
 использовались.
