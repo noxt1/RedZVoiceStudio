@@ -23,6 +23,17 @@ import zlib
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(APP)
 
+# Документы тестера кладутся в корень комплекта: человек, который не знает
+# проекта, должен найти инструкцию рядом с Setup.exe, а не в Git.
+TESTER_DOCS = (
+    ("Documentation/TESTING/AURALOOM_TESTER_QUICK_START.md",
+     "README-ТЕСТЕРУ.md"),
+    ("Documentation/TESTING/AURALOOM_EXTERNAL_TESTING_CHECKLIST.md",
+     "ЧЕК-ЛИСТ-ТЕСТИРОВАНИЯ.md"),
+    ("Documentation/TESTING/AURALOOM_TEST_REPORT_TEMPLATE.md",
+     "ФОРМА-ОТЧЁТА-ОБ-ОШИБКЕ.md"),
+)
+
 
 def log(message: str) -> None:
     print(f"[kit] {message}", flush=True)
@@ -37,13 +48,18 @@ def sha256(path: str) -> str:
 
 
 def version_of(bundle: str) -> str:
-    for name in ("branding.py", "_internal/branding.py"):
-        path = os.path.join(bundle, name)
+    # Сначала исходник: PyInstaller компилирует branding.py в PYZ, и в
+    # ONEDIR-бандле файла может не быть — тогда манифест молча получал
+    # старую версию из захардкоженного fallback.
+    for name in (os.path.join(APP, "app", "branding.py"),
+                 os.path.join(bundle, "branding.py"),
+                 os.path.join(bundle, "_internal", "branding.py")):
+        path = name
         if os.path.isfile(path):
             try:
                 text = open(path, encoding="utf-8", errors="replace").read()
                 for line in text.splitlines():
-                    if line.strip().startswith("VERSION"):
+                    if line.strip().startswith("APP_VERSION"):
                         return line.split("=", 1)[1].strip().strip("\"'")
             except Exception:  # noqa: BLE001
                 pass
@@ -116,6 +132,54 @@ def crc32_file(path: str) -> int:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
             value = zlib.crc32(chunk, value)
     return value & 0xFFFFFFFF
+
+
+def verify_app_zip(zip_path: str) -> None:
+    """В app.zip обязаны быть LGPLv3/GPLv3 и уведомления.
+
+    Спека падает без LICENSES/, но проверять надо фактический архив: так
+    исключён вариант «каталог есть, а в payload не попал».
+    """
+    with zipfile.ZipFile(zip_path) as zf:
+        names = [name.replace("\\", "/") for name in zf.namelist()]
+    needed = ("LICENSES/LGPL-3.0.txt", "LICENSES/GPL-3.0.txt",
+              "LICENSES/THIRD_PARTY_NOTICES.md")
+    missing = [need for need in needed
+               if not any(name.endswith(need) for name in names)]
+    if missing:
+        raise SystemExit("в app.zip нет лицензионных файлов: "
+                         + ", ".join(missing))
+    log("app.zip: LGPLv3, GPLv3 и уведомления на месте")
+
+
+def copy_tester_docs(out_dir: str) -> None:
+    """Положить Quick Start, чек-лист и форму отчёта рядом с установщиком."""
+    for source, target in TESTER_DOCS:
+        path = os.path.join(APP, source)
+        if not os.path.isfile(path):
+            raise SystemExit(f"нет документа тестера: {source}")
+        shutil.copy2(path, os.path.join(out_dir, target))
+        log(f"документ: {target}")
+
+
+def write_kit_checksums(out_dir: str, manifest: dict) -> str:
+    """SHA-256 всех файлов комплекта (кроме самого списка) + версия."""
+    path = os.path.join(out_dir, "SHA256SUMS.txt")
+    lines = []
+    for base, dirs, files in os.walk(out_dir):
+        dirs[:] = [d for d in dirs if d not in ("__pycache__",)]
+        for name in sorted(files):
+            full = os.path.join(base, name)
+            if full == path:
+                continue
+            rel = os.path.relpath(full, out_dir).replace(os.sep, "/")
+            lines.append(f"{sha256(full)}  {rel}")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(f"# Auraloom {manifest.get('version', '')} "
+                 f"({manifest.get('built', '')})\n")
+        fh.write("\n".join(sorted(lines)) + "\n")
+    log(f"checksums: {path} ({len(lines)} файлов)")
+    return path
 
 
 def verify_engine_zip(zip_path: str, engine_dir: str,
@@ -239,6 +303,7 @@ def build_payload(bundle: str, out_dir: str, version: str,
         skip_dirs=("__pycache__", "logs", "engine"),
         skip_ext=(".log",))
     log(f"  {files} файлов, {unpacked_app / 1024 ** 2:.0f} МБ")
+    verify_app_zip(app_zip)
     exe = os.path.join(bundle, "Auraloom.exe")
     exe_sha = sha256(exe)
 
@@ -289,6 +354,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reuse-engine", default="", metavar="KIT",
                         help="переиспользовать engine.zip предыдущего "
                              "комплекта после пофайловой сверки с бандлом")
+    parser.add_argument("--no-docs", action="store_true",
+                        help="не копировать документы тестера (для внутренней "
+                             "коммерческой сборки)")
     args = parser.parse_args(argv)
     bundle = os.path.abspath(args.bundle)
     out_dir = os.path.abspath(args.out)
@@ -303,6 +371,9 @@ def main(argv: list[str] | None = None) -> int:
         manifest = build_payload(bundle, out_dir, version, args.reuse_engine)
         log(f"manifest: {manifest['version']}, "
             f"required {manifest['required_space'] / 1024 ** 3:.1f} ГБ")
+        if not args.no_docs:
+            copy_tester_docs(out_dir)
+        write_kit_checksums(out_dir, manifest)
     log("готово")
     return 0
 

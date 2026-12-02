@@ -141,26 +141,24 @@ Apache-2.0. Движок остаётся экспериментальным п�
 
 - В `voices/prompts/manifest.json` заявлено: `Apache-2.0 (es_MX-claude-high) +
   MIT (piper)`.
-- Проверка 2026-12-01: в метаданных голоса `es_MX-claude-high`
-  (`es/es_MX/claude/high/es_MX-claude-high.onnx.json` в `rhasspy/piper-voices`)
-  **нет поля лицензии**; есть только `dataset: "claude"`, язык и параметры
-  синтеза. Репозиторий `rhasspy/piper-voices` в целом помечен MIT — это
-  лицензия кода/скриптов репозитория, а не датасета, на котором обучен голос.
-- Вывод: заявленный Apache-2.0 для этого голоса **не подтверждён** →
-  `UNVERIFIED`.
-- Риск: файлы — это синтезированная речь (не копия записи человека), поэтому
-  риск ниже, чем у настоящего голосового сэмпла, но лицензия датасета
-  неизвестна.
-- Рекомендация (P2): заменить подсказки на синтез дефолтным Apache-2.0
-  движком или записать их голосом владельца, затем обновить манифест. Сейчас
-  ничего не удалено, чтобы не менять поведение Voice Studio.
+- `.onnx.json` голоса (`es/es_MX/claude/high/es_MX-claude-high.onnx.json`)
+  содержит только `dataset: "claude"`, язык и параметры синтеза — без поля
+  лицензии. Но рядом лежит `MODEL_CARD`, который и есть первоисточник:
+  `Dataset: https://huggingface.co/spaces/HirCoir/Piper-TTS-Spanish`,
+  `License: apache-2.0`.
+  <https://huggingface.co/rhasspy/piper-voices/blob/main/es/es_MX/claude/high/MODEL_CARD>
+- Репозиторий `rhasspy/piper-voices` в целом — MIT (код/скрипты), сам голос
+  обучен на датасете с заявленной Apache-2.0. Проверено 2026-12-02.
+- Вывод: `VERIFIED_WITH_OBLIGATIONS` — уведомление и атрибуция
+  `HirCoir/Piper-TTS-Spanish` (Apache-2.0) и Piper (MIT). Файлы —
+  синтезированная речь, не запись человека; исходные wav не распространяются.
 
 ### Прочие модельные компоненты
 
 | Компонент | Лицензия | Использование | Статус |
 |---|---|---|---|
 | `speechbrain/spkrec-ecapa-voxceleb` (sha `0f99f2d0ebe8`) | Apache-2.0 | только инструмент `tools/voice_similarity.py`, в поставку не входит | `NOT_APPLICABLE` |
-| `piper_tts` 1.8.0 (пакет) | **GPL-3.0-or-later** | не импортируется приложением, но лежит в `engine.zip` | `BLOCKED` |
+| `piper_tts` 1.8.0 (пакет) | **GPL-3.0-or-later** | удалён из движка 2026-12-02; гейт `check_engine_licenses.py` — 0 блокеров | `FIXED` |
 
 ---
 
@@ -171,6 +169,10 @@ Apache-2.0. Движок остаётся экспериментальным п�
 - Можно использовать при выполнении условий: 49 OPUS-MT (Apache-2.0 —
   уведомления), 3 OPUS-MT (CC-BY-4.0 — атрибуция).
 - Нельзя без отдельного разрешения: XTTS-v2 (CPML).
-- Пока не подтверждено: MOSS-TTS-Realtime (код рантайма), голос
-  `es_MX-claude-high`.
-- Требуется исключить из поставки: `piper_tts` в движке.
+- Голос `es_MX-claude-high`: Apache-2.0 по MODEL_CARD датасета
+  (`HirCoir/Piper-TTS-Spanish`) — `VERIFIED_WITH_OBLIGATIONS`, нужна
+  атрибуция.
+- Исключено из поставки: `piper_tts` в движке (удалён 2026-12-02).
+- Остаётся юридический блокер: XTTS-v2 (CPML) — нужно письменное разрешение
+  Coqui либо явный запрет движка в коммерческой сборке (сейчас запрещён
+  политикой `tools/release_policy.py`).

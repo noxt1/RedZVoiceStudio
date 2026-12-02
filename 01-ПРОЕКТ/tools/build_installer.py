@@ -281,9 +281,12 @@ def build_payload(stage: str, setup: str, uninstall: str, bundle: str) -> dict:
 
 
 def release_gate(payload: str) -> None:
-    """Гейт по готовому payload/app: маркер Steam и отсутствие весов XTTS."""
-    run([sys.executable, "tools/ci_release_gate.py", "--bundle",
-         os.path.join(payload, "app")])
+    """Гейт по готовому payload/app: политика движков и лицензии поставки."""
+    app_dir = os.path.join(payload, "app")
+    run([sys.executable, "tools/ci_release_gate.py", "--bundle", app_dir])
+    # check_distribution проверяет фактические файлы (Qt GPLv3-only, piper,
+    # веса XTTS, LICENSES), а не только .spec.
+    run([sys.executable, "tools/check_distribution.py", "--dist", app_dir])
 
 
 # --------------------------------------------------------------------------

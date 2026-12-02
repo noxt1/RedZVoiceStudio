@@ -1,5 +1,5 @@
 {
- "audit_date": "2026-12-01",
+ "audit_date": "2026-12-02",
  "components": [
   {
    "component": "Python",
@@ -203,9 +203,9 @@
    "component": "rhasspy/piper-voices es_MX-claude-high",
    "kind": "voice prompts",
    "version": "",
-   "license": "UNVERIFIED",
-   "status": "UNVERIFIED",
-   "obligations": "лицензия датасета не заявлена; заменить подсказки",
+   "license": "Apache-2.0",
+   "status": "VERIFIED_WITH_OBLIGATIONS",
+   "obligations": "атрибуция: датасет HirCoir/Piper-TTS-Spanish (Apache-2.0), Piper (MIT)",
    "source": "https://huggingface.co/rhasspy/piper-voices es_MX-claude-high"
   },
   {
@@ -419,9 +419,9 @@
    "component": "cycler",
    "kind": "engine-package",
    "version": "0.12.1",
-   "license": "Copyright (c) 2015, matplotlib project",
-   "status": "UNVERIFIED",
-   "obligations": "лицензия не читается из метаданных",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "уведомление BSD-3-Clause",
    "source": "pypi (METADATA)"
   },
   {
@@ -680,9 +680,9 @@
    "component": "kiwisolver",
    "kind": "engine-package",
    "version": "1.5.1",
-   "license": "=========================",
-   "status": "UNVERIFIED",
-   "obligations": "лицензия не читается из метаданных",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "уведомление BSD-3-Clause",
    "source": "pypi (METADATA)"
   },
   {
@@ -761,9 +761,9 @@
    "component": "matplotlib",
    "kind": "engine-package",
    "version": "3.11.2",
-   "license": "License agreement for matplotlib versions 1.3.0 and later",
-   "status": "UNVERIFIED",
-   "obligations": "лицензия не читается из метаданных",
+   "license": "PSF-2.0",
+   "status": "VERIFIED",
+   "obligations": "лицензия matplotlib (PSF-подобная): уведомление",
    "source": "pypi (METADATA)"
   },
   {
@@ -935,15 +935,6 @@
    "license": "MIT",
    "status": "VERIFIED",
    "obligations": "",
-   "source": "pypi (METADATA)"
-  },
-  {
-   "component": "piper_tts",
-   "kind": "engine-package",
-   "version": "1.8.0",
-   "license": "GPL-3.0-or-later",
-   "status": "BLOCKED",
-   "obligations": "GPL-3.0-or-later: удалить из движка",
    "source": "pypi (METADATA)"
   },
   {
@@ -1364,9 +1355,9 @@
    "component": "torchcodec",
    "kind": "engine-package",
    "version": "0.17.0",
-   "license": "NOASSERTION",
-   "status": "UNVERIFIED",
-   "obligations": "лицензия не указана в метаданных",
+   "license": "BSD-3-Clause",
+   "status": "VERIFIED",
+   "obligations": "уведомление BSD-3-Clause; CUDA — NVIDIA EULA",
    "source": "pypi (METADATA)"
   },
   {

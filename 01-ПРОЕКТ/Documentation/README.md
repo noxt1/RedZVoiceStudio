@@ -1,9 +1,14 @@
 # Auraloom — документация
 
 Единая точка входа в документацию проекта. Актуальное состояние на
-**2026-12-01** сводят два документа: **`AI_HANDOFF.md`** (состояние и
-архитектура) и **`AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md`**
-(технический и лицензионный аудит с доказательствами).
+**2026-12-02** сводят: **`AI_HANDOFF.md`** (состояние и архитектура),
+**`AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md`** (итог аудита) и
+**`AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md`** (сборки, тесты,
+комплект тестера).
+
+Документы для внешних тестировщиков — каталог **[TESTING/](TESTING/)**:
+чек-лист, quick start и форма отчёта об ошибке. Они не требуют знания
+внутренностей проекта.
 
 Правила работы агентов и людей — в корневом [AGENTS.md](../../AGENTS.md).
 Лицензии и готовность к коммерческому выпуску — каталог
@@ -50,7 +55,12 @@ PySide6 + QML (GUI, app/qtapp)  ──►  app/*.py (ядро, аудио, хо�
 | [TTS_ENGINES.md](TTS_ENGINES.md) | XTTS-v2 и Qwen3-TTS: контракт, лицензии, reference, замеры, ограничения |
 | [FEATURE_PARITY.md](FEATURE_PARITY.md) | **обязательный**: Legacy ↔ новый UI, что перенесено, что нет |
 | [ROADMAP.md](ROADMAP.md) | поэтапный план с ID, приоритетами и критериями закрытия (сверен с кодом 19.11) |
-| [AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md) | **главный документ аудита 01.12**: технический и лицензионный разбор, доказательства, блокеры, план действий |
+| [AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md) | технический и лицензионный разбор 01.12: доказательства, блокеры, план действий |
+| [AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md) | итог аудита 02.12: что исправлено, что осталось, проверки и SHA |
+| [AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md](AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md) | **сборки и комплект тестера 02.12**: версии, SHA-256, проверки, ограничения |
+| [TESTING/AURALOOM_EXTERNAL_TESTING_CHECKLIST.md](TESTING/AURALOOM_EXTERNAL_TESTING_CHECKLIST.md) | **чек-лист внешнего тестирования**: 13 разделов, шаги и ожидаемый результат |
+| [TESTING/AURALOOM_TESTER_QUICK_START.md](TESTING/AURALOOM_TESTER_QUICK_START.md) | короткая инструкция тестеру: установка, устройства, первый перевод |
+| [TESTING/AURALOOM_TEST_REPORT_TEMPLATE.md](TESTING/AURALOOM_TEST_REPORT_TEMPLATE.md) | форма отчёта об ошибке |
 | [LEGAL/README.md](LEGAL/README.md) | **лицензионный досье**: модели, зависимости, Qt, VB-CABLE, Steam, SBOM, журнал решений |
 | [REPOSITORY_TREE.md](REPOSITORY_TREE.md) | полное дерево репозитория с назначением каталогов |
 | [AUDIT_2026-11-19.md](AUDIT_2026-11-19.md) | сводный аудит дельты: состояние, сверка с GitHub, проверки, ограничения |
@@ -88,12 +98,12 @@ Auraloom/                    # корень проекта
 │   ├── hotkeys.py           # глобальные хоткеи (RegisterHotKey)
 │   ├── translate.py         # текстовый перевод (fallback)
 │   ├── ui/                  # Legacy Tk-интерфейс (3 и 6 вкладок)
-│   ├── auraloom_qa.spec     # PyInstaller ONEDIR — основная сборка (qa + steam)
-│   ├── auraloom.spec        # PyInstaller, устаревшая точка сборки
+│   ├── auraloom_qa.spec     # PyInstaller ONEDIR — единственная спецификация сборки
+│   ├── auraloom.spec        # выполняет auraloom_qa.spec (совместимость вызова)
 │   └── qt_license_policy    # см. tools/qt_modules.py: какие Qt-модули можно
 │                            # ставить в бандл (GPLv3-only вырезаются)
 ├── tools/                   # CLI: движок перевода, озвучка, проверки, сборка
-├── tests/                   # unittest (503 теста, 1 пропущен)
+├── tests/                   # unittest (524 теста, 1 пропущен)
 ├── voices/ player/ html/ sounds/ out/   # ресурсы озвучки и плеера
 ├── lines.json               # 33 фразы: es/ru/en/ow/it, категории, клавиши
 ├── dist/Auraloom.exe          # собранное приложение (onefile)

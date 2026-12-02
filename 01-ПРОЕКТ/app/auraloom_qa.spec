@@ -93,6 +93,25 @@ if STEAM_RELEASE:
     else:
         raise SystemExit("Steam-сборка: нет app/steam_release.flag")
 
+# --- VB-CABLE в тестовой поставке (только по явному запросу) -----------
+# Тестерам нужен виртуальный кабель, но в коммерческий бандл пакет не кладём:
+# приложение скачивает его по закреплённому URL. Для тестовой сборки пакет
+# можно положить рядом: AURALOOM_INCLUDE_CABLE=1. Условия VB-Audio разрешают
+# поставку «AS IS together with your application» при атрибуции
+# (Documentation/LEGAL/AUDIO_DRIVER_LICENSES.md); гейт дистрибутива
+# проверяет, что уведомления с vb-cable.com и donationware на месте.
+if os.environ.get("AURALOOM_INCLUDE_CABLE", "").strip() == "1":
+    _cable_dir = os.path.join(ROOT, "installers")
+    _cable_files = sorted(
+        os.path.join(_cable_dir, name) for name in os.listdir(_cable_dir)
+        if name.lower().endswith((".zip", ".exe", ".msi"))
+    ) if os.path.isdir(_cable_dir) else []
+    if not _cable_files:
+        raise SystemExit("VB-CABLE: AURALOOM_INCLUDE_CABLE=1, но installers/ пуст")
+    for _full in _cable_files:
+        datas.append((_full, "installers"))
+    print(">>> data: VB-CABLE -> installers (", len(_cable_files), "файл(ов))")
+
 # --- Обязательные лицензионные тексты (LGPLv3 для Qt) ------------------
 # Qt распространяется под LGPLv3: вместе с программой пользователь должен
 # получить текст лицензии и уведомление (qt.io: «providing a copy of the LGPL

@@ -1,6 +1,6 @@
 # Полное дерево репозитория
 
-Сгенерировано `tools/repo_tree.py` по `git ls-files` (ветка `chore/repo-structure-2026-12-01`, файлов: 534).
+Сгенерировано `tools/repo_tree.py` по `git ls-files` (ветка `chore/repo-structure-2026-12-01`, файлов: 535).
 Не отслеживаемые Git артефакты (сборки, движок, комплекты, модели) в
 дерево не входят — их состав описан отдельной таблицей.
 
@@ -459,6 +459,7 @@ specs/008-release-readiness/
 
 01-ПРОЕКТ/Documentation/AUDIT/
     AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md
+    AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md
 
 01-ПРОЕКТ/Documentation/INVESTIGATIONS/
     MICROPHONE_INPUT_QUALITY.md

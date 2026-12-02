@@ -75,18 +75,19 @@ DataVisualization, Graphs, VirtualKeyboard, Quick 3D, Quick Timeline) в
 
 ### Проверить (нельзя считать разрешённым)
 
-| Пакет | Что не так |
-|---|---|
-| `matplotlib` 3.11.2 | в метаданных текст «License agreement for matplotlib versions 1.3.0 and later» вместо идентификатора; фактически PSF-подобная лицензия matplotlib |
-| `cycler` 1.12.1 | в поле License — строка copyright, не лицензия; фактически BSD |
-| `kiwisolver` 1.5.1 | в поле License — разделитель `====`; лицензия не читается из метаданных |
-| `torchcodec` 0.17.0 | лицензия не указана в метаданных пакета |
+| Пакет | Метаданные | Проверено по файлу лицензии |
+|---|---|---|
+| `matplotlib` 3.11.2 | текст «License agreement for matplotlib versions 1.3.0 and later» | **PSF-2.0** (лицензия matplotlib) — `VERIFIED` |
+| `cycler` 0.12.1 | в поле License — строка copyright | **BSD-3-Clause** — `VERIFIED` |
+| `kiwisolver` 1.5.1 | в поле License — разделитель `====` | **BSD-3-Clause** — `VERIFIED` |
+| `torchcodec` 0.17.0 | `License-File: LICENSE`, текст не в поле License | **BSD-3-Clause** (Copyright 2024 Meta) — `VERIFIED` |
 
 Все четыре — транзитивные зависимости (matplotlib/cycler/kiwisolver тянутся
-`librosa`/`speechbrain`, torchcodec — `torchaudio`). Их нужно либо
-подтвердить по первоисточнику, либо не поставлять. Практический путь: они не
-нужны для работы приложения и могут быть удалены из движка вместе с
-`librosa`/`matplotlib` — это также снимает ~100 МБ.
+`librosa`/`speechbrain`, torchcodec — `torchaudio`). Лицензии подтверждены
+2026-12-02 по файлам `LICENSE` внутри пакетов и добавлены в уведомления;
+отдельного разрешения они не требуют. `tools/legal_report.py` содержит
+`LICENSE_OVERRIDES`, потому что в METADATA вместо SPDX-идентификатора лежит
+проза.
 
 ### Ключевые разрешительные лицензии (без условий, кроме уведомлений)
 

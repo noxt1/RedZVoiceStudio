@@ -658,6 +658,26 @@ SHA-256 `55d5c4e248db8ad735f33db827c2749b3f3286993e852a98bb975bbb207a01b5`.
 - Пользовательские данные: `%LOCALAPPDATA%\Auraloom\workspace`; Setup их
   не трогает; удаление данных — только `--purge-data`/отдельная галочка.
 
+### Состояние на 2026-12-02 (rc4, комплект тестера)
+
+- Ветка `chore/repo-structure-2026-12-01`, версия `2026.12.02-rc4`.
+  Тестовая сборка: `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/Auraloom-test-2026.12.02/Auraloom`,
+  коммерческая: `.../Auraloom-commercial-2026.12.02/Auraloom` (маркер
+  `steam_release.flag`).
+- Комплект тестера: `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Test-2026.12.02` —
+  `Auraloom-Setup.exe`, `payload/app.zip`, `payload/engine.zip`, manifest,
+  `SHA256SUMS.txt`, Quick Start, чек-лист и форма отчёта.
+- `piper_tts` удалён из движка (без pip: пакет лежал в embeddable Python),
+  гейт движка — 0 блокеров; `engine.zip` пересобран без него.
+- `LICENSES/` (LGPLv3, GPLv3, уведомления) входит в обе сборки и в `app.zip`;
+  `build_kit.py` проверяет их наличие в архиве, `build_installer.py` гоняет
+  `check_distribution.py` по готовому payload.
+- VB-CABLE: официальный пакет 45 в `01-ПРОЕКТ/installers/` (SHA-256
+  `b950e39f…116bfb`), в тестовую сборку включается только при
+  `AURALOOM_INCLUDE_CABLE=1`; в коммерческой его нет — приложение качает само.
+- Спецификация сборки одна: `auraloom.spec` выполняет `auraloom_qa.spec`
+  (`P-09` закрыт); `auraloom_steam.spec` добавляет только маркер профиля.
+
 ### Политика хранения сборок (с 2026-11-30)
 
 - Постоянных каталогов сборок ровно два: актуальная —

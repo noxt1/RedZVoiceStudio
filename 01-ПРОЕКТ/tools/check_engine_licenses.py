@@ -43,6 +43,16 @@ KNOWN_REMOVED = {
 # но всё же лежат в окружении. Пусто — блокеров нет.
 EXPECTED_STRONG_COPYLEFT: dict[str, str] = {}
 
+# Пакеты, у которых в METADATA вместо SPDX-идентификатора лежит проза или
+# copyright, но лицензия однозначно читается по файлу LICENSE внутри пакета.
+# Проверено 2026-12-02; те же значения — в tools/legal_report.py.
+LICENSE_FILE_OVERRIDES = {
+    "matplotlib": "PSF-2.0",
+    "cycler": "BSD-3-Clause",
+    "kiwisolver": "BSD-3-Clause",
+    "torchcodec": "BSD-3-Clause",
+}
+
 LGPL_HINTS = ("lgpl", "lesser general public")
 MPL_HINTS = ("mpl", "mozilla public")
 PERMISSIVE_HINTS = (
@@ -120,7 +130,7 @@ def scan(engine_dir: str) -> list[dict]:
     for dist in sorted(glob.glob(os.path.join(site, "*.dist-info"))):
         base = os.path.basename(dist)[: -len(".dist-info")]
         name, _, version = base.partition("-")
-        licence = licence_of(dist)
+        licence = LICENSE_FILE_OVERRIDES.get(name) or licence_of(dist)
         rows.append({
             "name": name,
             "version": version,

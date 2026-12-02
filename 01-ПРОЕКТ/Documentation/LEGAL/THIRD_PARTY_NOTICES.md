@@ -6,7 +6,7 @@ LGPLv3 and GPLv3 texts (the `LICENSES/` folder of the repository). It is also
 the source for the "About / Third-party notices" screen. Keep it in English:
 it is a legal notice for end users, not internal documentation.
 
-Audit date: 2026-12-01. Versions refer to the RC3 builder (`d9420ed`) and the
+Audit date: 2026-12-02. Versions refer to the `2026.12.02-rc4` build and the
 engine shipped with it.
 
 ---
@@ -75,6 +75,10 @@ The exception applies to the bootloader embedded in this executable.
 - **Coqui TTS** — Mozilla Public License 2.0, Copyright (c) Coqui GmbH.
   Source code of this component, including any modifications, is available on
   request.
+- **matplotlib** — PSF-2.0 (matplotlib licence), **cycler** and
+  **kiwisolver** — BSD-3-Clause, **torchcodec** — BSD-3-Clause, Copyright
+  Meta Platforms, Inc. These are transitive engine dependencies and ship as
+  separate, replaceable modules.
 - **qwen-tts** — Apache-2.0, Copyright Alibaba Cloud.
 - **SpeechBrain** — Apache-2.0 (tooling only, not part of the shipped audio
   path).
@@ -119,7 +123,10 @@ the installer. VB-CABLE is not covered by the licence of this product.
 - UI icons: SVG files in `app/qtapp/qml/icons/`, drawn for this project.
 - Application icon: `app/studio.ico`, created for this project.
 - Voice prompt samples in `voices/prompts/`: pre-rendered speech used as
-  pronunciation examples. Their dataset licence is **not confirmed** — see
+  pronunciation examples. Voice model: `es_MX-claude-high` from
+  `rhasspy/piper-voices` (repository MIT); its MODEL_CARD declares the
+  training dataset `HirCoir/Piper-TTS-Spanish` under Apache-2.0. The samples
+  are distributed under Apache-2.0 with this attribution — see
   `Documentation/LEGAL/MODEL_LICENSES.md`.
 - Fonts: system fonts only (Segoe UI); no font files are redistributed.
 

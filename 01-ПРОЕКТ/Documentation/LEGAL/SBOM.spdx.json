@@ -2,10 +2,10 @@
  "spdxVersion": "SPDX-2.3",
  "dataLicense": "CC0-1.0",
  "SPDXID": "SPDXRef-DOCUMENT",
- "name": "Auraloom-RC3-d9420ed",
- "documentNamespace": "https://auraloom.local/spdx/REDZVoiceStudio/rc3-d9420ed-2026-12-01",
+ "name": "Auraloom-2026.12.02-rc4",
+ "documentNamespace": "https://auraloom.local/spdx/REDZVoiceStudio/rc4-2026-12-02",
  "creationInfo": {
-  "created": "2026-12-01T00:00:00Z",
+  "created": "2026-12-02T00:00:00Z",
   "creators": [
    "Tool: tools/legal_report.py"
   ],
@@ -260,8 +260,8 @@
    "versionInfo": "NOASSERTION",
    "downloadLocation": "https://huggingface.co/rhasspy/piper-voices es_MX-claude-high",
    "filesAnalyzed": false,
-   "licenseConcluded": "NOASSERTION",
-   "licenseDeclared": "NOASSERTION",
+   "licenseConcluded": "Apache-2.0",
+   "licenseDeclared": "Apache-2.0",
    "copyrightText": "NOASSERTION",
    "supplier": "NOASSERTION"
   },
@@ -524,8 +524,8 @@
    "versionInfo": "0.12.1",
    "downloadLocation": "NOASSERTION",
    "filesAnalyzed": false,
-   "licenseConcluded": "Copyright (c) 2015, matplotlib project",
-   "licenseDeclared": "Copyright (c) 2015, matplotlib project",
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
    "copyrightText": "NOASSERTION",
    "supplier": "NOASSERTION"
   },
@@ -843,8 +843,8 @@
    "versionInfo": "1.5.1",
    "downloadLocation": "NOASSERTION",
    "filesAnalyzed": false,
-   "licenseConcluded": "=========================",
-   "licenseDeclared": "=========================",
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
    "copyrightText": "NOASSERTION",
    "supplier": "NOASSERTION"
   },
@@ -942,8 +942,8 @@
    "versionInfo": "3.11.2",
    "downloadLocation": "NOASSERTION",
    "filesAnalyzed": false,
-   "licenseConcluded": "License agreement for matplotlib versions 1.3.0 and later",
-   "licenseDeclared": "License agreement for matplotlib versions 1.3.0 and later",
+   "licenseConcluded": "PSF-2.0",
+   "licenseDeclared": "PSF-2.0",
    "copyrightText": "NOASSERTION",
    "supplier": "NOASSERTION"
   },
@@ -1158,17 +1158,6 @@
   },
   {
    "SPDXID": "SPDXRef-Package-105",
-   "name": "piper_tts",
-   "versionInfo": "1.8.0",
-   "downloadLocation": "NOASSERTION",
-   "filesAnalyzed": false,
-   "licenseConcluded": "GPL-3.0-or-later",
-   "licenseDeclared": "GPL-3.0-or-later",
-   "copyrightText": "NOASSERTION",
-   "supplier": "NOASSERTION"
-  },
-  {
-   "SPDXID": "SPDXRef-Package-106",
    "name": "platformdirs",
    "versionInfo": "4.14.5",
    "downloadLocation": "NOASSERTION",
@@ -1179,7 +1168,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-107",
+   "SPDXID": "SPDXRef-Package-106",
    "name": "pooch",
    "versionInfo": "1.9.0",
    "downloadLocation": "NOASSERTION",
@@ -1190,7 +1179,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-108",
+   "SPDXID": "SPDXRef-Package-107",
    "name": "propcache",
    "versionInfo": "0.5.4",
    "downloadLocation": "NOASSERTION",
@@ -1201,7 +1190,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-109",
+   "SPDXID": "SPDXRef-Package-108",
    "name": "protobuf",
    "versionInfo": "7.36.2",
    "downloadLocation": "NOASSERTION",
@@ -1212,7 +1201,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-110",
+   "SPDXID": "SPDXRef-Package-109",
    "name": "psutil",
    "versionInfo": "7.2.2",
    "downloadLocation": "NOASSERTION",
@@ -1223,7 +1212,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-111",
+   "SPDXID": "SPDXRef-Package-110",
    "name": "pycparser",
    "versionInfo": "3.12",
    "downloadLocation": "NOASSERTION",
@@ -1234,7 +1223,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-112",
+   "SPDXID": "SPDXRef-Package-111",
    "name": "pydantic",
    "versionInfo": "2.14.3",
    "downloadLocation": "NOASSERTION",
@@ -1245,7 +1234,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-113",
+   "SPDXID": "SPDXRef-Package-112",
    "name": "pydantic_core",
    "versionInfo": "2.50.4",
    "downloadLocation": "NOASSERTION",
@@ -1256,7 +1245,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-114",
+   "SPDXID": "SPDXRef-Package-113",
    "name": "pydub",
    "versionInfo": "0.25.1",
    "downloadLocation": "NOASSERTION",
@@ -1267,7 +1256,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-115",
+   "SPDXID": "SPDXRef-Package-114",
    "name": "pygments",
    "versionInfo": "2.21.0",
    "downloadLocation": "NOASSERTION",
@@ -1278,7 +1267,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-116",
+   "SPDXID": "SPDXRef-Package-115",
    "name": "pyparsing",
    "versionInfo": "3.3.3",
    "downloadLocation": "NOASSERTION",
@@ -1289,7 +1278,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-117",
+   "SPDXID": "SPDXRef-Package-116",
    "name": "pysbd",
    "versionInfo": "0.3.4",
    "downloadLocation": "NOASSERTION",
@@ -1300,7 +1289,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-118",
+   "SPDXID": "SPDXRef-Package-117",
    "name": "python_dateutil",
    "versionInfo": "4.0.0",
    "downloadLocation": "NOASSERTION",
@@ -1311,7 +1300,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-119",
+   "SPDXID": "SPDXRef-Package-118",
    "name": "python_multipart",
    "versionInfo": "0.0.34",
    "downloadLocation": "NOASSERTION",
@@ -1322,7 +1311,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-120",
+   "SPDXID": "SPDXRef-Package-119",
    "name": "pytz",
    "versionInfo": "2026.6",
    "downloadLocation": "NOASSERTION",
@@ -1333,7 +1322,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-121",
+   "SPDXID": "SPDXRef-Package-120",
    "name": "pyyaml",
    "versionInfo": "6.0.3",
    "downloadLocation": "NOASSERTION",
@@ -1344,7 +1333,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-122",
+   "SPDXID": "SPDXRef-Package-121",
    "name": "qwen_tts",
    "versionInfo": "0.1.1",
    "downloadLocation": "NOASSERTION",
@@ -1355,7 +1344,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-123",
+   "SPDXID": "SPDXRef-Package-122",
    "name": "regex",
    "versionInfo": "2026.11.9",
    "downloadLocation": "NOASSERTION",
@@ -1366,7 +1355,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-124",
+   "SPDXID": "SPDXRef-Package-123",
    "name": "requests",
    "versionInfo": "2.34.2",
    "downloadLocation": "NOASSERTION",
@@ -1377,7 +1366,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-125",
+   "SPDXID": "SPDXRef-Package-124",
    "name": "rich",
    "versionInfo": "15.0.0",
    "downloadLocation": "NOASSERTION",
@@ -1388,7 +1377,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-126",
+   "SPDXID": "SPDXRef-Package-125",
    "name": "ruamel_yaml",
    "versionInfo": "0.18.17",
    "downloadLocation": "NOASSERTION",
@@ -1399,7 +1388,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-127",
+   "SPDXID": "SPDXRef-Package-126",
    "name": "ruamel_yaml_clib",
    "versionInfo": "0.2.15",
    "downloadLocation": "NOASSERTION",
@@ -1410,7 +1399,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-128",
+   "SPDXID": "SPDXRef-Package-127",
    "name": "safehttpx",
    "versionInfo": "0.1.7",
    "downloadLocation": "NOASSERTION",
@@ -1421,7 +1410,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-129",
+   "SPDXID": "SPDXRef-Package-128",
    "name": "safetensors",
    "versionInfo": "0.8.0",
    "downloadLocation": "NOASSERTION",
@@ -1432,7 +1421,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-130",
+   "SPDXID": "SPDXRef-Package-129",
    "name": "scikit_learn",
    "versionInfo": "1.9.1",
    "downloadLocation": "NOASSERTION",
@@ -1443,7 +1432,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-131",
+   "SPDXID": "SPDXRef-Package-130",
    "name": "scipy",
    "versionInfo": "1.18.1",
    "downloadLocation": "NOASSERTION",
@@ -1454,7 +1443,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-132",
+   "SPDXID": "SPDXRef-Package-131",
    "name": "semantic_version",
    "versionInfo": "2.10.0",
    "downloadLocation": "NOASSERTION",
@@ -1465,7 +1454,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-133",
+   "SPDXID": "SPDXRef-Package-132",
    "name": "sentencepiece",
    "versionInfo": "0.2.3",
    "downloadLocation": "NOASSERTION",
@@ -1476,7 +1465,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-134",
+   "SPDXID": "SPDXRef-Package-133",
    "name": "setuptools",
    "versionInfo": "78.1.0",
    "downloadLocation": "NOASSERTION",
@@ -1487,7 +1476,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-135",
+   "SPDXID": "SPDXRef-Package-134",
    "name": "shellingham",
    "versionInfo": "1.5.4",
    "downloadLocation": "NOASSERTION",
@@ -1498,7 +1487,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-136",
+   "SPDXID": "SPDXRef-Package-135",
    "name": "six",
    "versionInfo": "1.17.0",
    "downloadLocation": "NOASSERTION",
@@ -1509,7 +1498,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-137",
+   "SPDXID": "SPDXRef-Package-136",
    "name": "soundcard",
    "versionInfo": "0.4.6",
    "downloadLocation": "NOASSERTION",
@@ -1520,7 +1509,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-138",
+   "SPDXID": "SPDXRef-Package-137",
    "name": "sounddevice",
    "versionInfo": "0.5.6",
    "downloadLocation": "NOASSERTION",
@@ -1531,7 +1520,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-139",
+   "SPDXID": "SPDXRef-Package-138",
    "name": "soundfile",
    "versionInfo": "0.14.0",
    "downloadLocation": "NOASSERTION",
@@ -1542,7 +1531,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-140",
+   "SPDXID": "SPDXRef-Package-139",
    "name": "sox",
    "versionInfo": "1.5.0",
    "downloadLocation": "NOASSERTION",
@@ -1553,7 +1542,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-141",
+   "SPDXID": "SPDXRef-Package-140",
    "name": "soxr",
    "versionInfo": "1.1.0",
    "downloadLocation": "NOASSERTION",
@@ -1564,7 +1553,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-142",
+   "SPDXID": "SPDXRef-Package-141",
    "name": "speechbrain",
    "versionInfo": "1.1.2",
    "downloadLocation": "NOASSERTION",
@@ -1575,7 +1564,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-143",
+   "SPDXID": "SPDXRef-Package-142",
    "name": "starlette",
    "versionInfo": "1.10.0",
    "downloadLocation": "NOASSERTION",
@@ -1586,7 +1575,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-144",
+   "SPDXID": "SPDXRef-Package-143",
    "name": "sympy",
    "versionInfo": "1.14.0",
    "downloadLocation": "NOASSERTION",
@@ -1597,7 +1586,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-145",
+   "SPDXID": "SPDXRef-Package-144",
    "name": "tensorboard",
    "versionInfo": "2.21.0",
    "downloadLocation": "NOASSERTION",
@@ -1608,7 +1597,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-146",
+   "SPDXID": "SPDXRef-Package-145",
    "name": "tensorboard_data_server",
    "versionInfo": "0.7.2",
    "downloadLocation": "NOASSERTION",
@@ -1619,7 +1608,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-147",
+   "SPDXID": "SPDXRef-Package-146",
    "name": "threadpoolctl",
    "versionInfo": "3.8.0",
    "downloadLocation": "NOASSERTION",
@@ -1630,7 +1619,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-148",
+   "SPDXID": "SPDXRef-Package-147",
    "name": "tokenizers",
    "versionInfo": "0.22.2",
    "downloadLocation": "NOASSERTION",
@@ -1641,7 +1630,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-149",
+   "SPDXID": "SPDXRef-Package-148",
    "name": "tomlkit",
    "versionInfo": "0.14.0",
    "downloadLocation": "NOASSERTION",
@@ -1652,7 +1641,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-150",
+   "SPDXID": "SPDXRef-Package-149",
    "name": "torch",
    "versionInfo": "2.11.0+cu128",
    "downloadLocation": "NOASSERTION",
@@ -1663,7 +1652,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-151",
+   "SPDXID": "SPDXRef-Package-150",
    "name": "torchaudio",
    "versionInfo": "2.11.0+cu128",
    "downloadLocation": "NOASSERTION",
@@ -1674,18 +1663,18 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-152",
+   "SPDXID": "SPDXRef-Package-151",
    "name": "torchcodec",
    "versionInfo": "0.17.0",
    "downloadLocation": "NOASSERTION",
    "filesAnalyzed": false,
-   "licenseConcluded": "NOASSERTION",
-   "licenseDeclared": "NOASSERTION",
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
    "copyrightText": "NOASSERTION",
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-153",
+   "SPDXID": "SPDXRef-Package-152",
    "name": "tqdm",
    "versionInfo": "4.70.1",
    "downloadLocation": "NOASSERTION",
@@ -1696,7 +1685,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-154",
+   "SPDXID": "SPDXRef-Package-153",
    "name": "transformers",
    "versionInfo": "4.57.3",
    "downloadLocation": "NOASSERTION",
@@ -1707,7 +1696,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-155",
+   "SPDXID": "SPDXRef-Package-154",
    "name": "truststore",
    "versionInfo": "0.10.5",
    "downloadLocation": "NOASSERTION",
@@ -1718,7 +1707,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-156",
+   "SPDXID": "SPDXRef-Package-155",
    "name": "typeguard",
    "versionInfo": "4.6.0",
    "downloadLocation": "NOASSERTION",
@@ -1729,7 +1718,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-157",
+   "SPDXID": "SPDXRef-Package-156",
    "name": "typer",
    "versionInfo": "0.29.0",
    "downloadLocation": "NOASSERTION",
@@ -1740,7 +1729,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-158",
+   "SPDXID": "SPDXRef-Package-157",
    "name": "typing_extensions",
    "versionInfo": "4.16.0",
    "downloadLocation": "NOASSERTION",
@@ -1751,7 +1740,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-159",
+   "SPDXID": "SPDXRef-Package-158",
    "name": "typing_inspection",
    "versionInfo": "0.4.5",
    "downloadLocation": "NOASSERTION",
@@ -1762,7 +1751,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-160",
+   "SPDXID": "SPDXRef-Package-159",
    "name": "tzdata",
    "versionInfo": "2026.6",
    "downloadLocation": "NOASSERTION",
@@ -1773,7 +1762,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-161",
+   "SPDXID": "SPDXRef-Package-160",
    "name": "urllib3",
    "versionInfo": "2.8.0",
    "downloadLocation": "NOASSERTION",
@@ -1784,7 +1773,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-162",
+   "SPDXID": "SPDXRef-Package-161",
    "name": "uvicorn",
    "versionInfo": "0.54.0",
    "downloadLocation": "NOASSERTION",
@@ -1795,7 +1784,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-163",
+   "SPDXID": "SPDXRef-Package-162",
    "name": "werkzeug",
    "versionInfo": "3.1.9",
    "downloadLocation": "NOASSERTION",
@@ -1806,7 +1795,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-164",
+   "SPDXID": "SPDXRef-Package-163",
    "name": "yarl",
    "versionInfo": "1.25.1",
    "downloadLocation": "NOASSERTION",
@@ -1817,7 +1806,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-165",
+   "SPDXID": "SPDXRef-Package-164",
    "name": "zyphra_textnorm",
    "versionInfo": "0.3.1",
    "downloadLocation": "NOASSERTION",
@@ -1828,7 +1817,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-166",
+   "SPDXID": "SPDXRef-Package-165",
    "name": "Helsinki-NLP/opus-mt-ar-de",
    "versionInfo": "8e6cbcce68fe",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-de",
@@ -1839,7 +1828,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-167",
+   "SPDXID": "SPDXRef-Package-166",
    "name": "Helsinki-NLP/opus-mt-ar-en",
    "versionInfo": "c5b2a50db78d",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-en",
@@ -1850,7 +1839,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-168",
+   "SPDXID": "SPDXRef-Package-167",
    "name": "Helsinki-NLP/opus-mt-ar-es",
    "versionInfo": "da86e973e723",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-es",
@@ -1861,7 +1850,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-169",
+   "SPDXID": "SPDXRef-Package-168",
    "name": "Helsinki-NLP/opus-mt-ar-fr",
    "versionInfo": "e507d7bc8508",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-fr",
@@ -1872,7 +1861,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-170",
+   "SPDXID": "SPDXRef-Package-169",
    "name": "Helsinki-NLP/opus-mt-ar-it",
    "versionInfo": "a9cd988d359c",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-it",
@@ -1883,7 +1872,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-171",
+   "SPDXID": "SPDXRef-Package-170",
    "name": "Helsinki-NLP/opus-mt-ar-ru",
    "versionInfo": "89f6e2ad2cca",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ar-ru",
@@ -1894,7 +1883,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-172",
+   "SPDXID": "SPDXRef-Package-171",
    "name": "Helsinki-NLP/opus-mt-de-ar",
    "versionInfo": "d5d9d874e996",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-de-ar",
@@ -1905,7 +1894,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-173",
+   "SPDXID": "SPDXRef-Package-172",
    "name": "Helsinki-NLP/opus-mt-de-en",
    "versionInfo": "1a922f3b32a8",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-de-en",
@@ -1916,7 +1905,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-174",
+   "SPDXID": "SPDXRef-Package-173",
    "name": "Helsinki-NLP/opus-mt-de-es",
    "versionInfo": "0c0187af74ab",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-de-es",
@@ -1927,7 +1916,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-175",
+   "SPDXID": "SPDXRef-Package-174",
    "name": "Helsinki-NLP/opus-mt-de-fr",
    "versionInfo": "2b4fe242d21e",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-de-fr",
@@ -1938,7 +1927,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-176",
+   "SPDXID": "SPDXRef-Package-175",
    "name": "Helsinki-NLP/opus-mt-de-it",
    "versionInfo": "9038fd00f2ee",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-de-it",
@@ -1949,7 +1938,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-177",
+   "SPDXID": "SPDXRef-Package-176",
    "name": "Helsinki-NLP/opus-mt-de-zh",
    "versionInfo": "cf77098253bb",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-de-zh",
@@ -1960,7 +1949,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-178",
+   "SPDXID": "SPDXRef-Package-177",
    "name": "Helsinki-NLP/opus-mt-en-ar",
    "versionInfo": "03087980e8ce",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-ar",
@@ -1971,7 +1960,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-179",
+   "SPDXID": "SPDXRef-Package-178",
    "name": "Helsinki-NLP/opus-mt-en-de",
    "versionInfo": "6183067f769a",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-de",
@@ -1982,7 +1971,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-180",
+   "SPDXID": "SPDXRef-Package-179",
    "name": "Helsinki-NLP/opus-mt-en-es",
    "versionInfo": "5bc4493d463c",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-es",
@@ -1993,7 +1982,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-181",
+   "SPDXID": "SPDXRef-Package-180",
    "name": "Helsinki-NLP/opus-mt-en-fr",
    "versionInfo": "dd7f6540a7a4",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-fr",
@@ -2004,7 +1993,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-182",
+   "SPDXID": "SPDXRef-Package-181",
    "name": "Helsinki-NLP/opus-mt-en-hi",
    "versionInfo": "75d7f7c9232b",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-hi",
@@ -2015,7 +2004,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-183",
+   "SPDXID": "SPDXRef-Package-182",
    "name": "Helsinki-NLP/opus-mt-en-it",
    "versionInfo": "be5a254d936f",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-it",
@@ -2026,7 +2015,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-184",
+   "SPDXID": "SPDXRef-Package-183",
    "name": "Helsinki-NLP/opus-mt-en-ru",
    "versionInfo": "bb09c99d1800",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-ru",
@@ -2037,7 +2026,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-185",
+   "SPDXID": "SPDXRef-Package-184",
    "name": "Helsinki-NLP/opus-mt-en-zh",
    "versionInfo": "408d9bc410a3",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-en-zh",
@@ -2048,7 +2037,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-186",
+   "SPDXID": "SPDXRef-Package-185",
    "name": "Helsinki-NLP/opus-mt-es-ar",
    "versionInfo": "76efb7da47ad",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-es-ar",
@@ -2059,7 +2048,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-187",
+   "SPDXID": "SPDXRef-Package-186",
    "name": "Helsinki-NLP/opus-mt-es-de",
    "versionInfo": "77bd27c5e41c",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-es-de",
@@ -2070,7 +2059,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-188",
+   "SPDXID": "SPDXRef-Package-187",
    "name": "Helsinki-NLP/opus-mt-es-en",
    "versionInfo": "c96e2c5399eb",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-es-en",
@@ -2081,7 +2070,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-189",
+   "SPDXID": "SPDXRef-Package-188",
    "name": "Helsinki-NLP/opus-mt-es-fr",
    "versionInfo": "f8be65b3aff0",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-es-fr",
@@ -2092,7 +2081,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-190",
+   "SPDXID": "SPDXRef-Package-189",
    "name": "Helsinki-NLP/opus-mt-es-it",
    "versionInfo": "fceafc8047ea",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-es-it",
@@ -2103,7 +2092,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-191",
+   "SPDXID": "SPDXRef-Package-190",
    "name": "Helsinki-NLP/opus-mt-es-ru",
    "versionInfo": "e49a0dcda47b",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-es-ru",
@@ -2114,7 +2103,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-192",
+   "SPDXID": "SPDXRef-Package-191",
    "name": "Helsinki-NLP/opus-mt-fr-ar",
    "versionInfo": "5469dc759cd9",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-ar",
@@ -2125,7 +2114,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-193",
+   "SPDXID": "SPDXRef-Package-192",
    "name": "Helsinki-NLP/opus-mt-fr-de",
    "versionInfo": "db80d261062d",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-de",
@@ -2136,7 +2125,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-194",
+   "SPDXID": "SPDXRef-Package-193",
    "name": "Helsinki-NLP/opus-mt-fr-en",
    "versionInfo": "c4aed37b318c",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-en",
@@ -2147,7 +2136,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-195",
+   "SPDXID": "SPDXRef-Package-194",
    "name": "Helsinki-NLP/opus-mt-fr-es",
    "versionInfo": "f4263aff464d",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-es",
@@ -2158,7 +2147,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-196",
+   "SPDXID": "SPDXRef-Package-195",
    "name": "Helsinki-NLP/opus-mt-fr-ru",
    "versionInfo": "9e4e5772eccf",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-fr-ru",
@@ -2169,7 +2158,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-197",
+   "SPDXID": "SPDXRef-Package-196",
    "name": "Helsinki-NLP/opus-mt-hi-en",
    "versionInfo": "a7d96a16729f",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-hi-en",
@@ -2180,7 +2169,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-198",
+   "SPDXID": "SPDXRef-Package-197",
    "name": "Helsinki-NLP/opus-mt-it-ar",
    "versionInfo": "11004c1520b3",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-it-ar",
@@ -2191,7 +2180,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-199",
+   "SPDXID": "SPDXRef-Package-198",
    "name": "Helsinki-NLP/opus-mt-it-de",
    "versionInfo": "11728e1aafac",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-it-de",
@@ -2202,7 +2191,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-200",
+   "SPDXID": "SPDXRef-Package-199",
    "name": "Helsinki-NLP/opus-mt-it-en",
    "versionInfo": "42556a0848fc",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-it-en",
@@ -2213,7 +2202,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-201",
+   "SPDXID": "SPDXRef-Package-200",
    "name": "Helsinki-NLP/opus-mt-it-es",
    "versionInfo": "bf60834fa2d3",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-it-es",
@@ -2224,7 +2213,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-202",
+   "SPDXID": "SPDXRef-Package-201",
    "name": "Helsinki-NLP/opus-mt-it-fr",
    "versionInfo": "f28e1c68d391",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-it-fr",
@@ -2235,7 +2224,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-203",
+   "SPDXID": "SPDXRef-Package-202",
    "name": "Helsinki-NLP/opus-mt-ja-ar",
    "versionInfo": "bc38619092d9",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-ar",
@@ -2246,7 +2235,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-204",
+   "SPDXID": "SPDXRef-Package-203",
    "name": "Helsinki-NLP/opus-mt-ja-de",
    "versionInfo": "def44ae1b731",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-de",
@@ -2257,7 +2246,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-205",
+   "SPDXID": "SPDXRef-Package-204",
    "name": "Helsinki-NLP/opus-mt-ja-en",
    "versionInfo": "0770961a39ba",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-en",
@@ -2268,7 +2257,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-206",
+   "SPDXID": "SPDXRef-Package-205",
    "name": "Helsinki-NLP/opus-mt-ja-es",
    "versionInfo": "d1693e4d2bc2",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-es",
@@ -2279,7 +2268,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-207",
+   "SPDXID": "SPDXRef-Package-206",
    "name": "Helsinki-NLP/opus-mt-ja-fr",
    "versionInfo": "a14bc251dd3c",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-fr",
@@ -2290,7 +2279,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-208",
+   "SPDXID": "SPDXRef-Package-207",
    "name": "Helsinki-NLP/opus-mt-ja-it",
    "versionInfo": "3bcf51adb7fc",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-it",
@@ -2301,7 +2290,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-209",
+   "SPDXID": "SPDXRef-Package-208",
    "name": "Helsinki-NLP/opus-mt-ja-pt",
    "versionInfo": "15f163ca52b8",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-pt",
@@ -2312,7 +2301,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-210",
+   "SPDXID": "SPDXRef-Package-209",
    "name": "Helsinki-NLP/opus-mt-ja-ru",
    "versionInfo": "a6c096d3caf5",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ja-ru",
@@ -2323,7 +2312,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-211",
+   "SPDXID": "SPDXRef-Package-210",
    "name": "Helsinki-NLP/opus-mt-ru-ar",
    "versionInfo": "c76297881a85",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ru-ar",
@@ -2334,7 +2323,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-212",
+   "SPDXID": "SPDXRef-Package-211",
    "name": "Helsinki-NLP/opus-mt-ru-en",
    "versionInfo": "fbd6dc73284f",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ru-en",
@@ -2345,7 +2334,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-213",
+   "SPDXID": "SPDXRef-Package-212",
    "name": "Helsinki-NLP/opus-mt-ru-es",
    "versionInfo": "f7fd0cd65fab",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ru-es",
@@ -2356,7 +2345,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-214",
+   "SPDXID": "SPDXRef-Package-213",
    "name": "Helsinki-NLP/opus-mt-ru-fr",
    "versionInfo": "344bcc7893f3",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-ru-fr",
@@ -2367,7 +2356,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-215",
+   "SPDXID": "SPDXRef-Package-214",
    "name": "Helsinki-NLP/opus-mt-zh-de",
    "versionInfo": "799162f10e25",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-zh-de",
@@ -2378,7 +2367,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-216",
+   "SPDXID": "SPDXRef-Package-215",
    "name": "Helsinki-NLP/opus-mt-zh-en",
    "versionInfo": "cf109095479d",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-zh-en",
@@ -2389,7 +2378,7 @@
    "supplier": "NOASSERTION"
   },
   {
-   "SPDXID": "SPDXRef-Package-217",
+   "SPDXID": "SPDXRef-Package-216",
    "name": "Helsinki-NLP/opus-mt-zh-it",
    "versionInfo": "b6b0e76640b7",
    "downloadLocation": "https://huggingface.co/Helsinki-NLP/opus-mt-zh-it",
@@ -3480,11 +3469,6 @@
    "spdxElementId": "SPDXRef-DOCUMENT",
    "relationshipType": "DESCRIBES",
    "relatedSpdxElement": "SPDXRef-Package-216"
-  },
-  {
-   "spdxElementId": "SPDXRef-DOCUMENT",
-   "relationshipType": "DESCRIBES",
-   "relatedSpdxElement": "SPDXRef-Package-217"
   }
  ]
 }

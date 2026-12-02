@@ -34,7 +34,7 @@ sys.path.insert(0, os.path.join(APP, "tools"))
 
 import check_engine_licenses as lic  # noqa: E402
 
-AUDIT_DATE = "2026-12-01"
+AUDIT_DATE = "2026-12-02"
 
 # Компоненты бандла приложения: (имя, версия, лицензия, статус, обязательства)
 APP_PACKAGES = [
@@ -84,9 +84,13 @@ MODELS = [
     ("speechbrain/spkrec-ecapa-voxceleb", "speaker encoder", "Apache-2.0",
      "NOT_APPLICABLE", "только инструмент, в поставку не входит",
      "Apache-2.0"),
-    ("rhasspy/piper-voices es_MX-claude-high", "voice prompts", "UNVERIFIED",
-     "UNVERIFIED", "лицензия датасета не заявлена; заменить подсказки",
-     "NOASSERTION"),
+    # MODEL_CARD голоса (es/es_MX/claude/high/MODEL_CARD в rhasspy/piper-voices)
+    # указывает Dataset: HirCoir/Piper-TTS-Spanish, License: apache-2.0;
+    # сам репозиторий голосов — MIT. Проверено 2026-12-02.
+    ("rhasspy/piper-voices es_MX-claude-high", "voice prompts", "Apache-2.0",
+     "VERIFIED_WITH_OBLIGATIONS",
+     "атрибуция: датасет HirCoir/Piper-TTS-Spanish (Apache-2.0), Piper (MIT)",
+     "Apache-2.0"),
 ]
 
 # Переопределения статусов для пакетов движка.
@@ -100,10 +104,18 @@ STATUS_OVERRIDES = {
     "certifi": ("VERIFIED_WITH_OBLIGATIONS", "MPL-2.0: уведомление"),
     "orjson": ("VERIFIED_WITH_OBLIGATIONS", "MPL-2.0: уведомление"),
     "tqdm": ("VERIFIED_WITH_OBLIGATIONS", "MPL-2.0: уведомление"),
-    "matplotlib": ("UNVERIFIED", "лицензия не читается из метаданных"),
-    "cycler": ("UNVERIFIED", "лицензия не читается из метаданных"),
-    "kiwisolver": ("UNVERIFIED", "лицензия не читается из метаданных"),
-    "torchcodec": ("UNVERIFIED", "лицензия не указана в метаданных"),
+}
+
+# Пакеты, у которых в METADATA лежит прозаический текст лицензии вместо
+# SPDX-идентификатора. Лицензия проверена по файлу LICENSE внутри пакета
+# (2026-12-02), поэтому в матрицу и SBOM попадает точное имя.
+LICENSE_OVERRIDES = {
+    "matplotlib": ("PSF-2.0", "VERIFIED",
+                   "лицензия matplotlib (PSF-подобная): уведомление"),
+    "cycler": ("BSD-3-Clause", "VERIFIED", "уведомление BSD-3-Clause"),
+    "kiwisolver": ("BSD-3-Clause", "VERIFIED", "уведомление BSD-3-Clause"),
+    "torchcodec": ("BSD-3-Clause", "VERIFIED",
+                   "уведомление BSD-3-Clause; CUDA — NVIDIA EULA"),
 }
 
 CLASS_STATUS = {
@@ -117,13 +129,17 @@ CLASS_STATUS = {
 def _engine_rows(engine: str) -> list[dict]:
     rows = []
     for row in lic.scan(engine):
-        status, note = STATUS_OVERRIDES.get(
-            row["name"], (CLASS_STATUS.get(row["class"], "UNVERIFIED"), ""))
+        licence, status, note = LICENSE_OVERRIDES.get(
+            row["name"],
+            (row["license"] or "NOASSERTION",
+             *STATUS_OVERRIDES.get(
+                 row["name"],
+                 (CLASS_STATUS.get(row["class"], "UNVERIFIED"), ""))))
         rows.append({
             "component": row["name"],
             "kind": "engine-package",
             "version": row["version"],
-            "license": row["license"] or "NOASSERTION",
+            "license": licence,
             "status": status,
             "obligations": note,
             "source": "pypi (METADATA)",
@@ -220,9 +236,9 @@ def write_sbom(path: str, rows: list[dict]) -> None:
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
-        "name": "Auraloom-RC3-d9420ed",
+        "name": "Auraloom-2026.12.02-rc4",
         "documentNamespace": ("https://auraloom.local/spdx/REDZVoiceStudio/"
-                              "rc3-d9420ed-2026-12-01"),
+                              "rc4-2026-12-02"),
         "creationInfo": {
             "created": f"{AUDIT_DATE}T00:00:00Z",
             "creators": ["Tool: tools/legal_report.py"],

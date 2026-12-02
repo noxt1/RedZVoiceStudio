@@ -44,6 +44,13 @@ def make_bundle(root: str, exe: bytes = b"exe-v1") -> str:
     with open(os.path.join(bundle, "_internal", "app.py"), "w",
               encoding="utf-8") as fh:
         fh.write("print('Auraloom')\n")
+    # Сборка без LICENSES/ падает (LGPLv3), поэтому фикстура обязана их
+    # содержать — иначе тесты проверяли бы не то поведение.
+    lic = os.path.join(bundle, "_internal", "LICENSES")
+    os.makedirs(lic)
+    for name in ("LGPL-3.0.txt", "GPL-3.0.txt", "THIRD_PARTY_NOTICES.md"):
+        with open(os.path.join(lic, name), "w", encoding="utf-8") as fh:
+            fh.write(name + "\n")
     make_engine(bundle)
     return bundle
 
