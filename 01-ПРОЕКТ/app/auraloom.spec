@@ -25,6 +25,12 @@ for src, dest in (
     (os.path.join(ROOT, "player"), "player"),
     (os.path.join(ROOT, "voices"), "voices"),
     (os.path.join(ROOT, "tools"), "tools"),
+    # installers/: пакет VB-CABLE от VB-Audio. Условия разрешают поставлять
+    # пакет «AS IS together with your application» и встраивать его в
+    # установщик (Documentation/LEGAL/AUDIO_DRIVER_LICENSES.md). Обязательства:
+    # атрибуция vb-audio.com, donationware, без изменений в пакете. Если
+    # каталога нет — приложение качает драйвер само по закреплённому URL с
+    # проверкой SHA-256 (app/cable.py).
     (os.path.join(ROOT, "installers"), "installers"),
     # Qt/QML-интерфейс: qml/main.qml, qml/Auraloom (компоненты + иконки), qml/pages
     (os.path.join(ROOT, "app", "qtapp", "qml"), "qtapp/qml"),
@@ -68,6 +74,22 @@ for src, dest in (
         print(">>> data:", src, "->", dest)
     else:
         print(">>> MISSING:", src)
+
+# --- Обязательные лицензионные тексты (LGPLv3 для Qt) ------------------
+# Qt идёт под LGPLv3: текст лицензии и уведомления обязаны ехать с продуктом.
+# Список файлов — LICENSES/, источник уведомлений — Documentation/LEGAL/.
+# Нет каталога — сборка падает, а не выпускает некомплект.
+_lic_dir = os.path.join(ROOT, "LICENSES")
+_notices = os.path.join(ROOT, "Documentation", "LEGAL",
+                        "THIRD_PARTY_NOTICES.md")
+if not os.path.isdir(_lic_dir) or not os.path.isfile(_notices):
+    raise SystemExit("LGPLv3: нет LICENSES/ или THIRD_PARTY_NOTICES.md")
+for _fn in sorted(os.listdir(_lic_dir)):
+    _full = os.path.join(_lic_dir, _fn)
+    if os.path.isfile(_full):
+        datas.append((_full, "LICENSES"))
+datas.append((_notices, "LICENSES"))
+print(">>> data: LICENSES -> LICENSES (LGPLv3/GPLv3 + уведомления)")
 
 entry = os.path.join(ROOT, "app", "voice_studio.py")
 if not os.path.exists(entry):

@@ -25,7 +25,22 @@
 8. `SBOM.spdx.json` — SBOM (SPDX 2.3) для поставки и проверок.
 
 Полный технический разбор и доказательства — в
-`../AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md`.
+`../AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md`; состояние после
+доработки, проверенный SHA, результаты сборки и тестов — в
+`../AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md`.
+
+## Как это проверяется автоматически
+
+```
+python tools/check_engine_licenses.py --engine <движок>     # пакеты движка (GPL — блокер)
+python tools/check_distribution.py --dist <сборка>/Auraloom # фактические файлы комплекта
+python tools/legal_report.py --engine <движок> --out Documentation/LEGAL  # матрица + SBOM
+```
+
+`check_distribution.py` смотрит GPLv3-only модули Qt, piper, веса XTTS,
+атрибуцию VB-CABLE, наличие `LICENSES/` и расхождения между реестром моделей,
+`mt_licenses.json` и `LICENSE_MATRIX.json`. Сборка без `LICENSES/` падает на
+этапе spec-файла.
 
 ---
 

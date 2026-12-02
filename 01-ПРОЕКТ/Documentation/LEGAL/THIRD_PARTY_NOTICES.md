@@ -1,9 +1,10 @@
 # Third-Party Notices — Auraloom
 
-This file is the text that must ship with the product (install directory as
-`LICENSES/THIRD-PARTY-NOTICES.txt`, and the "About / Third-party notices"
-screen of the application). Keep it in English: it is a legal notice for end
-users, not internal documentation.
+This file is the text that must ship with the product: PyInstaller copies it
+into the bundle as `_internal/LICENSES/THIRD_PARTY_NOTICES.md`, next to the
+LGPLv3 and GPLv3 texts (the `LICENSES/` folder of the repository). It is also
+the source for the "About / Third-party notices" screen. Keep it in English:
+it is a legal notice for end users, not internal documentation.
 
 Audit date: 2026-12-01. Versions refer to the RC3 builder (`d9420ed`) and the
 engine shipped with it.

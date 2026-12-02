@@ -93,6 +93,25 @@ if STEAM_RELEASE:
     else:
         raise SystemExit("Steam-сборка: нет app/steam_release.flag")
 
+# --- Обязательные лицензионные тексты (LGPLv3 для Qt) ------------------
+# Qt распространяется под LGPLv3: вместе с программой пользователь должен
+# получить текст лицензии и уведомление (qt.io: «providing a copy of the LGPL
+# license text to the user»). Каталог LICENSES/ лежит в репозитории,
+# уведомления — единственный источник
+# Documentation/LEGAL/THIRD_PARTY_NOTICES.md. Их отсутствие — ошибка сборки:
+# комплект без LICENSES/ выпускать нельзя (tools/check_distribution.py).
+_lic_dir = os.path.join(ROOT, "LICENSES")
+_notices = os.path.join(ROOT, "Documentation", "LEGAL",
+                        "THIRD_PARTY_NOTICES.md")
+if not os.path.isdir(_lic_dir) or not os.path.isfile(_notices):
+    raise SystemExit("LGPLv3: нет LICENSES/ или THIRD_PARTY_NOTICES.md")
+for _fn in sorted(os.listdir(_lic_dir)):
+    _full = os.path.join(_lic_dir, _fn)
+    if os.path.isfile(_full):
+        datas.append((_full, "LICENSES"))
+datas.append((_notices, "LICENSES"))
+print(">>> data: LICENSES -> LICENSES (LGPLv3/GPLv3 + уведомления)")
+
 entry = os.path.join(ROOT, "app", "voice_studio.py")
 if not os.path.exists(entry):
     entry = os.path.join(SPECPATH, "voice_studio.py")
