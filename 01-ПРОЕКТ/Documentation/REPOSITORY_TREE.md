@@ -1,6 +1,6 @@
 # Полное дерево репозитория
 
-Сгенерировано `tools/repo_tree.py` по `git ls-files` (ветка `docs/sync-and-voice-license-2026-12-02`, файлов: 540).
+Сгенерировано `tools/repo_tree.py` по `git ls-files` (ветка `chore/auraloom-inventory-roadmap-cleanup-2026-12-03`, файлов: 546).
 Не отслеживаемые Git артефакты (сборки, движок, комплекты, модели) в
 дерево не входят — их состав описан отдельной таблицей.
 
@@ -456,14 +456,20 @@ specs/008-release-readiness/
 
 01-ПРОЕКТ/Documentation/ARCHIVE/
     AUDIT_LEGACY_2026-11-22.md
+    AURALOOM_ARCHIVE_INDEX.md
+    AURALOOM_ARCHIVE_MANIFEST_2026-12-03.csv
     HANDOFF_2026-11-18.md
     RC2_BUILD_REPORT.md
     README.md
 
 01-ПРОЕКТ/Documentation/AUDIT/
+    AURALOOM_DOCS_AND_VOICE_LICENSE_AUDIT_2026-12-02.md
     AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md
     AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md
+    AURALOOM_REPOSITORY_CLEANUP_REPORT_2026-12-03.md
     AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md
+    AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md
+    AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md
 
 01-ПРОЕКТ/Documentation/INVESTIGATIONS/
     MICROPHONE_INPUT_QUALITY.md

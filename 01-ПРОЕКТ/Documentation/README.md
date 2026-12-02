@@ -1,11 +1,17 @@
 # Auraloom — документация
 
 Единая точка входа в документацию проекта. Актуальное состояние на
-**2026-12-02** сводят: **`AI_HANDOFF.md`** (состояние и архитектура),
+**2026-12-03** сводят: **`AI_HANDOFF.md`** (состояние и архитектура, раздел
+«СОСТОЯНИЕ НА 2026-12-03»), **`ROADMAP.md`** (единственный актуальный план
+работ), **`AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md`** (объём
+рабочей папки), **`AUDIT/AURALOOM_REPOSITORY_CLEANUP_REPORT_2026-12-03.md`**
+(что оставлено, архив ировано и удалено), **`ARCHIVE/AURALOOM_ARCHIVE_INDEX.md`**
+(внешний архив) и отчёты 02.12: **`AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md`**
+(сборки, тесты, комплект тестера),
 **`AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md`** (итог аудита),
-**`AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md`** (сборки, тесты,
-комплект тестера) и **`AUDIT/AURALOOM_DOCS_AND_VOICE_LICENSE_AUDIT_2026-12-02.md`**
-(сверка документации с кодом и лицензионная проверка голоса).
+**`AUDIT/AURALOOM_DOCS_AND_VOICE_LICENSE_AUDIT_2026-12-02.md`** и
+**`AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md`**
+(сверка документации с кодом, лицензия голоса и распространение WAV).
 
 Документы для внешних тестировщиков — каталог **[TESTING/](TESTING/)**:
 чек-лист, quick start и форма отчёта об ошибке. Они не требуют знания
@@ -88,7 +94,11 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
 | [ARCHITECTURE.md](ARCHITECTURE.md) | подтверждённая кодом архитектура, IPC, состояния, данные |
 | [TTS_ENGINES.md](TTS_ENGINES.md) | все пять TTS-движков (ZONOS3-Mini, Qwen3-TTS, MOSS, XTTS-v2): контракт, лицензии, reference, замеры, ограничения |
 | [FEATURE_PARITY.md](FEATURE_PARITY.md) | **обязательный**: Legacy ↔ новый UI, что перенесено, что нет |
-| [ROADMAP.md](ROADMAP.md) | поэтапный план с ID, приоритетами и критериями закрытия (сверен с кодом 19.11) |
+| [ROADMAP.md](ROADMAP.md) | **единственный актуальный план**: ID, приоритеты, статусы и критерии закрытия (сверен 03.12) |
+| [AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md](AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md) | **объём рабочей папки**: физический и «кажущийся» размер, junction, дубликаты, классификация |
+| [AUDIT/AURALOOM_REPOSITORY_CLEANUP_REPORT_2026-12-03.md](AUDIT/AURALOOM_REPOSITORY_CLEANUP_REPORT_2026-12-03.md) | **очистка 03.12**: что оставлено, перенесено в архив, удалено и чем проверено |
+| [ARCHIVE/AURALOOM_ARCHIVE_INDEX.md](ARCHIVE/AURALOOM_ARCHIVE_INDEX.md) | **внешний архив** исторических сборок на `B:\Auraloom-Archive\2026-12-03` и инструкция восстановления |
+| [AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md](AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md) | **распространение 18 WAV**: происхождение, статус `UNVERIFIED`, вхождение в коммерческий комплект |
 | [AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md) | технический и лицензионный разбор 01.12: доказательства, блокеры, план действий |
 | [AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md) | итог аудита 02.12: что исправлено, что осталось, проверки и SHA |
 | [AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md](AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md) | **сборки и комплект тестера 02.12**: версии, SHA-256, проверки, ограничения |
