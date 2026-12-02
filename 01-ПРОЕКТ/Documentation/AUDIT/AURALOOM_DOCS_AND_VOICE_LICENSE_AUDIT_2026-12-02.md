@@ -2,7 +2,7 @@
 
 **Дата:** 2026-12-02
 **Ветка:** `docs/sync-and-voice-license-2026-12-02`
-**Коммит:** `__COMMIT_SHA__`
+**Коммит с изменениями:** `253854cfef1b91c1adda538979c7193c75b98fa6`
 **Область:** только документация и лицензионный статус. Функции приложения,
 аудиотракт, RC4 и установщики не менялись.
 
@@ -13,7 +13,12 @@
 - Ответвление от опубликованного состояния `chore/repo-structure-2026-12-01`
   (HEAD `76f8b392357d1f3a50e3b5473e9428bb7bb1afb8`, совпадал с `origin`).
 - Рабочая ветка: `docs/sync-and-voice-license-2026-12-02`.
-- Итоговый SHA этой ветки: `__COMMIT_SHA__`.
+- Коммит с изменениями: `253854cfef1b91c1adda538979c7193c75b98fa6`
+  (`docs(legal): sync the docs with the ZONOS3 default and hold the voice at UNVERIFIED`).
+- Этот файл правился отдельным коммитом `docs(audit): record the audit commit`,
+  поэтому HEAD ветки может быть на один документационный коммит впереди;
+  фактический HEAD — `git rev-parse HEAD` в ветке
+  `docs/sync-and-voice-license-2026-12-02`.
 - Merge в `main` и RC3 не выполнялся.
 
 ## 2. Состояние репозитория до и после
