@@ -1,0 +1,267 @@
+{
+ "note": "Factual licence of every Helsinki-NLP opus-mt model the registry routes to. Read from the Hugging Face model card metadata (cardData.license), one request per repository. A model's licence must never be inherited from another model or from the Marian runtime; see Documentation/LEGAL/MODEL_LICENSES.md.",
+ "source": "https://huggingface.co/api/models/<repo> -> cardData.license",
+ "verified_at": "2026-12-01",
+ "models": {
+  "Helsinki-NLP/opus-mt-ar-de": {
+   "license": "apache-2.0",
+   "sha": "8e6cbcce68feaf4eed2b926eccd31bfca97fab05",
+   "last_modified": "2023-08-16T11:25:33.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ar-en": {
+   "license": "apache-2.0",
+   "sha": "c5b2a50db78d6be98ae207223f8d4f63bc7a0ff1",
+   "last_modified": "2023-08-16T11:25:35.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ar-es": {
+   "license": "apache-2.0",
+   "sha": "da86e973e723a8196adc90ed17119da2e096c776",
+   "last_modified": "2023-08-16T11:25:40.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ar-fr": {
+   "license": "apache-2.0",
+   "sha": "e507d7bc850855f060e6bbe4751bb03141b99b7d",
+   "last_modified": "2023-08-16T11:25:41.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ar-it": {
+   "license": "apache-2.0",
+   "sha": "a9cd988d359c7a11a12a674dfb0f7d4ed7eeae50",
+   "last_modified": "2023-08-16T11:25:43.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ar-ru": {
+   "license": "apache-2.0",
+   "sha": "89f6e2ad2cca8f4a7d3047539575f63f78863fd6",
+   "last_modified": "2023-08-16T11:25:45.000Z"
+  },
+  "Helsinki-NLP/opus-mt-de-ar": {
+   "license": "apache-2.0",
+   "sha": "d5d9d874e996ff95c10a58bccaab541e5033022b",
+   "last_modified": "2023-08-16T11:27:30.000Z"
+  },
+  "Helsinki-NLP/opus-mt-de-en": {
+   "license": "apache-2.0",
+   "sha": "1a922f3b32a8e809e17a47d4b32142d8105924e5",
+   "last_modified": "2023-08-16T11:27:46.000Z"
+  },
+  "Helsinki-NLP/opus-mt-de-es": {
+   "license": "apache-2.0",
+   "sha": "0c0187af74abb222c9d53a672e41dec7dc867b3f",
+   "last_modified": "2023-08-16T11:27:48.000Z"
+  },
+  "Helsinki-NLP/opus-mt-de-fr": {
+   "license": "apache-2.0",
+   "sha": "2b4fe242d21e50e89d2917fa4d0b3616d157e339",
+   "last_modified": "2023-08-16T11:27:53.000Z"
+  },
+  "Helsinki-NLP/opus-mt-de-it": {
+   "license": "apache-2.0",
+   "sha": "9038fd00f2ee9f1671c14f5be664477f78222c39",
+   "last_modified": "2023-08-16T11:28:10.000Z"
+  },
+  "Helsinki-NLP/opus-mt-de-zh": {
+   "license": "apache-2.0",
+   "sha": "cf77098253bb466b05d2beafd3a3c3dea92ed23b",
+   "last_modified": "2023-08-16T11:27:28.000Z"
+  },
+  "Helsinki-NLP/opus-mt-en-ar": {
+   "license": "apache-2.0",
+   "sha": "03087980e8ce753d64b3248ed0a912444545b840",
+   "last_modified": "2023-08-16T11:28:58.000Z"
+  },
+  "Helsinki-NLP/opus-mt-en-de": {
+   "license": "cc-by-4.0",
+   "sha": "6183067f769a302e3861815543b9f312c71b0ca4",
+   "last_modified": "2023-08-16T11:29:21.000Z"
+  },
+  "Helsinki-NLP/opus-mt-en-es": {
+   "license": "apache-2.0",
+   "sha": "5bc4493d463cf000c1f0b50f8d56886a392ed4ab",
+   "last_modified": "2023-08-16T11:29:28.000Z"
+  },
+  "Helsinki-NLP/opus-mt-en-fr": {
+   "license": "apache-2.0",
+   "sha": "dd7f6540a7a48a7f4db59e5c0b9c42c8eea67f18",
+   "last_modified": "2024-02-14T17:18:11.000Z"
+  },
+  "Helsinki-NLP/opus-mt-en-hi": {
+   "license": "apache-2.0",
+   "sha": "75d7f7c9232b2891c7d65fe4ef635616c72be867",
+   "last_modified": "2023-08-16T11:29:49.000Z"
+  },
+  "Helsinki-NLP/opus-mt-en-it": {
+   "license": "apache-2.0",
+   "sha": "be5a254d936f1a8c8da080406ca582a6615e6658",
+   "last_modified": "2023-08-16T11:30:05.000Z"
+  },
+  "Helsinki-NLP/opus-mt-en-ru": {
+   "license": "apache-2.0",
+   "sha": "bb09c99d180016eac6819df3dae68edb1690fdee",
+   "last_modified": "2023-08-16T11:30:58.000Z"
+  },
+  "Helsinki-NLP/opus-mt-en-zh": {
+   "license": "apache-2.0",
+   "sha": "408d9bc410a388e1d9aef112a2daba955b945255",
+   "last_modified": "2023-08-16T11:31:42.000Z"
+  },
+  "Helsinki-NLP/opus-mt-es-ar": {
+   "license": "apache-2.0",
+   "sha": "76efb7da47ad1ad8169635a847c1bd9d1c1815a7",
+   "last_modified": "2023-08-16T11:32:13.000Z"
+  },
+  "Helsinki-NLP/opus-mt-es-de": {
+   "license": "apache-2.0",
+   "sha": "77bd27c5e41c7472be7dd49de96ccc2bec854b55",
+   "last_modified": "2023-08-16T11:32:29.000Z"
+  },
+  "Helsinki-NLP/opus-mt-es-en": {
+   "license": "apache-2.0",
+   "sha": "c96e2c5399ebfae4fc43d9669556b9afa74bb69d",
+   "last_modified": "2023-08-16T11:32:34.000Z"
+  },
+  "Helsinki-NLP/opus-mt-es-fr": {
+   "license": "apache-2.0",
+   "sha": "f8be65b3aff01c69f3b9092a4ff81b873612140d",
+   "last_modified": "2023-08-16T11:32:42.000Z"
+  },
+  "Helsinki-NLP/opus-mt-es-it": {
+   "license": "apache-2.0",
+   "sha": "fceafc8047ea894bc73639e43638677ce8084ee4",
+   "last_modified": "2023-08-16T11:32:59.000Z"
+  },
+  "Helsinki-NLP/opus-mt-es-ru": {
+   "license": "apache-2.0",
+   "sha": "e49a0dcda47b05820133446d8db89d3b5f4dec5a",
+   "last_modified": "2023-08-16T11:33:26.000Z"
+  },
+  "Helsinki-NLP/opus-mt-fr-ar": {
+   "license": "apache-2.0",
+   "sha": "5469dc759cd9fd856e45b0a916001efe44d1e700",
+   "last_modified": "2023-08-16T11:36:03.000Z"
+  },
+  "Helsinki-NLP/opus-mt-fr-de": {
+   "license": "apache-2.0",
+   "sha": "db80d261062d75a60e1d4897f13673313a33d50b",
+   "last_modified": "2023-08-16T11:36:16.000Z"
+  },
+  "Helsinki-NLP/opus-mt-fr-en": {
+   "license": "apache-2.0",
+   "sha": "c4aed37b318c763fd177aa449b44e3b783cc6c02",
+   "last_modified": "2025-11-15T22:57:50.000Z"
+  },
+  "Helsinki-NLP/opus-mt-fr-es": {
+   "license": "apache-2.0",
+   "sha": "f4263aff464dbfb2650a4b1793baf6f82b91ae91",
+   "last_modified": "2023-08-16T11:36:22.000Z"
+  },
+  "Helsinki-NLP/opus-mt-fr-ru": {
+   "license": "apache-2.0",
+   "sha": "9e4e5772eccfebe66a3fde8a2d45427064cf6dc9",
+   "last_modified": "2023-08-16T11:37:08.000Z"
+  },
+  "Helsinki-NLP/opus-mt-hi-en": {
+   "license": "apache-2.0",
+   "sha": "a7d96a16729f812578bd55e7366147beda625d86",
+   "last_modified": "2023-08-16T11:57:38.000Z"
+  },
+  "Helsinki-NLP/opus-mt-it-ar": {
+   "license": "apache-2.0",
+   "sha": "11004c1520b360d6955a0b52c85db0c2e2e696f4",
+   "last_modified": "2023-08-16T11:58:45.000Z"
+  },
+  "Helsinki-NLP/opus-mt-it-de": {
+   "license": "apache-2.0",
+   "sha": "11728e1aafacde290f2a1fbe2bc7357486ac3a7f",
+   "last_modified": "2023-08-16T11:58:48.000Z"
+  },
+  "Helsinki-NLP/opus-mt-it-en": {
+   "license": "apache-2.0",
+   "sha": "42556a0848fc726f4d27399f20b19ff6f01afe11",
+   "last_modified": "2023-08-16T11:58:49.000Z"
+  },
+  "Helsinki-NLP/opus-mt-it-es": {
+   "license": "apache-2.0",
+   "sha": "bf60834fa2d3999a6bedf4f3ea27bd9e4daa6407",
+   "last_modified": "2023-08-16T11:58:52.000Z"
+  },
+  "Helsinki-NLP/opus-mt-it-fr": {
+   "license": "apache-2.0",
+   "sha": "f28e1c68d3919d8e0759d8001bdfdd57aac73f8b",
+   "last_modified": "2023-08-16T11:58:53.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ja-ar": {
+   "license": "apache-2.0",
+   "sha": "bc38619092d9e24ce6d97a1bfcb532d2961d1616",
+   "last_modified": "2023-08-16T11:59:03.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ja-de": {
+   "license": "apache-2.0",
+   "sha": "def44ae1b731921085f54a0c4c37290fae0126c2",
+   "last_modified": "2023-08-16T11:59:07.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ja-en": {
+   "license": "apache-2.0",
+   "sha": "0770961a39ba6bd66305b149c3f4110bcafca2e6",
+   "last_modified": "2023-08-16T11:59:08.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ja-es": {
+   "license": "apache-2.0",
+   "sha": "d1693e4d2bc285d02653ff6438fe21e2b3c6025e",
+   "last_modified": "2023-08-16T11:59:09.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ja-fr": {
+   "license": "apache-2.0",
+   "sha": "a14bc251dd3c570ee4f26f413d0608be44a5dfb8",
+   "last_modified": "2023-08-16T11:59:11.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ja-it": {
+   "license": "apache-2.0",
+   "sha": "3bcf51adb7fccaf00e21a18361f095256a41456c",
+   "last_modified": "2023-08-16T11:59:15.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ja-pt": {
+   "license": "apache-2.0",
+   "sha": "15f163ca52b8d17d729d3c76aa3d9eabc4213367",
+   "last_modified": "2023-08-16T11:59:19.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ja-ru": {
+   "license": "apache-2.0",
+   "sha": "a6c096d3caf5f4506aaf7e8a398f5f59c773a522",
+   "last_modified": "2023-08-16T11:59:20.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ru-ar": {
+   "license": "apache-2.0",
+   "sha": "c76297881a856a127ce5b208b68baaaa95f6f2e2",
+   "last_modified": "2023-08-16T12:03:18.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ru-en": {
+   "license": "cc-by-4.0",
+   "sha": "fbd6dc73284f95536648512cc21d57f19191961a",
+   "last_modified": "2023-08-16T12:03:22.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ru-es": {
+   "license": "apache-2.0",
+   "sha": "f7fd0cd65fab2ef22ff4e4e1a4237feddf0d067b",
+   "last_modified": "2023-08-16T12:03:24.000Z"
+  },
+  "Helsinki-NLP/opus-mt-ru-fr": {
+   "license": "apache-2.0",
+   "sha": "344bcc7893f318fbeee6d567a9a4e0a6dd49ec62",
+   "last_modified": "2023-08-16T12:03:28.000Z"
+  },
+  "Helsinki-NLP/opus-mt-zh-de": {
+   "license": "apache-2.0",
+   "sha": "799162f10e25405aaa5088ca013295596a4ca517",
+   "last_modified": "2023-08-16T12:09:09.000Z"
+  },
+  "Helsinki-NLP/opus-mt-zh-en": {
+   "license": "cc-by-4.0",
+   "sha": "cf109095479db38d6df799875e34039d4938aaa6",
+   "last_modified": "2023-08-16T12:09:10.000Z"
+  },
+  "Helsinki-NLP/opus-mt-zh-it": {
+   "license": "apache-2.0",
+   "sha": "b6b0e76640b762544365d1910abf7b7a9fe20326",
+   "last_modified": "2023-08-16T12:09:13.000Z"
+  }
+ }
+}

@@ -141,6 +141,19 @@ a = Analysis(
     noarchive=False,
 )
 
+# --- Только разрешённые Qt-модули -------------------------------------
+# См. tools/qt_modules.py: GPLv3-only модули Qt (Charts, DataVisualization,
+# Graphs, VirtualKeyboard, Quick 3D, Quick Timeline) не должны попадать в
+# поставку, а неиспользуемые LGPL-модули только раздувают бандл.
+import sys as _sys
+_sys.path.insert(0, os.path.join(ROOT, "tools"))
+from qt_modules import filter_binaries  # noqa: E402
+
+a.binaries, a.datas, _qt_dropped = filter_binaries(a.binaries, a.datas)
+print(">>> Qt filter: убрано файлов", len(_qt_dropped))
+for _name in _qt_dropped[:12]:
+    print(">>>   -", _name)
+
 pyz = PYZ(a.pure)
 
 exe = EXE(

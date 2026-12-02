@@ -171,6 +171,20 @@ a = Analysis(
     noarchive=False,
 )
 
+# --- Только разрешённые Qt-модули -------------------------------------
+# PySide6 ставит все модули Qt, и хук PyInstaller кладёт их целиком: 395 МБ
+# и 118 DLL. Среди них GPLv3-only (Charts, DataVisualization, Graphs,
+# VirtualKeyboard, Quick 3D, Quick Timeline) — их наличие в закрытом продукте
+# означает требование GPLv3 на всё приложение. Политика и обоснование —
+# tools/qt_modules.py.
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from qt_modules import filter_binaries  # noqa: E402
+
+a.binaries, a.datas, _qt_dropped = filter_binaries(a.binaries, a.datas)
+print(">>> Qt filter: убрано файлов", len(_qt_dropped))
+for _name in _qt_dropped[:12]:
+    print(">>>   -", _name)
+
 pyz = PYZ(a.pure)
 
 exe = EXE(
