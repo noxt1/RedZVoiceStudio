@@ -15,6 +15,9 @@
    `Uninstall.exe`; релизный гейт проверяет отсутствие весов XTTS.
 6. SFX собирается во временный `*.tmp`, проверяется (список, SHA, установка)
    и только потом атомарно заменяет целевой установщик.
+7. После полного PASS staging-бандл становится `03-ТЕСТОВЫЙ-EXE/Auraloom`;
+   прежний бандл удаляется. Откат держит комплект: два поколения kits
+   (`CURRENT`/`PREVIOUS`) — политика в `tools/build_retention.py`.
 
 Любая ошибка оставляет прежний `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Setup-Beta.exe`
 нетронутым и возвращает код 1.
@@ -38,6 +41,12 @@ import time
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(APP)
+
+try:  # запуск как tools/build_installer.py
+    from tools import build_retention
+except ImportError:  # pragma: no cover
+    import build_retention
+
 BUILDS = os.path.join(REPO, "03-ТЕСТОВЫЙ-EXE")
 STAGING = os.path.join(BUILDS, ".Auraloom-staging")
 STAGING_BUNDLE = os.path.join(STAGING, "Auraloom")
@@ -435,6 +444,12 @@ def main(argv: list[str] | None = None) -> int:
         os.replace(tmp_sfx, SFX_PATH)
         verify_sfx(SFX_PATH, built["exe_sha"])
         log(f"SFX готов: {SFX_PATH} ({os.path.getsize(SFX_PATH):,} Б)")
+        if not args.no_build and os.path.isdir(STAGING_BUNDLE):
+            try:
+                build_retention.promote_bundle(STAGING_BUNDLE, ACTIVE_BUNDLE)
+            except build_retention.RetentionError as exc:
+                raise BuildError(f"замена бандла: {exc}") from exc
+            shutil.rmtree(STAGING, ignore_errors=True)
         log("PASS: установщик собран и проверен")
         return 0
     except BuildError as exc:

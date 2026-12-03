@@ -5,8 +5,8 @@
 или в `CHANGELOG.md`.
 
 - Дата сверки: **2026-12-03**
-- Базовая ветка: `chore/auraloom-inventory-roadmap-cleanup-2026-12-03`
-  (от `docs/voice-prompts-distribution-2026-12-02`, HEAD `ac25fd0`)
+- Базовая ветка: `chore/build-artifact-retention-2026-12-03`
+  (от `528094c5`; ранее — `chore/auraloom-inventory-roadmap-cleanup-2026-12-03`)
 - Версия продукта: **`2026.12.02-rc4`** (`01-ПРОЕКТ/app/branding.py`)
 - Переданный тестерам комплект: `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Test-2026.12.02`
   (`Auraloom-Setup.exe` SHA-256 `93f76a62…bcc9e7`, `payload/engine.zip`
@@ -39,7 +39,7 @@
 |---|---|---|---|---|---|
 | L-01 | Права на 18 WAV `voices/prompts/*.wav` (`es_MX-claude-high`) | `NEEDS VERIFICATION` | ответ владельца Space `HirCoir` или замена | есть LICENSE/поле `license` на веса и производные **или** WAV исключены из коммерческого комплекта | `AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md`: MODEL_CARD лицензирует только датасет; 18 WAV побайтно входят в коммерческий `app.zip`. Следующий шаг — письменный запрос правообладателю либо вариант B/C |
 | L-02 | XTTS-v2 и CPML | `BLOCKED` | письменное разрешение Coqui | разрешение получено **или** XTTS полностью удалён из продукта и матрицы | `LEGAL/LICENSE_MATRIX.json`: 1 `BLOCKED`; `tools/release_policy.py` не даёт выбрать XTTS без `cpml_acceptance.json`. Юридическое решение владельца |
-| R-01 | Коммерческая сборка и комплект | `BLOCKED` | L-01, L-02 | коммерческий `app.zip` не содержит спорных WAV и XTTS; гейт 8/8; SHA зафиксированы | Комплект `05-…/Auraloom-Commercial-2026.12.02` существует, но **не готов к продаже**. Не передавать тестерам |
+| R-01 | Коммерческая сборка и комплект | `BLOCKED` | L-01, L-02 | коммерческий `app.zip` не содержит спорных WAV и XTTS; гейт 8/8; SHA зафиксированы | Прежний комплект удалён 03.12 как воспроизводимый (юридически не готов). Собирается заново после L-01/L-02: `auraloom_steam.spec` + `build_kit.py --no-docs --reuse-engine`; SHA фиксируются в новом манифесте |
 | T-01 | Результаты тестирования RC4 | `WAITING FOR TESTER` | передача комплекта | получены заполненные чек-листы и формы отчётов | Комплект передан 02.12.2026; отчётов в репозитории нет |
 
 ## 2. Тестирование и исправления (P0→P1)
@@ -91,8 +91,9 @@
 | B-02 | Обновление и удаление без потери пользовательских данных | `DONE` | — | `--uninstall` сохраняет `%LOCALAPPDATA%\Auraloom` | `user_data_removed: false` в отчёте установщика |
 | B-03 | Автообновление | `PLANNED` | T-03 | обновление с проверкой подписи/хеша | Сейчас только ручной установщик |
 | B-04 | Чистая структура репозитория и документации | `DONE` | — | дерево совпадает с `git ls-files`, индекс документации актуален | `repo_tree.py --check`; этот спринт |
-| B-05 | Инвентаризация и архив рабочего пространства | `DONE` | — | отчёт о размере, внешний архив с SHA-256, индекс | `AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md`, `ARCHIVE/AURALOOM_ARCHIVE_INDEX.md` |
-| B-06 | Регулярная проверка размера workspace | `PLANNED` | — | повторяемая команда и порог предупреждения | Метод и числа — в `AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md`; сканирование было разовым, постоянный инструмент не заведён |
+| B-05 | Инвентаризация и архив рабочего пространства | `DONE` | — | отчёт о размере, внешний архив с SHA-256, индекс | `AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md`, `ARCHIVE/AURALOOM_ARCHIVE_INDEX.md`; локальная копия архива удалена, осталась облачная страховка |
+| B-06 | Регулярная проверка размера workspace | `PLANNED` | — | повторяемая команда и порог предупреждения | Метод и числа — в `AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md`; `build_retention.py status` показывает размеры слотов, отдельного порога нет |
+| B-08 | Политика ротации сборок | `DONE` | — | одна CURRENT, одна PREVIOUS, временный STAGING; старшее поколение удаляется; тесты успеха, сбоя и отката | `BUILD_RETENTION.md`, `tools/build_retention.py`, `tests/test_build_retention.py` (8 тестов OK); итог — `AUDIT/AURALOOM_BUILD_RETENTION_2026-12-03.md` |
 | B-07 | CI: тесты и релизный гейт на каждый push | `DONE` | — | workflow зелёный | `.github/workflows/development-ci.yml`, `release-gate.yml`; 524 теста OK, 1 skip |
 
 ## 7. Функциональные пробелы (P2/P3)

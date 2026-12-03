@@ -152,7 +152,9 @@ sample-rate fallback проверен unit-тестом, не физически
 
 Собран из бандла `03-ТЕСТОВЫЙ-EXE/Auraloom-d9420ed` в
 `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-RC3-d9420ed`; прежние комплекты
-(`Auraloom-RC3`, `Auraloom-RC3-Setup.zip`) не тронуты.
+(`Auraloom-RC3`, `Auraloom-RC3-Setup.zip`) не тронуты. (Комплекты и каталог
+`Auraloom-d9420ed` удалены 03.12 как устаревшие/дублирующие; RC3 остаётся в
+`03-ТЕСТОВЫЙ-EXE/Auraloom`. См. `BUILD_RETENTION.md`.)
 
 | Файл | Размер, Б | SHA-256 |
 |---|---|---|

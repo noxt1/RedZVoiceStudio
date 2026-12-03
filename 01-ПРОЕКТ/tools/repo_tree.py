@@ -80,6 +80,8 @@ WHERE = [
      "`01-ПРОЕКТ/app/auraloom_qa.spec`, `tools/qt_modules.py`"),
     ("Сборка комплекта для тестера",
      "`01-ПРОЕКТ/tools/build_kit.py`, `tools/kit_smoke.py`"),
+    ("Политика хранения сборок",
+     "`01-ПРОЕКТ/tools/build_retention.py`, `Documentation/BUILD_RETENTION.md`"),
     ("Проверка лицензий движка",
      "`01-ПРОЕКТ/tools/check_engine_licenses.py`"),
     ("Генератор матрицы и SBOM", "`01-ПРОЕКТ/tools/legal_report.py`"),
@@ -92,17 +94,21 @@ WHERE = [
 ]
 
 ARTIFACTS = [
-    ("`03-ТЕСТОВЫЙ-EXE/Auraloom-d9420ed/`",
-     "ONEDIR-сборка `d9420ed` + junction `engine/` для ручных тестов"),
+    ("`02-АРХИВ/Auraloom-previous/engine/`",
+     "действующий движок: 5 815 351 057 Б, 55 558 файлов; цель junction "
+     "из `03-ТЕСТОВЫЙ-EXE/Auraloom/engine`"),
+    ("`03-ТЕСТОВЫЙ-EXE/Auraloom/`",
+     "рабочий ONEDIR-бандл RC3 (PREVIOUS) + junction `engine/`"),
     ("`04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/`",
-     "сборки для тестеров; `Staging-audit-2026-12-01/` — сборка аудита"),
-    ("`05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-RC3-d9420ed/`",
-     "комплект: `Auraloom-Setup.exe`, `README-ТЕСТЕРУ.txt`, "
-     "`payload/{app.zip,engine.zip,manifest.json,checksums.sha256}`"),
-    ("`05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-RC3-d9420ed-Setup.zip`",
-     "тот же комплект одним архивом (6,6 ГБ)"),
-    ("`02-АРХИВ/`", "каталог исключён из Git: старые сборки, прототипы, "
-                    "исследования, рабочий движок"),
+     "пустой каталог под staging-сборки; готовые версии живут в `05-`"),
+    ("`05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Test-2026.12.02/`",
+     "комплект RC4, передан тестеру (CURRENT, заморожен до T-01/T-02): "
+     "`Auraloom-Setup.exe` + `payload/{app.zip,engine.zip,manifest.json}`"),
+    ("`05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/{Auraloom-Current,Auraloom-Previous,.Auraloom-staging}`",
+     "слоты политики хранения (`Documentation/BUILD_RETENTION.md`); "
+     "появляются после первой ротации"),
+    ("`02-АРХИВ/`", "каталог исключён из Git: `research/`, `prototypes/`, "
+                    "общий движок"),
     ("`%LOCALAPPDATA%\\Auraloom\\`",
      "пользовательские данные: `workspace/` (настройки, профили, история, "
      "логи), `engine/`, `models/`"),

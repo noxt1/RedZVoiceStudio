@@ -1,6 +1,6 @@
 # Полное дерево репозитория
 
-Сгенерировано `tools/repo_tree.py` по `git ls-files` (ветка `chore/auraloom-inventory-roadmap-cleanup-2026-12-03`, файлов: 546).
+Сгенерировано `tools/repo_tree.py` по `git ls-files` (ветка `chore/build-artifact-retention-2026-12-03`, файлов: 550).
 Не отслеживаемые Git артефакты (сборки, движок, комплекты, модели) в
 дерево не входят — их состав описан отдельной таблицей.
 
@@ -39,11 +39,12 @@
 
 | Путь | Что это |
 |---|---|
-| `03-ТЕСТОВЫЙ-EXE/Auraloom-d9420ed/` | ONEDIR-сборка `d9420ed` + junction `engine/` для ручных тестов |
-| `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/` | сборки для тестеров; `Staging-audit-2026-12-01/` — сборка аудита |
-| `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-RC3-d9420ed/` | комплект: `Auraloom-Setup.exe`, `README-ТЕСТЕРУ.txt`, `payload/{app.zip,engine.zip,manifest.json,checksums.sha256}` |
-| `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-RC3-d9420ed-Setup.zip` | тот же комплект одним архивом (6,6 ГБ) |
-| `02-АРХИВ/` | каталог исключён из Git: старые сборки, прототипы, исследования, рабочий движок |
+| `02-АРХИВ/Auraloom-previous/engine/` | действующий движок: 5 815 351 057 Б, 55 558 файлов; цель junction из `03-ТЕСТОВЫЙ-EXE/Auraloom/engine` |
+| `03-ТЕСТОВЫЙ-EXE/Auraloom/` | рабочий ONEDIR-бандл RC3 (PREVIOUS) + junction `engine/` |
+| `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/` | пустой каталог под staging-сборки; готовые версии живут в `05-` |
+| `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Test-2026.12.02/` | комплект RC4, передан тестеру (CURRENT, заморожен до T-01/T-02): `Auraloom-Setup.exe` + `payload/{app.zip,engine.zip,manifest.json}` |
+| `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/{Auraloom-Current,Auraloom-Previous,.Auraloom-staging}` | слоты политики хранения (`Documentation/BUILD_RETENTION.md`); появляются после первой ротации |
+| `02-АРХИВ/` | каталог исключён из Git: `research/`, `prototypes/`, общий движок |
 | `%LOCALAPPDATA%\Auraloom\` | пользовательские данные: `workspace/` (настройки, профили, история, логи), `engine/`, `models/` |
 
 ## Дерево
@@ -110,6 +111,7 @@
     ARCHITECTURE.md
     AUDIT_2026-11-19.md
     BETA_INSTALLER.md
+    BUILD_RETENTION.md
     CHANGELOG.md
     FEATURE_PARITY.md
     MANUAL_RESULTS.md
@@ -187,6 +189,7 @@
     test_audio_pipeline_rc3.py
     test_bridge_monitor.py
     test_build_kit_reuse.py
+    test_build_retention.py
     test_denoise.py
     test_denoise_bench.py
     test_devices_clean.py
@@ -238,6 +241,7 @@
     bench_swap_latency.py
     build_installer.py
     build_kit.py
+    build_retention.py
     calibrate_similarity.py
     check_accuracy_ru.py
     check_bridge.py
@@ -463,6 +467,7 @@ specs/008-release-readiness/
     README.md
 
 01-ПРОЕКТ/Documentation/AUDIT/
+    AURALOOM_BUILD_RETENTION_2026-12-03.md
     AURALOOM_DOCS_AND_VOICE_LICENSE_AUDIT_2026-12-02.md
     AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md
     AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md
@@ -704,6 +709,7 @@ specs/001-translation-completeness/checklists/
 | Политика доступа к XTTS (CPML) | `01-ПРОЕКТ/tools/release_policy.py` |
 | Сборка ONEDIR и фильтр Qt | `01-ПРОЕКТ/app/auraloom_qa.spec`, `tools/qt_modules.py` |
 | Сборка комплекта для тестера | `01-ПРОЕКТ/tools/build_kit.py`, `tools/kit_smoke.py` |
+| Политика хранения сборок | `01-ПРОЕКТ/tools/build_retention.py`, `Documentation/BUILD_RETENTION.md` |
 | Проверка лицензий движка | `01-ПРОЕКТ/tools/check_engine_licenses.py` |
 | Генератор матрицы и SBOM | `01-ПРОЕКТ/tools/legal_report.py` |
 | Генератор этого дерева | `01-ПРОЕКТ/tools/repo_tree.py` |

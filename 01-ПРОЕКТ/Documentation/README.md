@@ -5,8 +5,10 @@
 «СОСТОЯНИЕ НА 2026-12-03»), **`ROADMAP.md`** (единственный актуальный план
 работ), **`AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md`** (объём
 рабочей папки), **`AUDIT/AURALOOM_REPOSITORY_CLEANUP_REPORT_2026-12-03.md`**
-(что оставлено, архив ировано и удалено), **`ARCHIVE/AURALOOM_ARCHIVE_INDEX.md`**
-(внешний архив) и отчёты 02.12: **`AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md`**
+(что оставлено, архивировано и удалено), **`BUILD_RETENTION.md`**
+(постоянная политика: одна CURRENT, одна PREVIOUS, временный STAGING),
+**`AUDIT/AURALOOM_BUILD_RETENTION_2026-12-03.md`** (финальная очистка и
+ротация) и отчёты 02.12: **`AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md`**
 (сборки, тесты, комплект тестера),
 **`AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md`** (итог аудита),
 **`AUDIT/AURALOOM_DOCS_AND_VOICE_LICENSE_AUDIT_2026-12-02.md`** и
@@ -95,9 +97,11 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
 | [TTS_ENGINES.md](TTS_ENGINES.md) | все пять TTS-движков (ZONOS3-Mini, Qwen3-TTS, MOSS, XTTS-v2): контракт, лицензии, reference, замеры, ограничения |
 | [FEATURE_PARITY.md](FEATURE_PARITY.md) | **обязательный**: Legacy ↔ новый UI, что перенесено, что нет |
 | [ROADMAP.md](ROADMAP.md) | **единственный актуальный план**: ID, приоритеты, статусы и критерии закрытия (сверен 03.12) |
+| [BUILD_RETENTION.md](BUILD_RETENTION.md) | **политика хранения сборок**: CURRENT + PREVIOUS + STAGING, где реализована ротация, команды и тесты |
+| [AUDIT/AURALOOM_BUILD_RETENTION_2026-12-03.md](AUDIT/AURALOOM_BUILD_RETENTION_2026-12-03.md) | **финальная очистка 03.12**: что удалено (8,37 ГБ), размеры, junction, тесты ротации |
 | [AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md](AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md) | **объём рабочей папки**: физический и «кажущийся» размер, junction, дубликаты, классификация |
 | [AUDIT/AURALOOM_REPOSITORY_CLEANUP_REPORT_2026-12-03.md](AUDIT/AURALOOM_REPOSITORY_CLEANUP_REPORT_2026-12-03.md) | **очистка 03.12**: что оставлено, перенесено в архив, удалено и чем проверено |
-| [ARCHIVE/AURALOOM_ARCHIVE_INDEX.md](ARCHIVE/AURALOOM_ARCHIVE_INDEX.md) | **внешний архив** исторических сборок на `B:\Auraloom-Archive\2026-12-03` и инструкция восстановления |
+| [ARCHIVE/AURALOOM_ARCHIVE_INDEX.md](ARCHIVE/AURALOOM_ARCHIVE_INDEX.md) | **облачная страховка** исторических сборок: локальная копия `B:\Auraloom-Archive\2026-12-03` удалена 03.12; это не рабочий архив |
 | [AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md](AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md) | **распространение 18 WAV**: происхождение, статус `UNVERIFIED`, вхождение в коммерческий комплект |
 | [AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md) | технический и лицензионный разбор 01.12: доказательства, блокеры, план действий |
 | [AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md) | итог аудита 02.12: что исправлено, что осталось, проверки и SHA |

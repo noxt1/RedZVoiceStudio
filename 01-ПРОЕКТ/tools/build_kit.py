@@ -5,6 +5,10 @@
 
 Комплект не является одним огромным PE: Setup.exe — обычное x64 приложение,
 рядом лежат payload/app.zip и payload/engine.zip с манифестом и checksums.
+
+Для релизной сборки используйте `--staging`: комплект собирается в
+`05-.../.Auraloom-staging`, проверяется по SHA256SUMS.txt и только потом
+ротируется в CURRENT/PREVIOUS (политика — `tools/build_retention.py`).
 """
 
 from __future__ import annotations
@@ -22,6 +26,11 @@ import zlib
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(APP)
+
+try:  # запуск и как tools/build_kit.py, и как tools.build_kit из тестов
+    from tools import build_retention
+except ImportError:  # pragma: no cover
+    import build_retention
 
 # Документы тестера кладутся в корень комплекта: человек, который не знает
 # проекта, должен найти инструкцию рядом с Setup.exe, а не в Git.
@@ -357,9 +366,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-docs", action="store_true",
                         help="не копировать документы тестера (для внутренней "
                              "коммерческой сборки)")
+    parser.add_argument("--staging", action="store_true",
+                        help="собрать в 05-/.Auraloom-staging и выполнить "
+                             "ротацию CURRENT/PREVIOUS после проверки")
+    parser.add_argument("--no-rotate", action="store_true",
+                        help="не ротировать после сборки (staging остаётся)")
+    parser.add_argument("--force", action="store_true",
+                        help="ротировать даже замороженный CURRENT")
     args = parser.parse_args(argv)
     bundle = os.path.abspath(args.bundle)
     out_dir = os.path.abspath(args.out)
+    if args.staging:
+        out_dir = os.path.join(build_retention.KITS, build_retention.STAGING_NAME)
     if not os.path.isfile(os.path.join(bundle, "Auraloom.exe")):
         raise SystemExit(f"нет бандла: {bundle}")
     version = version_of(bundle)
@@ -374,6 +392,13 @@ def main(argv: list[str] | None = None) -> int:
         if not args.no_docs:
             copy_tester_docs(out_dir)
         write_kit_checksums(out_dir, manifest)
+    if args.staging and not args.no_rotate:
+        try:
+            build_retention.rotate_kit(build_retention.KITS, out_dir,
+                                       force=args.force)
+        except build_retention.RetentionError as exc:
+            log(f"ротация не выполнена: {exc}")
+            return 1
     log("готово")
     return 0
 

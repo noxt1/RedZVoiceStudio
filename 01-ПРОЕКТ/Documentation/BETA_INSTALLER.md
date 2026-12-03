@@ -28,12 +28,15 @@ README-ТЕСТЕРУ.txt
 Сборка: `python tools/build_kit.py`; проверка: `python tools/kit_smoke.py`.
 Тихий режим: `--silent --target DIR [--update|--uninstall|--purge-data]`.
 
+Релизный комплект собирается с `--staging`: он попадает в
+`05-…/.Auraloom-staging`, проверяется и ротируется в `CURRENT`/`PREVIOUS`.
+Локально живут только две версии; правила и команды — `BUILD_RETENTION.md`.
+
 Если движок в бандле не менялся, 5,8 ГБ можно не упаковывать заново:
 
 ```bat
-python tools\build_kit.py --bundle "..\03-ТЕСТОВЫЙ-EXE\Auraloom-<commit>" ^
-    --out "..\05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ\Auraloom-RC3-<commit>" ^
-    --reuse-engine "..\05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ\Auraloom-RC3"
+python tools\build_kit.py --bundle "..\03-ТЕСТОВЫЙ-EXE\Auraloom" --staging ^
+    --reuse-engine "..\05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ\Auraloom-Current"
 ```
 
 `--reuse-engine` берёт `payload\engine.zip` предыдущего комплекта только

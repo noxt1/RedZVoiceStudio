@@ -28,13 +28,14 @@
 
 | Параметр | Значение |
 |---|---|
-| Ветка | `chore/auraloom-inventory-roadmap-cleanup-2026-12-03` (от `docs/voice-prompts-distribution-2026-12-02`, HEAD `ac25fd0`) |
+| Ветка | `chore/build-artifact-retention-2026-12-03` (от `528094c5`; предыдущая — `chore/auraloom-inventory-roadmap-cleanup-2026-12-03`) |
 | Версия | `2026.12.02-rc4` (`app/branding.py`) |
 | Комплект тестера | `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Test-2026.12.02` — **не изменялся**; `Auraloom-Setup.exe` SHA-256 `93f76a62…bcc9e7` |
 | Рабочая копия | чистая; код, WAV, модели и сборки не менялись |
 | Тесты (02.12) | 524 теста OK, 1 skip; `compileall` exit 0; гейт 8/8 на обеих сборках |
-| Размер проекта | 21,09 ГБ (было 69,80 ГБ); внешний архив — `B:\Auraloom-Archive\2026-12-03` |
+| Размер проекта | **12,72 ГБ** (11,85 ГиБ; было 69,80 ГБ, затем 21,09 ГБ). Локального архива нет: материалы только в облаке владельца |
 | План работ | **`ROADMAP.md` — единственный источник актуального плана** |
+| Хранение сборок | `CURRENT` + `PREVIOUS` + временный `STAGING`; политика — **`BUILD_RETENTION.md`**, реализация — `tools/build_retention.py` |
 
 ### Что изменилось 03.12
 
@@ -50,6 +51,22 @@
   юридических блокера. Прежний план от 19.11 больше не действует.
 - Комплект RC4, `main`, RC3 и все опубликованные ветки не изменялись.
 
+### Что изменилось 03.12 (финальная очистка и ротация)
+
+- Локальная копия `B:\Auraloom-Archive\2026-12-03` на момент спринта уже
+  отсутствовала (0 Б освобождено; свободно 129,51 ГиБ на `B:`). Материалы
+  остаются только в облаке владельца; рабочим архивом оно не является.
+- Удалены 8,37 ГБ лишних поколений: коммерческий комплект RC4 (юридически не
+  готов, воспроизводится сборкой), два распакованных бандла в `04-`, вторая
+  RC3-оболочка `Auraloom-d9420ed` и RC3-приложение в `02-АРХИВ`.
+- `02-АРХИВ/Auraloom-previous/engine` — **действующий движок** (5 815 351 057 Б,
+  55 558 файлов, подпись `ff65efed…98231` совпадает с `engine.sig` RC4), а не
+  движок прошлой версии. Junction `03-ТЕСТОВЫЙ-EXE/Auraloom/engine` проверен.
+- Введена политика хранения `BUILD_RETENTION.md`: одна CURRENT, одна PREVIOUS,
+  временный STAGING; всё старше удаляется. Реализация и тесты ротации —
+  `tools/build_retention.py`, `tests/test_build_retention.py` (8 тестов).
+- Отчёт спринта: `AUDIT/AURALOOM_BUILD_RETENTION_2026-12-03.md`.
+
 ### Ближайшие задачи (подробно — в ROADMAP)
 
 1. **T-01/T-02**: получить и разобрать отчёты тестеров RC4 — других источников
@@ -64,7 +81,10 @@
 - Считать коммерческий комплект готовым: в нём 18 WAV со статусом
   `UNVERIFIED` и скрытый XTTS.
 - Менять `05-…/Auraloom-Test-2026.12.02`: это переданный тестеру артефакт.
-- Удалять `02-АРХИВ/Auraloom-previous/engine`: на него смотрят четыре junction.
+- Удалять `02-АРХИВ/Auraloom-previous/engine`: на него смотрит junction
+  `03-ТЕСТОВЫЙ-EXE/Auraloom/engine` (это действующий движок RC4).
+- Копить локальные датированные сборки: разрешены только `CURRENT`,
+  `PREVIOUS` и временный `STAGING` (см. `BUILD_RETENTION.md`).
 - Опираться на нижние разделы этого файла в вопросах лицензии голоса: прав
   `AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md` (статус
   `UNVERIFIED`), а не P-07 из handoff 02.12.
@@ -113,7 +133,7 @@ FiveM), три функции в одном продукте:
 | Рабочая копия | чистая; TTS, политика лицензий, мастер первого запуска и CI-гейт закоммичены |
 | Тесты | `python -m unittest discover -s tests` → 278 тестов, 4 FAIL + 1 ERROR (устаревшие, K13), 1 skip; baseline 29.11 — `RELIABILITY_2026-11-29.md` |
 | Компиляция | `python -m compileall app tools tests` → exit 0 |
-| Сборка EXE | `python -m PyInstaller --noconfirm --distpath ../03-ТЕСТОВЫЙ-EXE/.Auraloom-staging app/auraloom_steam.spec`, проверить, затем ротация в `03-ТЕСТОВЫЙ-EXE/Auraloom/` (предыдущая — в `02-АРХИВ/Auraloom-previous/`) |
+| Сборка EXE | `python tools/build_installer.py` → staging `03-ТЕСТОВЫЙ-EXE/.Auraloom-staging`, проверка, затем `promote_bundle` в `03-ТЕСТОВЫЙ-EXE/Auraloom/` (второй копии бандла нет) |
 | Движок в бандле | `python tools/steam_package.py --bundle ../03-ТЕСТОВЫЙ-EXE/Auraloom --engine-src ../02-АРХИВ/Auraloom-previous/engine --link` → junction `engine/` (56 031 файл, 5.46 ГБ), `--verify` печатает torch/CUDA |
 | Бета-установщик | `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Setup-Beta.exe` (5,65 ГиБ; внутри exe от 24.11 — пересобрать), состав — `BETA_INSTALLER.md` |
 | Игнорируется git | `02-АРХИВ/`, `03-ТЕСТОВЫЙ-EXE/`, `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/`, `reference.wav`, `voice_samples/` |
