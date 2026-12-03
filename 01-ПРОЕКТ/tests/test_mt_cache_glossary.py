@@ -145,8 +145,10 @@ class EngineCacheTest(unittest.TestCase):
                 return ["ПЕРЕВОД:" + t for t in text]
             return "ПЕРЕВОД:" + text
 
-        self.engine._mt_for = lambda code: []
-        self.engine._mt_reverse = lambda src, dst="ru": []
+        # Заглушка маршрута: пустая цепочка теперь честно означает «нет
+        # модели перевода», поэтому кэш проверяем с фиктивной парой.
+        self.engine._mt_for = lambda code: [("tok", "model")]
+        self.engine._mt_reverse = lambda src, dst="ru": [("tok", "model")]
         self.engine._run_chain = fake_chain
         self.engine.glossary = False
 

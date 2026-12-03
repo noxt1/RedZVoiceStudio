@@ -7,11 +7,11 @@
 - Дата сверки: **2026-12-03**
 - Базовая ветка: `fix/rc4-installer-progress-single-zip-2026-12-03`
   (от `d815adc4`; ранее — `chore/build-artifact-retention-2026-12-03`)
-- Версия продукта: **`2026.12.03-rc4.1`** (`01-ПРОЕКТ/app/branding.py`)
+- Версия продукта: **`2026.12.03-rc5`** (`01-ПРОЕКТ/app/branding.py`)
 - Переданный тестерам RC4: `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Previous`
   (`Auraloom-Setup.exe` SHA-256 `93f76a62…bcc9e7`, `payload/engine.zip`
-  `51006803…a62d03`); RC4.1 — `05-…/Auraloom-Current` и единый ZIP
-  `Auraloom-Test-2026.12.03-RC4.1.zip`
+  `51006803…a62d03`); CR5 — `05-…/Auraloom-Current` и единый ZIP
+  `Auraloom-Test-2026.12.03-RC5.zip`; RC4.1 — `Auraloom-Previous`
 - Предыдущий план (до 19.11) устарел и заменён этим файлом; исторические
   журналы сохранены в `AUDIT/`, `CHANGELOG.md` и `ARCHIVE/`.
 

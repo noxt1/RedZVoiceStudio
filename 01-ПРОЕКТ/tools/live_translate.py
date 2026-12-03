@@ -377,25 +377,34 @@ def _text_similarity(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, na, nb).ratio()
 
 
+def _chain_problem(chain) -> str:
+    """Почему цепочка непригодна; пустая строка — всё в порядке.
+
+    Возвращает человекочитаемую причину, а не просто False: без неё в
+    логе оставалось «не загрузилась» и не было видно, что именно лежит
+    в кэше (None, bool или вообще не пара).
+    """
+    if chain is None:
+        return "объект цепочки отсутствует"
+    for i, spec in enumerate(chain):
+        if not isinstance(spec, (tuple, list)) or len(spec) < 2:
+            return (f"элемент {i}: {type(spec).__name__}, "
+                    "ожидалась пара (токенизатор, модель)")
+        for name, obj in (("токенизатор", spec[0]), ("модель", spec[1])):
+            if obj is None:
+                return f"элемент {i}: {name} = None"
+            if isinstance(obj, bool):
+                return f"элемент {i}: {name} = bool({obj})"
+    return ""
+
+
 def _chain_ok(chain) -> bool:
     """Цепочка состоит из настоящих токенизатора и модели.
 
-    Превращает невнятный «'bool' object is not callable» в понятную
-    причину и позволяет один раз перезагрузить модели.
+    Пустая цепочка — не повреждение, а отсутствие маршрута: её
+    обрабатывает вызывающий код.
     """
-    if chain is None:
-        return False
-    # Пустая цепочка — не повреждение, а отсутствие маршрута: её
-    # обрабатывает вызывающий код.
-    for spec in chain:
-        if not isinstance(spec, (tuple, list)) or len(spec) < 2:
-            return False
-        for obj in (spec[0], spec[1]):
-            # Именно bool в паре давал «'bool' object is not callable»:
-            # в цепочке оказалось булево значение вместо модели.
-            if obj is None or isinstance(obj, bool):
-                return False
-    return True
+    return not _chain_problem(chain)
 
 
 def _chain_name(item) -> str:
@@ -2089,14 +2098,37 @@ class Engine:
         причина в логе и перезагрузка из кэша.
         """
         chain = loader()
-        if _chain_ok(chain):
+        problem = _chain_problem(chain)
+        if not problem:
             return chain
-        log(f"[engine] цепочка перевода {key} повреждена — перезагружаю")
-        self._mt_cache.pop(key, None)
+        log(f"[engine] цепочка перевода {key} повреждена ({problem}) — "
+            "перезагружаю")
+        self._drop_chain(key)
         chain = loader()
-        if not _chain_ok(chain):
-            raise ChainAlignmentError(f"цепочка перевода {key} не загрузилась")
+        problem = _chain_problem(chain)
+        if not problem:
+            return chain
+        # Второй шанс: возможно, испорчен не только этот ключ, а весь
+        # кэш MT (например, после неудачной смены языка или выгрузки).
+        log(f"[engine] цепочка {key} после перезагрузки всё ещё непригодна "
+            f"({problem}) — очищаю кэш MT и загружаю заново")
+        self._clear_mt_cache()
+        chain = loader()
+        problem = _chain_problem(chain)
+        if problem:
+            raise ChainAlignmentError(
+                f"цепочка перевода {key} не загрузилась: {problem}")
         return chain
+
+    def _drop_chain(self, key: str) -> None:
+        """Убрать испорченную цепочку и ссылки на неё."""
+        old = self._mt_cache.pop(key, None)
+        for spec in old or []:
+            if (isinstance(spec, (tuple, list)) and len(spec) > 1
+                    and spec[1] is self.mt):
+                self.mt = None
+                self.mt_tok = None
+                break
 
     def _load_chain(self, key: str, names: list) -> list[tuple]:
         """Загрузить (и закэшировать) цепочку моделей перевода.
@@ -2226,7 +2258,8 @@ class Engine:
         emit({"event": "tts_state", "engine": self.tts_engine,
               "title": spec["title"], "state": state, "error": error})
 
-    def _load_tts_backend(self, engine_id: str, reference: str) -> None:
+    def _load_tts_backend(self, engine_id: str, reference: str,
+                          seq: int | None = None) -> None:
         """Загрузить ровно один TTS-движок, выгрузив предыдущий.
 
         Модели никогда не живут в памяти одновременно: смена движка идёт
@@ -2264,6 +2297,14 @@ class Engine:
             device = "cpu"
         log(f"[engine] TTS: загружаю {spec['title']} ({spec['repo']}, {device})")
         backend.load(reference, device)
+        if seq is not None and seq != getattr(self, "_tts_seq", 0):
+            # Пока грузились, пользователь выбрал другой движок: этот
+            # результат устарел и не должен объявлять себя READY.
+            try:
+                backend.unload()
+            except Exception:  # noqa: BLE001
+                pass
+            return
         self.tts_backend = backend
         # Совместимость со старым кодом/тестами: модель и эмбеддинги.
         self.tts = backend.model
@@ -2275,7 +2316,21 @@ class Engine:
             f"(reference {backend.reference_seconds:.1f} с), "
             f"RSS={_rss_mb():.0f} МБ")
         self._emit_tts_state("WARMING")
-        self._warmup_tts()
+        warmed = self._warmup_tts()
+        if not warmed:
+            # READY без успешного тестового синтеза — ложь: пользователь
+            # видел «готово», а первая фраза оставалась без звука.
+            message = (getattr(backend, "warmup_error", "")
+                       or "тестовый синтез не удался")
+            log(f"[engine] TTS {spec['title']} не готов: {message}")
+            self.tts_backend = None
+            self.tts = None
+            try:
+                backend.unload()
+            except Exception:  # noqa: BLE001
+                pass
+            self._emit_tts_state("ERROR", message)
+            raise RuntimeError(message)
         self._emit_tts_state("READY")
         emit({"event": "tts_ready", "engine": engine_id,
               "title": spec["title"], "load_ms": backend.load_ms,
@@ -2338,10 +2393,14 @@ class Engine:
             return False
         # Старые чанки/очереди входящей озвучки относятся к прежнему голосу.
         self._bump_gen(f"смена TTS на {spec['title']}")
+        # Метка попытки: два быстрых переключения не должны оставить
+        # READY от той модели, которую уже сменили.
+        self._tts_seq = getattr(self, "_tts_seq", 0) + 1
+        seq = self._tts_seq
         try:
             with self.lock:
-                self._load_tts_backend(engine_id, self.reference)
-            return True
+                self._load_tts_backend(engine_id, self.reference, seq=seq)
+            return seq == self._tts_seq
         except Exception as exc:  # noqa: BLE001
             message = f"{type(exc).__name__}: {exc}"
             log(f"[engine] не удалось переключить TTS: {message}")
@@ -2350,23 +2409,36 @@ class Engine:
             self._emit_tts_state("ERROR", message)
             return False
 
-    def _warmup_tts(self) -> None:
-        """Прогреть загруженный движок одним выброшенным синтезом.
+    def _warmup_tts(self) -> bool:
+        """Прогреть движок и вернуть, получился ли тестовый синтез.
 
         Замер (build/quality_sweep.py): первый синтез после загрузки
         выдавал неразборчивую фразу (WER 0.86), последующие — 0.14–0.2,
         и первый чанк ждал 5 с вместо ~1 с. Прогрев платит за это время
         на загрузке, а не в живом разговоре.
+
+        False означает, что движок не синтезирует: READY в этом случае
+        запрещён, иначе статус «готово» врёт.
         """
         if self.tts_backend is None:
-            return
+            return False
         t0 = time.time()
         try:
-            self.tts_backend.warmup(self.lang or "es")
+            ok = self.tts_backend.warmup(self.lang or "es")
+            ok = True if ok is None else bool(ok)
+        except Exception as exc:  # noqa: BLE001
+            self.tts_backend.warmup_error = (
+                f"{type(exc).__name__}: {exc}")
+            ok = False
+        if ok:
             log(f"[engine] {self.tts_backend.title} прогрет за "
                 f"{(time.time() - t0) * 1000:.0f} мс")
-        except Exception as exc:  # noqa: BLE001
-            log(f"[engine] прогрев TTS не удался: {type(exc).__name__}: {exc}")
+            return True
+        reason = getattr(self.tts_backend, "warmup_error", "") or (
+            "движок не выдал ни одного фрагмента")
+        log(f"[engine] прогрев TTS не удался: {reason}")
+        self.tts_backend.warmup_error = reason
+        return False
 
     def set_reference(self, reference: str) -> bool:
         """Сменить тембр голоса без перезагрузки ASR/MT/XTTS."""
@@ -2635,6 +2707,13 @@ class Engine:
             # Причина в лог и в пометку реплики; следующие сегменты
             # продолжают работать.
             reason = f"{type(exc).__name__}: {exc}"
+            log(f"[engine] перевод не запущен: {reason}")
+            self._reset_partial(reason)
+            return ""
+        if not chain:
+            # Пустая цепочка — не «перевод без изменений»: маршрута нет.
+            # Раньше исходный русский текст уходил дальше как перевод.
+            reason = f"нет модели перевода ru->{self.lang}"
             log(f"[engine] перевод не запущен: {reason}")
             self._reset_partial(reason)
             return ""

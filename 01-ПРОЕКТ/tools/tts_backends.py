@@ -429,6 +429,8 @@ class TtsBackend:
         self.last_synth_ms = 0
         self.last_first_chunk_ms = 0
         self.last_audio_seconds = 0.0
+        # Причина провала прогрева/тестового синтеза (пусто — всё хорошо).
+        self.warmup_error = ""
         self._loaded = False
 
     # -- состояние ---------------------------------------------------------
@@ -483,8 +485,9 @@ class TtsBackend:
     def set_reference(self, reference: str) -> bool:
         raise NotImplementedError
 
-    def warmup(self, lang: str) -> None:
-        return None
+    def warmup(self, lang: str) -> bool:
+        """Тестовый синтез. True — движок реально выдал звук."""
+        return True
 
     # -- общее -------------------------------------------------------------
     def _free(self) -> None:
@@ -589,8 +592,10 @@ class XttsBackend(TtsBackend):
         self._apply_reference(reference)
         return True
 
-    def warmup(self, lang: str) -> None:
+    def warmup(self, lang: str) -> bool:
         t0 = time.time()
+        self.warmup_error = ""
+        produced = False
         try:
             code = XTTS_LANG_CODES.get(lang, lang or "es")
             for _chunk in self.model.inference_stream(
@@ -599,7 +604,12 @@ class XttsBackend(TtsBackend):
                     overlap_wav_len=2048,
                     temperature=0.75, top_p=0.86, top_k=50,
                     speed=1.0, repetition_penalty=10.0):
+                produced = True
                 break
+            return produced
+        except Exception as exc:  # noqa: BLE001
+            self.warmup_error = f"{type(exc).__name__}: {exc}"
+            return False
         finally:
             self.warmup_ms = int((time.time() - t0) * 1000)
 
@@ -669,11 +679,31 @@ class QwenBackend(TtsBackend):
         repo = self.spec["repo"]
         local = hf_snapshot(repo)
         kwargs = {"device_map": "cuda:0" if use_cuda else "cpu", "dtype": dtype}
-        try:
-            self.model = Qwen3TTSModel.from_pretrained(local or repo, **kwargs)
-        except TypeError:
-            kwargs.pop("device_map", None)
-            self.model = Qwen3TTSModel.from_pretrained(local or repo, **kwargs)
+        # Первая попытка после смены движка падала, вторая проходила:
+        # драйвер ещё держал зарезервированную прошлой моделью VRAM.
+        # Освобождаем её до загрузки и один раз повторяем с чистой памятью.
+        self._free()
+        last_exc: Exception | None = None
+        for attempt in (1, 2):
+            try:
+                try:
+                    self.model = Qwen3TTSModel.from_pretrained(
+                        local or repo, **kwargs)
+                except TypeError:
+                    kwargs.pop("device_map", None)
+                    self.model = Qwen3TTSModel.from_pretrained(
+                        local or repo, **kwargs)
+                last_exc = None
+                break
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+                self._free()
+                if attempt == 1:
+                    time.sleep(1.5)
+        if last_exc is not None:
+            raise RuntimeError(
+                "Qwen3-TTS не загрузился: "
+                f"{type(last_exc).__name__}: {last_exc}") from last_exc
         prepared = prepare_reference(reference, self.id)
         self._apply_prompt(prepared)
         self.load_ms = int((time.time() - t0) * 1000)
@@ -710,17 +740,26 @@ class QwenBackend(TtsBackend):
         except Exception:
             return False
 
-    def warmup(self, lang: str) -> None:
+    def warmup(self, lang: str) -> bool:
         code = QWEN_LANGS.get(lang)
         if not code:
-            return
+            self.warmup_error = f"язык «{lang}» не поддерживается {self.title}"
+            return False
         t0 = time.time()
+        self.warmup_error = ""
         try:
-            for _ in self.stream("Hola, ¿qué tal?", lang,
-                                 {"temperature": 0.7, "top_p": 0.9}):
+            produced = False
+            for _chunk in self.stream("Hola, ¿qué tal?", lang,
+                                      {"temperature": 0.7, "top_p": 0.9}):
+                produced = True
                 break
-        except Exception:
-            pass
+            if not produced:
+                self.warmup_error = "тестовый синтез не выдал звука"
+            return produced
+        except Exception as exc:  # noqa: BLE001
+            # Раньше исключение глоталось и всё равно объявлялось READY.
+            self.warmup_error = f"{type(exc).__name__}: {exc}"
+            return False
         finally:
             self.warmup_ms = int((time.time() - t0) * 1000)
 
@@ -884,10 +923,12 @@ class Zonos3Backend(TtsBackend):
                 + ", ".join(sorted(ZONOS3_LANGS)))
         return code
 
-    def warmup(self, lang: str) -> None:
+    def warmup(self, lang: str) -> bool:
         if not self.loaded:
-            return
+            self.warmup_error = "модель не загружена"
+            return False
         t0 = time.time()
+        self.warmup_error = ""
         try:
             try:
                 self.model.generate("Hola, ¿qué tal?",
@@ -897,6 +938,10 @@ class Zonos3Backend(TtsBackend):
             except Exception:  # noqa: BLE001
                 self.model.generate("Hola.", speaker_embedding=self._emb,
                                     language="es", seed=0)
+            return True
+        except Exception as exc:  # noqa: BLE001
+            self.warmup_error = f"{type(exc).__name__}: {exc}"
+            return False
         finally:
             self.warmup_ms = int((time.time() - t0) * 1000)
 
@@ -1107,18 +1152,22 @@ class MossRealtimeBackend(TtsBackend):
         except Exception:
             return False
 
-    def warmup(self, lang: str) -> None:
+    def warmup(self, lang: str) -> bool:
         if not self.loaded:
-            return
+            self.warmup_error = "модель не загружена"
+            return False
         t0 = time.time()
+        self.warmup_error = ""
         try:
             self._send({"cmd": "speak", "text": "Hola.",
                         "max_length": 80})
             ev = self._next(600)
             if ev.get("event") == "error":
                 raise RuntimeError(ev.get("message", ""))
-        except Exception:
-            pass
+            return True
+        except Exception as exc:  # noqa: BLE001
+            self.warmup_error = f"{type(exc).__name__}: {exc}"
+            return False
         finally:
             self.warmup_ms = int((time.time() - t0) * 1000)
 

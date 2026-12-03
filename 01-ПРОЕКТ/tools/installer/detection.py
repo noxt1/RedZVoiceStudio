@@ -64,6 +64,10 @@ def _known_paths() -> list[str]:
     program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
     if local:
         paths.append(os.path.join(local, "Programs", "Auraloom"))
+        # Старый формат установки: %LOCALAPPDATA%\Auraloom\app\Auraloom.exe.
+        # Без этого пути обновление считало систему чистой, ставилось
+        # рядом, и пользователь удалял прежнюю версию вручную.
+        paths.append(os.path.join(local, "Auraloom"))
     paths.append(os.path.join(program_files, "Auraloom"))
     return paths
 
