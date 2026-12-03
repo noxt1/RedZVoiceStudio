@@ -28,12 +28,12 @@
 
 | Параметр | Значение |
 |---|---|
-| Ветка | `chore/build-artifact-retention-2026-12-03` (от `528094c5`; предыдущая — `chore/auraloom-inventory-roadmap-cleanup-2026-12-03`) |
-| Версия | `2026.12.02-rc4` (`app/branding.py`) |
+| Ветка | `fix/rc4-installer-progress-single-zip-2026-12-03` (от `d815adc4`; предыдущая — `chore/build-artifact-retention-2026-12-03`) |
+| Версия | **`2026.12.03-rc4.1`** (`app/branding.py`) |
 | Комплект тестера | `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Test-2026.12.02` — **не изменялся**; `Auraloom-Setup.exe` SHA-256 `93f76a62…bcc9e7` |
 | Рабочая копия | чистая; код, WAV, модели и сборки не менялись |
 | Тесты (02.12) | 524 теста OK, 1 skip; `compileall` exit 0; гейт 8/8 на обеих сборках |
-| Размер проекта | **12,72 ГБ** (11,85 ГиБ; было 69,80 ГБ, затем 21,09 ГБ). Локального архива нет: материалы только в облаке владельца |
+| Размер проекта | **25,72 ГБ** (23,96 ГиБ): CURRENT + PREVIOUS + передаточный ZIP. Локального архива нет: материалы только в облаке владельца |
 | План работ | **`ROADMAP.md` — единственный источник актуального плана** |
 | Хранение сборок | `CURRENT` + `PREVIOUS` + временный `STAGING`; политика — **`BUILD_RETENTION.md`**, реализация — `tools/build_retention.py` |
 
@@ -66,6 +66,27 @@
   временный STAGING; всё старше удаляется. Реализация и тесты ротации —
   `tools/build_retention.py`, `tests/test_build_retention.py` (8 тестов).
 - Отчёт спринта: `AUDIT/AURALOOM_BUILD_RETENTION_2026-12-03.md`.
+
+### RC4.1 (2026-12-03): установщик и единый ZIP
+
+- Тестер RC4 получил `TypeError: _Worker.run.<locals>.<lambda>() missing 1
+  required positional argument: 'stage'`. Причина: `install._extract()` звал
+  `progress(percent)` с одним аргументом, тогда как GUI-лямбда и остальной
+  установщик требуют `progress(percent: int, stage: str)`.
+- Контракт закреплён в `tools/installer/install.py`: `_extract()` принимает
+  `stage` и всегда передаёт оба аргумента; стадии — «проверка пакета»,
+  «закрытие Auraloom», «резервная копия», «распаковка приложения»,
+  «распаковка движка», «применение файлов», «ярлыки», «завершение».
+- Регрессия: `tests/test_setup_services.py` — строгий callback (`TypeError`
+  при одном аргументе), извлечение `app.zip`/`engine.zip`, стадии, монотонный
+  прогресс, обновление с backup, откат, и реальный GUI-путь `_Worker.run()`
+  с PySide6-сигналом (offscreen).
+- Версия поднята до `2026.12.03-rc4.1`; комплект собран заново, RC4 сохранён
+  как `PREVIOUS` (`05-…/Auraloom-Previous`), RC4.1 — `CURRENT`
+  (`05-…/Auraloom-Current`).
+- Доставка — **один** `Auraloom-Test-2026.12.03-RC4.1.zip` (ZIP64, ZIP_STORED):
+  тестер скачивает его, распаковывает целиком и запускает `Auraloom-Setup.exe`.
+- Отчёт: `AUDIT/AURALOOM_RC4_1_RELEASE_HANDOFF_2026-12-03.md`.
 
 ### Ближайшие задачи (подробно — в ROADMAP)
 

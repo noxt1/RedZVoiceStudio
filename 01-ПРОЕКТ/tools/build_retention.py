@@ -276,18 +276,40 @@ def rotate_kit(root: str, staging: str, *, force: bool = False) -> dict:
             + "; выполните `build_retention.py adopt --current <каталог>`."
         )
     info = verify_kit(staging)  # до любых перемещений
-    current = _current_dir(root, state)
-    previous = _previous_dir(root, state)
-    if not force and os.path.abspath(staging) == os.path.abspath(current):
+    current = _slot(root, CURRENT_NAME)
+    previous = _slot(root, PREVIOUS_NAME)
+    adopted = _current_dir(root, state)
+    if not force and os.path.abspath(staging) == os.path.abspath(adopted):
         raise RetentionError("staging и CURRENT — один каталог")
 
     old_info = dict(state.get("current") or {})
     previous_info = None
-    if os.path.isdir(current):
-        previous_info = old_info or {"path": _rel(current)}
+    if os.path.isdir(adopted):
+        previous_info = old_info or {"path": _rel(adopted)}
         previous_info["path"] = _rel(previous)
 
-    _rotate_dirs(staging, current, previous)
+    # Временный каталог из adopt (например, датированный) переименовывается
+    # в стабильный CURRENT. Иначе новая версия унаследовала бы старое имя,
+    # а каталоги продолжали бы накапливать даты.
+    normalized = False
+    if os.path.abspath(adopted) != os.path.abspath(current) \
+            and os.path.isdir(adopted):
+        if os.path.exists(current):
+            raise RetentionError(
+                f"есть и {CURRENT_NAME}, и {os.path.basename(adopted)}; "
+                "уберите лишний каталог вручную")
+        try:
+            os.replace(adopted, current)
+            normalized = True
+        except OSError as exc:
+            raise RetentionError(f"не удалось нормализовать CURRENT: {exc}") from exc
+
+    try:
+        _rotate_dirs(staging, current, previous)
+    except RetentionError:
+        if normalized and os.path.isdir(current) and not os.path.exists(adopted):
+            os.replace(current, adopted)
+        raise
 
     state.clear()
     state["current"] = dict(info, path=_rel(current))

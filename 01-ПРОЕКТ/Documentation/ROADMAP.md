@@ -5,12 +5,13 @@
 или в `CHANGELOG.md`.
 
 - Дата сверки: **2026-12-03**
-- Базовая ветка: `chore/build-artifact-retention-2026-12-03`
-  (от `528094c5`; ранее — `chore/auraloom-inventory-roadmap-cleanup-2026-12-03`)
-- Версия продукта: **`2026.12.02-rc4`** (`01-ПРОЕКТ/app/branding.py`)
-- Переданный тестерам комплект: `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Test-2026.12.02`
+- Базовая ветка: `fix/rc4-installer-progress-single-zip-2026-12-03`
+  (от `d815adc4`; ранее — `chore/build-artifact-retention-2026-12-03`)
+- Версия продукта: **`2026.12.03-rc4.1`** (`01-ПРОЕКТ/app/branding.py`)
+- Переданный тестерам RC4: `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Previous`
   (`Auraloom-Setup.exe` SHA-256 `93f76a62…bcc9e7`, `payload/engine.zip`
-  `51006803…a62d03`)
+  `51006803…a62d03`); RC4.1 — `05-…/Auraloom-Current` и единый ZIP
+  `Auraloom-Test-2026.12.03-RC4.1.zip`
 - Предыдущий план (до 19.11) устарел и заменён этим файлом; исторические
   журналы сохранены в `AUDIT/`, `CHANGELOG.md` и `ARCHIVE/`.
 
@@ -49,6 +50,7 @@
 | T-02 | Разбор отчётов тестеров, реестр дефектов | `PLANNED` | T-01 | каждый дефект воспроизведён, классифицирован и закрыт или принят как ограничение | Начать с первого полученного отчёта; фиксировать в `CHANGELOG.md` |
 | T-03 | Исправления по отзывам RC4 и RC4.1 | `PLANNED` | T-02 | сборка RC4.1 проходит гейт и тесты, комплект пересобран | Не начинать до T-02 |
 | T-04 | Повторная проверка исправлений на железе | `PLANNED` | T-03 | тестер подтверждает закрытие дефектов | Второй круг тестирования |
+| T-05 | Ошибка установщика RC4: `TypeError … missing 1 required positional argument: 'stage'` | `DONE` | — | GUI-установка проходит без TypeError; прогресс передаёт оба аргумента | `tools/installer/install.py` (`_extract` + `stage`); `tests/test_setup_services.py` (контракт, `app.zip`, `engine.zip`, GUI `_Worker.run`); RC4.1 |
 
 ## 3. Аудиотракт и живой перевод (P0, проверка на железе)
 
@@ -93,7 +95,8 @@
 | B-04 | Чистая структура репозитория и документации | `DONE` | — | дерево совпадает с `git ls-files`, индекс документации актуален | `repo_tree.py --check`; этот спринт |
 | B-05 | Инвентаризация и архив рабочего пространства | `DONE` | — | отчёт о размере, внешний архив с SHA-256, индекс | `AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md`, `ARCHIVE/AURALOOM_ARCHIVE_INDEX.md`; локальная копия архива удалена, осталась облачная страховка |
 | B-06 | Регулярная проверка размера workspace | `PLANNED` | — | повторяемая команда и порог предупреждения | Метод и числа — в `AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md`; `build_retention.py status` показывает размеры слотов, отдельного порога нет |
-| B-08 | Политика ротации сборок | `DONE` | — | одна CURRENT, одна PREVIOUS, временный STAGING; старшее поколение удаляется; тесты успеха, сбоя и отката | `BUILD_RETENTION.md`, `tools/build_retention.py`, `tests/test_build_retention.py` (8 тестов OK); итог — `AUDIT/AURALOOM_BUILD_RETENTION_2026-12-03.md` |
+| B-08 | Политика ротации сборок | `DONE` | — | одна CURRENT, одна PREVIOUS, временный STAGING; старшее поколение удаляется; тесты успеха, сбоя и отката | `BUILD_RETENTION.md`, `tools/build_retention.py`, `tests/test_build_retention.py` (9 тестов OK); итог — `AUDIT/AURALOOM_BUILD_RETENTION_2026-12-03.md` |
+| B-09 | Единый ZIP-комплект для Google Drive | `DONE` | — | один ZIP64 без томов, `testzip()` PASS, `--check` и установка из распакованного архива | `tools/pack_kit_zip.py`; SHA-256 — `AUDIT/AURALOOM_RC4_1_RELEASE_HANDOFF_2026-12-03.md` |
 | B-07 | CI: тесты и релизный гейт на каждый push | `DONE` | — | workflow зелёный | `.github/workflows/development-ci.yml`, `release-gate.yml`; 524 теста OK, 1 skip |
 
 ## 7. Функциональные пробелы (P2/P3)

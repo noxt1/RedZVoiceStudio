@@ -72,7 +72,7 @@ def write_install_info(target: str, manifest: dict, exe_sha: str) -> None:
         json.dump(info, fh, ensure_ascii=False, indent=2)
     try:
         import winreg
-        key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, detection.REG_KEY)
+        key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, detection.reg_key())
         winreg.SetValueEx(key, "InstallDir", 0, winreg.REG_SZ, target)
         winreg.SetValueEx(key, "Version", 0, winreg.REG_SZ,
                           str(manifest["version"]))
@@ -84,7 +84,14 @@ def write_install_info(target: str, manifest: dict, exe_sha: str) -> None:
 
 
 def _extract(zip_path: str, dest: str, prefix: str,
-             progress=None, base: int = 0, span: int = 100) -> None:
+             progress=None, base: int = 0, span: int = 100,
+             stage: str = "") -> None:
+    """Распаковать часть архива, сообщая прогресс по контракту.
+
+    Контракт един для всего установщика: `progress(percent: int, stage: str)`.
+    Раньше здесь передавался только процент, и GUI-путь падал с
+    `TypeError: ... missing 1 required positional argument: 'stage'`.
+    """
     with zipfile.ZipFile(zip_path) as zf:
         members = [m for m in zf.infolist()
                    if m.filename.startswith(prefix.rstrip("/") + "/")]
@@ -92,7 +99,7 @@ def _extract(zip_path: str, dest: str, prefix: str,
         for i, member in enumerate(members, 1):
             zf.extract(member, dest)
             if progress and (i % 200 == 0 or i == total):
-                progress(base + int(span * i / total))
+                progress(base + int(span * i / total), stage)
 
 
 def _find_payload_zip(folder: str, name: str) -> str:
@@ -148,7 +155,11 @@ def _restore(target: str, backup: str) -> None:
 def install(package_dir: str, target: str, *, update: bool = False,
             update_engine: bool = True, progress=None,
             exe_sha_expected: str = "", shortcuts_enabled: bool = True) -> dict:
-    """Установить/обновить. Возвращает {'version', 'exe', 'action'}."""
+    """Установить/обновить. Возвращает {'version', 'exe', 'action'}.
+
+    `progress` вызывается только как `progress(percent: int, stage: str)`,
+    без позиционных вариантов с одним аргументом.
+    """
     report = progress or (lambda percent, stage: None)
     target = os.path.abspath(target)
     report(2, "проверка пакета")
@@ -186,7 +197,8 @@ def install(package_dir: str, target: str, *, update: bool = False,
 
         app_zip = _find_payload_zip(package_dir, payload_mod.APP_ZIP)
         report(20, "распаковка приложения")
-        _extract(app_zip, staging, "app", progress, base=20, span=35)
+        _extract(app_zip, staging, "app", progress, base=20, span=35,
+                 stage="распаковка приложения")
 
         engine_zip = _find_payload_zip(package_dir, payload_mod.ENGINE_ZIP)
         sig = str(manifest["engine"].get("sig", ""))
@@ -203,7 +215,8 @@ def install(package_dir: str, target: str, *, update: bool = False,
         if update_engine and not same_engine:
             payload_mod.verify_payload(package_dir, manifest, check_engine=True)
             report(55, "распаковка движка")
-            _extract(engine_zip, staging, "engine", progress, base=55, span=30)
+            _extract(engine_zip, staging, "engine", progress, base=55, span=30,
+                     stage="распаковка движка")
 
         new_exe = os.path.join(staging, "app", "Auraloom.exe")
         if not os.path.isfile(new_exe):
@@ -239,7 +252,7 @@ def install(package_dir: str, target: str, *, update: bool = False,
         if not os.path.isfile(os.path.join(target, "engine", "python",
                                            "python.exe")):
             raise InstallError("после установки нет engine/python")
-        report(100, "готово")
+        report(100, "завершение")
         return {"version": manifest["version"], "exe": installed_exe,
                 "action": "update" if update else "install"}
     except Exception:
@@ -266,7 +279,7 @@ def uninstall(target: str, *, purge_user_data: bool = False,
     shortcuts.remove()
     try:
         import winreg
-        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, detection.REG_KEY)
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, detection.reg_key())
     except Exception:  # noqa: BLE001
         pass
     removed_data = False
@@ -283,6 +296,6 @@ def uninstall(target: str, *, purge_user_data: bool = False,
             os.rmdir(target)
     except Exception:  # noqa: BLE001
         pass
-    report(100, "готово")
+    report(100, "завершение")
     return {"version": info.version, "user_data_removed": removed_data,
             "user_data": data_dir, "action": "uninstall"}

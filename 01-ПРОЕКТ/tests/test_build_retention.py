@@ -185,6 +185,24 @@ class KitRotationTest(unittest.TestCase):
         self.assertEqual(br.read_state(self.root)["current"]["version"], "v3")
         self.assertTrue(os.path.isdir(os.path.join(self.root, "Auraloom-Previous")))
 
+    def test_adopted_dated_current_is_normalized(self):
+        dated = os.path.join(self.root, "Auraloom-Test-2026.12.02")
+        make_kit(dated, "v2")
+        br.adopt(self.root, dated)
+        staging = make_kit(os.path.join(self.root, ".Auraloom-staging"), "v3")
+
+        br.rotate_kit(self.root, staging, force=True)
+
+        self.assertTrue(os.path.isdir(
+            os.path.join(self.root, br.CURRENT_NAME)))
+        self.assertFalse(os.path.exists(dated))
+        with open(os.path.join(self.root, br.CURRENT_NAME, "payload",
+                               "manifest.json"), encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["version"], "v3")
+        state = br.read_state(self.root)
+        expected = br._rel(os.path.join(self.root, br.CURRENT_NAME))
+        self.assertEqual(state["current"]["path"], expected)
+
     def test_unaccounted_versions_are_reported(self):
         make_kit(os.path.join(self.root, "Auraloom-Old-Dated"), "v1")
         staging = make_kit(os.path.join(self.root, ".Auraloom-staging"), "v2")

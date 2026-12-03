@@ -99,6 +99,7 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
 | [ROADMAP.md](ROADMAP.md) | **единственный актуальный план**: ID, приоритеты, статусы и критерии закрытия (сверен 03.12) |
 | [BUILD_RETENTION.md](BUILD_RETENTION.md) | **политика хранения сборок**: CURRENT + PREVIOUS + STAGING, где реализована ротация, команды и тесты |
 | [AUDIT/AURALOOM_BUILD_RETENTION_2026-12-03.md](AUDIT/AURALOOM_BUILD_RETENTION_2026-12-03.md) | **финальная очистка 03.12**: что удалено (8,37 ГБ), размеры, junction, тесты ротации |
+| [AUDIT/AURALOOM_RC4_1_RELEASE_HANDOFF_2026-12-03.md](AUDIT/AURALOOM_RC4_1_RELEASE_HANDOFF_2026-12-03.md) | **RC4.1**: причина ошибки установщика, исправление, тесты, единый ZIP и его SHA-256 |
 | [AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md](AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md) | **объём рабочей папки**: физический и «кажущийся» размер, junction, дубликаты, классификация |
 | [AUDIT/AURALOOM_REPOSITORY_CLEANUP_REPORT_2026-12-03.md](AUDIT/AURALOOM_REPOSITORY_CLEANUP_REPORT_2026-12-03.md) | **очистка 03.12**: что оставлено, перенесено в архив, удалено и чем проверено |
 | [ARCHIVE/AURALOOM_ARCHIVE_INDEX.md](ARCHIVE/AURALOOM_ARCHIVE_INDEX.md) | **облачная страховка** исторических сборок: локальная копия `B:\Auraloom-Archive\2026-12-03` удалена 03.12; это не рабочий архив |

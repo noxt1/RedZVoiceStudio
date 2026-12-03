@@ -14,6 +14,16 @@ REG_KEY = r"Software\Auraloom"
 INSTALL_INFO = "install.json"
 
 
+def reg_key() -> str:
+    """Ключ реестра; env-переопределение нужно для изолированных тестов.
+
+    По умолчанию — `Software\\Auraloom`, то есть поведение обычной установки
+    не меняется. Тесты обязаны задать свой ключ, чтобы не переписать
+    установку владельца.
+    """
+    return os.environ.get("AURALOOM_REG_KEY") or REG_KEY
+
+
 @dataclass
 class Installation:
     path: str
@@ -33,7 +43,7 @@ def _reg_read():
     except Exception:  # noqa: BLE001
         return None
     try:
-        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, REG_KEY)
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, reg_key())
     except OSError:
         return None
     values = {}

@@ -1,6 +1,6 @@
 # Полное дерево репозитория
 
-Сгенерировано `tools/repo_tree.py` по `git ls-files` (ветка `chore/build-artifact-retention-2026-12-03`, файлов: 550).
+Сгенерировано `tools/repo_tree.py` по `git ls-files` (ветка `fix/rc4-installer-progress-single-zip-2026-12-03`, файлов: 552).
 Не отслеживаемые Git артефакты (сборки, движок, комплекты, модели) в
 дерево не входят — их состав описан отдельной таблицей.
 
@@ -301,6 +301,7 @@
     mt_licenses.json
     nav_key_check.py
     overlay_win.py
+    pack_kit_zip.py
     pack_zip.py
     pick_phrasing.py
     preflight.py
@@ -471,6 +472,7 @@ specs/008-release-readiness/
     AURALOOM_DOCS_AND_VOICE_LICENSE_AUDIT_2026-12-02.md
     AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md
     AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md
+    AURALOOM_RC4_1_RELEASE_HANDOFF_2026-12-03.md
     AURALOOM_REPOSITORY_CLEANUP_REPORT_2026-12-03.md
     AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md
     AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md
