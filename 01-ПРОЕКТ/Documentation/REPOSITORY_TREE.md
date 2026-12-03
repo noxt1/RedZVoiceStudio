@@ -1,6 +1,6 @@
 # Полное дерево репозитория
 
-Сгенерировано `tools/repo_tree.py` по `git ls-files` (ветка `fix/cr5-translation-tts-state-2026-12-03`, файлов: 552).
+Сгенерировано `tools/repo_tree.py` по `git ls-files` (ветка `fix/cr5-translation-tts-state-2026-12-03`, файлов: 554).
 Не отслеживаемые Git артефакты (сборки, движок, комплекты, модели) в
 дерево не входят — их состав описан отдельной таблицей.
 
@@ -190,6 +190,7 @@
     test_bridge_monitor.py
     test_build_kit_reuse.py
     test_build_retention.py
+    test_cr5_regressions.py
     test_denoise.py
     test_denoise_bench.py
     test_devices_clean.py
@@ -469,6 +470,7 @@ specs/008-release-readiness/
 
 01-ПРОЕКТ/Documentation/AUDIT/
     AURALOOM_BUILD_RETENTION_2026-12-03.md
+    AURALOOM_CR5_RELEASE_HANDOFF_2026-12-03.md
     AURALOOM_DOCS_AND_VOICE_LICENSE_AUDIT_2026-12-02.md
     AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md
     AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md
