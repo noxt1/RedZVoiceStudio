@@ -154,7 +154,7 @@ Auraloom/                    # корень проекта
 │   └── qt_license_policy    # см. tools/qt_modules.py: какие Qt-модули можно
 │                            # ставить в бандл (GPLv3-only вырезаются)
 ├── tools/                   # CLI: движок перевода, озвучка, проверки, сборка
-├── tests/                   # unittest (524 теста, 1 пропущен)
+├── tests/                   # unittest (561 тест, 1 пропущен)
 ├── voices/ player/ html/ sounds/ out/   # ресурсы озвучки и плеера
 ├── lines.json               # 33 фразы: es/ru/en/ow/it, категории, клавиши
 ├── dist/beta/               # превью-сборки; рабочий ONEDIR-бандл — ../03-ТЕСТОВЫЙ-EXE/Auraloom

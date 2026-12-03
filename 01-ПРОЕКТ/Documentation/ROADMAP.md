@@ -5,13 +5,17 @@
 или в `CHANGELOG.md`.
 
 - Дата сверки: **2026-12-03**
-- Базовая ветка: `fix/rc4-installer-progress-single-zip-2026-12-03`
-  (от `d815adc4`; ранее — `chore/build-artifact-retention-2026-12-03`)
-- Версия продукта: **`2026.12.03-rc5`** (`01-ПРОЕКТ/app/branding.py`)
-- Переданный тестерам RC4: `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Previous`
-  (`Auraloom-Setup.exe` SHA-256 `93f76a62…bcc9e7`, `payload/engine.zip`
-  `51006803…a62d03`); CR5 — `05-…/Auraloom-Current` и единый ZIP
-  `Auraloom-Test-2026.12.03-RC5.zip`; RC4.1 — `Auraloom-Previous`
+- Базовая ветка: `fix/cr5-translation-tts-state-2026-12-03`
+  (от `81c8507e`; первый проход CR5 — `7c24231`)
+- Версия продукта: **`2026.12.03-rc5.1`** (`01-ПРОЕКТ/app/branding.py`)
+- Комплект: `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Current` — rc5.1 и единый ZIP
+  `Auraloom-Test-2026.12.03-RC5.1.zip`; `Auraloom-Previous` — rc5;
+  движок не менялся (`payload/engine.zip` `51006803…a62d03`, подпись
+  `ff65efed…98231`). Точные SHA-256 — в
+  `AUDIT/AURALOOM_CR5_RELEASE_HANDOFF_2026-12-03.md`.
+- Тестеру передан RC5 (ZIP `Auraloom-Test-2026.12.03-RC5.zip`); отчёт
+  тестера ещё не получен, поэтому статусы ниже не повышаются без
+  доказательств.
 - Предыдущий план (до 19.11) устарел и заменён этим файлом; исторические
   журналы сохранены в `AUDIT/`, `CHANGELOG.md` и `ARCHIVE/`.
 
