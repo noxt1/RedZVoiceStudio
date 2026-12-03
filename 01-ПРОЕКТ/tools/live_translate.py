@@ -920,6 +920,9 @@ class Engine:
             self.tts_engine = getattr(policy, "DEFAULT_ENGINE", "zonos3-mini")
         self.tts_state = "STOPPED"
         self.tts_error = ""
+        # Поколение попытки загрузки TTS: смена движка увеличивает его,
+        # чтобы устаревшая загрузка не объявила себя готовой.
+        self._tts_seq = 0
         self.gpt_latent = None
         self.spk_emb = None
         # Одна TTS-модель на оба направления; замок с приоритетом, чтобы
@@ -2297,13 +2300,12 @@ class Engine:
             device = "cpu"
         log(f"[engine] TTS: загружаю {spec['title']} ({spec['repo']}, {device})")
         backend.load(reference, device)
-        if seq is not None and seq != getattr(self, "_tts_seq", 0):
+        if self._tts_attempt_stale(engine_id, seq):
             # Пока грузились, пользователь выбрал другой движок: этот
             # результат устарел и не должен объявлять себя READY.
-            try:
-                backend.unload()
-            except Exception:  # noqa: BLE001
-                pass
+            log(f"[engine] TTS {spec['title']} загружен, но переключение "
+                "уже сменилось — результат устарел")
+            self._discard_tts_attempt(backend)
             return
         self.tts_backend = backend
         # Совместимость со старым кодом/тестами: модель и эмбеддинги.
@@ -2316,19 +2318,22 @@ class Engine:
             f"(reference {backend.reference_seconds:.1f} с), "
             f"RSS={_rss_mb():.0f} МБ")
         self._emit_tts_state("WARMING")
-        warmed = self._warmup_tts()
+        warmed = self._warmup_tts(backend)
+        # Прогрев длится секунды, и всё это время пользователь может
+        # выбрать другой движок. Проверять поколение только до прогрева
+        # недостаточно: устаревший backend успевал объявить READY.
+        if self._tts_attempt_stale(engine_id, seq, backend):
+            log(f"[engine] TTS {spec['title']} прогрет, но переключение "
+                "уже сменилось — READY не выдаётся")
+            self._discard_tts_attempt(backend)
+            return
         if not warmed:
             # READY без успешного тестового синтеза — ложь: пользователь
             # видел «готово», а первая фраза оставалась без звука.
             message = (getattr(backend, "warmup_error", "")
                        or "тестовый синтез не удался")
             log(f"[engine] TTS {spec['title']} не готов: {message}")
-            self.tts_backend = None
-            self.tts = None
-            try:
-                backend.unload()
-            except Exception:  # noqa: BLE001
-                pass
+            self._discard_tts_attempt(backend)
             self._emit_tts_state("ERROR", message)
             raise RuntimeError(message)
         self._emit_tts_state("READY")
@@ -2337,6 +2342,35 @@ class Engine:
               "warmup_ms": backend.warmup_ms,
               "reference_seconds": round(backend.reference_seconds, 2),
               "stats": backend.stats(), "total_ms": int((time.time() - t0) * 1000)})
+
+    def _tts_attempt_stale(self, engine_id: str, seq: int | None,
+                           backend=None) -> bool:
+        """Устарела ли попытка загрузки TTS относительно текущего выбора.
+
+        Проверяются три вещи: поколение переключения, выбранный движок и
+        (если backend уже установлен) принадлежность ему. Одного `if` по
+        `_tts_seq` мало: при старте движка (`_load_tts` без seq) и при
+        гонке двух переключений выбор мог смениться без роста seq.
+        """
+        if engine_id != self.tts_engine:
+            return True
+        if seq is not None and seq != self._tts_seq:
+            return True
+        current = self.tts_backend
+        return backend is not None and current is not None and current is not backend
+
+    def _discard_tts_attempt(self, backend) -> None:
+        """Выгрузить устаревший backend, не задев состояние новой попытки."""
+        try:
+            backend.unload()
+        except Exception as exc:  # noqa: BLE001
+            log(f"[engine] выгрузка устаревшего TTS: "
+                f"{type(exc).__name__}: {exc}")
+        if self.tts_backend is backend:
+            self.tts_backend = None
+            self.tts = None
+            self.gpt_latent = None
+            self.spk_emb = None
 
     def switch_tts(self, engine_id: str) -> bool:
         """Переключить TTS в один шаг: проверить, выгрузить, загрузить."""
@@ -2395,7 +2429,7 @@ class Engine:
         self._bump_gen(f"смена TTS на {spec['title']}")
         # Метка попытки: два быстрых переключения не должны оставить
         # READY от той модели, которую уже сменили.
-        self._tts_seq = getattr(self, "_tts_seq", 0) + 1
+        self._tts_seq += 1
         seq = self._tts_seq
         try:
             with self.lock:
@@ -2409,7 +2443,7 @@ class Engine:
             self._emit_tts_state("ERROR", message)
             return False
 
-    def _warmup_tts(self) -> bool:
+    def _warmup_tts(self, backend=None) -> bool:
         """Прогреть движок и вернуть, получился ли тестовый синтез.
 
         Замер (build/quality_sweep.py): первый синтез после загрузки
@@ -2420,25 +2454,34 @@ class Engine:
         False означает, что движок не синтезирует: READY в этом случае
         запрещён, иначе статус «готово» врёт.
         """
-        if self.tts_backend is None:
+        backend = backend if backend is not None else self.tts_backend
+        if backend is None:
             return False
         t0 = time.time()
         try:
-            ok = self.tts_backend.warmup(self.lang or "es")
-            ok = True if ok is None else bool(ok)
+            ok = backend.warmup(self.lang or "es")
+            if not isinstance(ok, bool):
+                # None/строка/что угодно ещё — не доказательство синтеза.
+                raise TypeError(
+                    f"warmup() вернул {type(ok).__name__}, ожидался bool")
         except Exception as exc:  # noqa: BLE001
-            self.tts_backend.warmup_error = (
-                f"{type(exc).__name__}: {exc}")
-            ok = False
-        if ok:
-            log(f"[engine] {self.tts_backend.title} прогрет за "
-                f"{(time.time() - t0) * 1000:.0f} мс")
-            return True
-        reason = getattr(self.tts_backend, "warmup_error", "") or (
-            "движок не выдал ни одного фрагмента")
-        log(f"[engine] прогрев TTS не удался: {reason}")
-        self.tts_backend.warmup_error = reason
-        return False
+            reason = f"{type(exc).__name__}: {exc}"
+            backend.warmup_error = reason
+            log(f"[engine] прогрев TTS не удался: {reason}")
+            return False
+        if not ok:
+            reason = getattr(backend, "warmup_error", "") or (
+                "движок не выдал ни одного фрагмента")
+            log(f"[engine] прогрев TTS не удался: {reason}")
+            backend.warmup_error = reason
+            return False
+        try:
+            title = backend.title
+        except Exception:  # noqa: BLE001
+            title = self.tts_engine
+        log(f"[engine] {title} прогрет за "
+            f"{(time.time() - t0) * 1000:.0f} мс")
+        return True
 
     def set_reference(self, reference: str) -> bool:
         """Сменить тембр голоса без перезагрузки ASR/MT/XTTS."""
