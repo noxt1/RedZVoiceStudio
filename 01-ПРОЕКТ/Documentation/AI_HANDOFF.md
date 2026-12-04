@@ -28,14 +28,36 @@
 
 | Параметр | Значение |
 |---|---|
-| Ветка | `fix/cr5-translation-tts-state-2026-12-03` (от `81c8507e`; HEAD первого прохода CR5 — `7c24231`, корректирующий CR5.1 — коммиты этой же ветки) |
-| Версия | **`2026.12.04-rc5.2`** (`app/branding.py`) |
-| Комплект тестера | `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Current` — rc5.1; передаточный ZIP `Auraloom-Test-2026.12.04-RC5.2.zip`; `PREVIOUS` — rc5 (`05-…/Auraloom-Previous`); точные SHA-256 — в `AUDIT/AURALOOM_CR5_RELEASE_HANDOFF_2026-12-03.md` |
-| Рабочая копия | изменения CR5 и CR5.1 закоммичены в ветку; `main` (`9fc19e49…`) не менялся, слияния не было |
-| Тесты | **582 теста OK, 1 skip** (`python -m unittest discover -s tests`); `compileall` exit 0; release gate PASS 4/4 |
+| Ветка | `fix/rc5-ptt-export-diagnostics-2026-12-04` (от RC5.2 `4443426`) |
+| Версия | **`2026.12.04-rc5.3`** (`app/branding.py`) |
+| Комплект тестера | `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Current` — rc5.3; `PREVIOUS` — rc5.2; точные SHA-256 — в `AUDIT/AURALOOM_RC5_3_RELEASE_HANDOFF_2026-12-04.md` |
+| Рабочая копия | изменения RC5.3 закоммичены в ветку; `main` (`9fc19e49…`) не менялся, слияния не было |
+| Тесты | **597 тестов OK, 1 skip** (`python -m unittest discover -s tests`); `compileall` exit 0; release gate PASS 4/4 |
 | Размер проекта | **24,95 ГБ** (23,24 ГиБ): CURRENT + PREVIOUS + передаточный ZIP. Локального архива нет: материалы только в облаке владельца |
 | План работ | **`ROADMAP.md` — единственный источник актуального плана** |
 | Хранение сборок | `CURRENT` + `PREVIOUS` + временный `STAGING`; политика — **`BUILD_RETENTION.md`**, реализация — `tools/build_retention.py` |
+
+### Что изменилось 04.12 (RC5.3)
+
+- **PTT/живой перевод.** Ошибка фразы больше не переводит движок в
+  ERROR/STOPPED: `operation_error` отделён от `error`, IPC-цикл жив,
+  повторный PTT работает без перезапуска. `op_id` создаётся на нажатии,
+  до открытия микрофона; в отчёт входят открытие входа, первый кадр,
+  завершение захвата (sr, кадры, RMS, peak) и причины отказов
+  (`audio_input_open_failed`, `audio_capture_no_data`, `mic_not_selected`…).
+- **Экспорт.** Сборка ZIP — в рабочем потоке, результат отдаётся сигналом
+  `reportDone` в GUI-поток; ошибки пути/прав/архива не закрывают приложение.
+- **Приватность.** Сырые `live_engine.log`/`diagnostics.log` и
+  `settings.json` исключены из ZIP; `diagnostics.log` в архиве —
+  очищенные события. Старый `reports.collect()` переведён на тот же
+  allow-list сборщик.
+- **Мониторинг.** Heartbeat 5 с, код завершения процесса, `process_exit` /
+  `engine_hung`, снимок `process` и `verdict` в `report.json`
+  (`report_schema_version = 2`).
+- **AUDIO_OUTPUT** успешен только после старта вывода/роста `played_frames`;
+  входящий op_id проходит через `peer_text` в асинхронный `incoming_speak`.
+- Ограничения: реальный микрофон/VB-CABLE и нажатие кнопки в собранном EXE
+  не проверялись; Qwen не проверялся. Статусы ROADMAP не повышались.
 
 ### Что изменилось 03.12
 
