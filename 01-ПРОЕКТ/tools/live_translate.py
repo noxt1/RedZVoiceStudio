@@ -1593,8 +1593,9 @@ class Engine:
             return "NOT INSTALLED"
         kind = self._type_of(repo)
         if kind == "asr":
-            return "READY" if repo == self.asr_model and self.asr \
-                else "STOPPED"
+            return ("READY" if (self.loaded and repo == self.asr_model
+                               and self.asr is not None)
+                    else "STOPPED")
         if kind == "tts":
             # READY только у реально загруженного движка, а не у всех
             # TTS-строк сразу: иначе выбор и работа выглядели одинаково.

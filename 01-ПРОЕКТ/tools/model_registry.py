@@ -558,7 +558,13 @@ def is_ascii_path(path: str) -> bool:
 
 
 def short_path(path: str) -> str | None:
-    """Короткий 8.3-путь Windows (ASCII) для пути с не-ASCII символами."""
+    """Короткий 8.3-путь Windows (ASCII) для пути с не-ASCII символами.
+
+    На некоторых системах (отключённые 8.3-имена, сетевые/зашифрованные
+    тома) GetShortPathNameW возвращает исходный длинный путь или пустую
+    строку. Такой результат бесполезен для SentencePiece и должен
+    считаться отсутствующим, чтобы сработал staging-каталог.
+    """
     if os.name != "nt" or not path:
         return None
     try:
@@ -567,7 +573,7 @@ def short_path(path: str) -> str | None:
         n = ctypes.windll.kernel32.GetShortPathNameW(str(path), buf, len(buf))
         if 0 < n < len(buf):
             short = buf.value
-            if short and os.path.exists(short):
+            if short and os.path.exists(short) and is_ascii_path(short):
                 return short
     except Exception:  # noqa: BLE001
         pass
@@ -651,7 +657,7 @@ def spm_loadable_path(path_or_repo: str) -> str:
     if is_ascii_path(src):
         return src
     sp = short_path(src)
-    if sp:
+    if sp and is_ascii_path(sp):
         return sp
     staged = _stage_tokenizer_files(src)
     if staged:

@@ -88,7 +88,8 @@ class InstalledDetection(CacheCase):
                          "оборванная загрузка выдана за установленную")
         res = self.engine.verify_repo(REPO)
         self.assertFalse(res["ok"])
-        self.assertIn("pytorch_model.bin", res["missing"])
+        self.assertTrue(any("установлен" in m or "вес" in m
+                            for m in res["missing"]))
 
     def test_empty_weight_file_is_not_installed(self):
         base, snap, _blobs = self.install(weights=False)

@@ -3096,6 +3096,11 @@ class LiveEngine(QObject):
             if data.get("ready"):
                 self._set_state("READY")
                 self._push_settings()
+                try:
+                    self.requestCatalog()
+                    self.requestPacks()
+                except Exception:
+                    pass
                 # Выбранный между запусками движок грузим явно (модели
                 # сами при старте не загружаются). Это касается и XTTS:
                 # он уже прошёл лицензионную проверку в setTtsEngine.
@@ -3133,6 +3138,11 @@ class LiveEngine(QObject):
                                               if isinstance(data, dict)
                                               else ""))
             self._set_state("ERROR", str(data))
+            # Панель моделей не должна хранить устаревший «работает».
+            try:
+                self.requestCatalog()
+            except Exception:
+                pass
 
     def _on_text(self, ru: str, es: str, tone: str = "",
                  partial: bool = False, translated: int = 0,
