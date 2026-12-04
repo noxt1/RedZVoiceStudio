@@ -54,7 +54,13 @@ HOLD_MAX_WAIT = 20.0
 # Сколько GUI ждёт хоть одного события от живого движка, прежде чем
 # записать подозрение на зависание (модели могут грузиться долго, поэтому
 # таймаут не меньше полуминуты).
-HUNG_SECONDS = 45.0
+PING_INTERVAL = 5.0
+PING_TIMEOUT = 20.0
+OP_STALL_SECONDS = 180.0
+LOAD_STALL_SECONDS = 900.0
+_LOAD_CMDS = ("load", "models_load")
+_LONG_CMDS = _LOAD_CMDS + ("translate", "speak", "incoming_speak",
+                           "peer", "model_download", "pack_install")
 
 # Сегментация звука собеседника (системный звук через loopback).
 # 0.8 с — «речь закончилась», но реплику в движок ещё не отдаём: на
@@ -292,8 +298,18 @@ class LiveEngine(QObject):
         # Мониторинг процесса и IPC: последнее событие и признак зависания.
         self._last_ipc_ts = 0.0
         self._last_stage = ""
-        self._hung_reported = False
         self._process_exit_reported = ""
+        # Ping/pong доказывает отзывчивость ИМЕННО основного IPC-цикла.
+        self._ping_seq = 0
+        self._ping_sent_ts = 0.0
+        self._ping_out_since = 0.0
+        self._pong_ts = 0.0
+        self._active_cmd = ""
+        self._cmd_started_ts = 0.0
+        self._last_progress_ts = 0.0
+        self._loop_hung_reported = False
+        self._stall_reported = ""
+        self._send_error_seen = ""
         # Какой операции принадлежит стартующее воспроизведение.
         self._playback_op = ""
         # Отложенное подтверждение звука через мост: ждём роста
@@ -1002,7 +1018,15 @@ class LiveEngine(QObject):
         if state in ("LOADING", "READY", "STOPPED"):
             # Новый запуск/остановка: старые метки завершения не актуальны.
             self._process_exit_reported = ""
-            self._hung_reported = False
+            self._ping_out_since = 0.0
+            self._ping_sent_ts = 0.0
+            self._pong_ts = 0.0
+            self._active_cmd = ""
+            self._cmd_started_ts = 0.0
+            self._last_progress_ts = 0.0
+            self._loop_hung_reported = False
+            self._stall_reported = ""
+            self._send_error_seen = ""
         self.stateChanged.emit(state)
         if error:
             self.errorMessage.emit(error)
@@ -2051,7 +2075,6 @@ class LiveEngine(QObject):
                 pass
 
     def _drain_play(self) -> None:
-        import time
         # Пауза перед закрытием: между фразами поток не переоткрываем.
         # Каждое открытие/закрытие — шанс, что устройство (WASAPI-кабель)
         # откажет, и перевод пропадёт.
@@ -2156,7 +2179,6 @@ class LiveEngine(QObject):
         """Строка в workspace/logs/diagnostics.log (машинные состояния)."""
         try:
             import json
-            import time
             logs = os.path.join(sp.workspace(), "logs")
             os.makedirs(logs, exist_ok=True)
             line = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), **fields}
@@ -2586,7 +2608,6 @@ class LiveEngine(QObject):
         outdata[:, 0] = out
 
     def _drain_incoming(self) -> None:
-        import time
         while True:
             time.sleep(0.2)
             with self._incoming_lock:
@@ -2676,17 +2697,28 @@ class LiveEngine(QObject):
             and info.get("exit_code") not in (None, 0) else
             ("EXITED" if info.get("state") == "EXITED" else
              ("RUNNING" if info.get("alive") else "UNKNOWN")))
+        loop_state = ("BUSY" if (self._active_cmd or self._busy)
+                      else ("UNRESPONSIVE" if self._loop_hung_reported
+                            else ("IDLE" if info.get("alive")
+                                  else "STOPPED")))
         return {"state": state, "exit_code": info.get("exit_code"),
                 "last_heartbeat": info.get("last_heartbeat"),
+                "last_pong": round(self._pong_ts, 3) if self._pong_ts else None,
+                "active_cmd": self._active_cmd,
+                "loop_state": loop_state,
                 "protocol": info.get("protocol") or self._metrics.get(
                     "protocol"),
                 "engine_run_id": str(getattr(t, "engine_run_id", ""))}
 
     def _on_event(self, kind: str, data) -> None:
-        # Любое событие — признак жизни IPC (heartbeat отдельно ниже).
+        # heartbeat и pong приходят от разных механизмов: pong — от
+        # основного цикла, heartbeat — от отдельного потока. Смешивать их
+        # нельзя, иначе занятый цикл выглядит здоровым.
+        now = time.time()
         try:
-            self._last_ipc_ts = time.time()
-            self._hung_reported = False
+            self._last_ipc_ts = now
+            if kind not in ("heartbeat", "pong"):
+                self._last_progress_ts = now
         except Exception:
             pass
         if kind == "boot":
@@ -2728,13 +2760,26 @@ class LiveEngine(QObject):
             except Exception:
                 pass
         elif kind == "heartbeat":
-            self._last_ipc_ts = time.time()
-            self._hung_reported = False
+            # Только «процесс жив», не «главный цикл отвечает».
             try:
                 self._metrics["heartbeat"] = round(
                     time.time() - float(data.get("ts") or time.time()), 1)
             except Exception:
                 pass
+        elif kind == "pong":
+            self._pong_ts = now
+            self._ping_out_since = 0.0
+            self._loop_hung_reported = False
+        elif kind == "cmd_start":
+            self._active_cmd = str((data or {}).get("cmd") or "")
+            self._cmd_started_ts = now
+            self._last_progress_ts = now
+            self._stall_reported = ""
+        elif kind == "cmd_done":
+            self._active_cmd = ""
+            self._cmd_started_ts = 0.0
+            self._last_progress_ts = now
+            self._stall_reported = ""
         elif kind == "operation_error":
             # Одна фраза не удалась, но процесс и модели живы.
             message = str(data.get("message") or "операция не удалась")
@@ -2789,7 +2834,6 @@ class LiveEngine(QObject):
             self.metricsChanged.emit()
             try:
                 import json
-                import time
                 logs = os.path.join(sp.workspace(), "logs")
                 os.makedirs(logs, exist_ok=True)
                 with open(os.path.join(logs, "diagnostics.log"), "a",
@@ -3015,7 +3059,6 @@ class LiveEngine(QObject):
             self.metricsChanged.emit()
             try:
                 import json
-                import time
                 logs = os.path.join(sp.workspace(), "logs")
                 os.makedirs(logs, exist_ok=True)
                 with open(os.path.join(logs, "diagnostics.log"), "a",
@@ -3222,7 +3265,6 @@ class LiveEngine(QObject):
         self.metricsChanged.emit()
         try:
             import json
-            import time
             logs = os.path.join(sp.workspace(), "logs")
             os.makedirs(logs, exist_ok=True)
             line = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), **self._metrics}
@@ -3366,7 +3408,38 @@ class LiveEngine(QObject):
                 self._translator.poll()
             except Exception:
                 pass
+            self._ping_engine()
             self._monitor_engine()
+
+    def _ping_engine(self) -> None:
+        """Проверить основной IPC-цикл запросом ping (ответ — pong).
+
+        Пока идёт загрузка модели или длинная команда, ping не нужен:
+        главный цикл законно занят, а прогресс показывает cmd_start/diag.
+        """
+        t = self._translator
+        if t is None:
+            return
+        try:
+            if not t.ready or self._state in ("STOPPED", "STOPPING", "ERROR"):
+                return
+            if self._active_cmd or self._busy or self._loading:
+                return
+            info = t.process_info()
+            if not info.get("alive"):
+                return
+            now = time.time()
+            if self._ping_sent_ts and now - self._ping_sent_ts < PING_INTERVAL:
+                return
+            self._ping_seq += 1
+            ok = t.send({"cmd": "ping", "id": f"ping-{self._ping_seq}",
+                         "ts": now})
+            if ok:
+                self._ping_sent_ts = now
+                if not self._ping_out_since:
+                    self._ping_out_since = now
+        except Exception:
+            return
 
     def _monitor_engine(self) -> None:
         """Процесс, heartbeat и подтверждение звука — раз в 100 мс."""
@@ -3391,23 +3464,68 @@ class LiveEngine(QObject):
             except Exception:
                 pass
             self._set_state("ERROR", f"движок завершился (код {code})")
-        # Жив, но события не приходят дольше таймаута: фиксируем зависание,
-        # не убивая процесс и не подменяя причину.
-        if (info.get("alive") and self._busy
-                and not self._hung_reported
-                and self._last_ipc_ts
-                and time.time() - self._last_ipc_ts > HUNG_SECONDS):
-            self._hung_reported = True
-            try:
-                app_diag.get().record_stage(
-                    "IPC", "FAILED", reason_code="engine_hung",
-                    stage=self._last_stage,
-                    silent_ms=int((time.time() - self._last_ipc_ts) * 1000))
-            except Exception:
-                pass
-            self.logLine.emit(
-                "движок не отвечает дольше "
-                f"{int(HUNG_SECONDS)} с — смотрите диагностику")
+        # Диагностика зависаний: раздельно «цикл не отвечает», «операция
+        # молчит» и «загрузка моделей идёт долго». Процесс не убиваем.
+        if info.get("alive") and self._state not in ("STOPPED", "STOPPING",
+                                                     "ERROR"):
+            now = time.time()
+            t_send = str(getattr(t, "last_send_error", "") or "")
+            if t_send and t_send != self._send_error_seen:
+                self._send_error_seen = t_send
+                try:
+                    app_diag.get().record_stage(
+                        "IPC", "FAILED", reason_code="ipc_write_failed",
+                        error_class="EnginePipeError",
+                        last_stage=self._last_stage)
+                except Exception:
+                    pass
+                self.logLine.emit("нет записи в движок: проверьте соединение")
+            loading = bool(self._loading) or self._active_cmd in _LOAD_CMDS
+            idle = (not self._busy and not self._active_cmd and not loading)
+            if (idle and self._ping_out_since
+                    and now - self._ping_out_since > PING_TIMEOUT
+                    and not self._loop_hung_reported):
+                self._loop_hung_reported = True
+                try:
+                    app_diag.get().record_stage(
+                        "IPC", "FAILED", reason_code="ipc_loop_hung",
+                        last_stage=self._last_stage,
+                        silent_ms=int((now - self._ping_out_since) * 1000))
+                except Exception:
+                    pass
+                self.logLine.emit(
+                    "главный цикл движка не отвечает на ping дольше "
+                    f"{int(PING_TIMEOUT)} с — смотрите диагностику")
+            if self._active_cmd and not self._stall_reported:
+                age = now - (self._cmd_started_ts or now)
+                silence = now - (self._last_progress_ts or now)
+                if (self._active_cmd in _LOAD_CMDS
+                        and age > LOAD_STALL_SECONDS):
+                    self._stall_reported = "model_load_stalled"
+                    try:
+                        app_diag.get().record_stage(
+                            "IPC", "FAILED", reason_code="model_load_stalled",
+                            last_stage="MT_LOAD", silent_ms=int(age * 1000))
+                    except Exception:
+                        pass
+                    self.logLine.emit(
+                        "загрузка моделей идёт дольше "
+                        f"{int(LOAD_STALL_SECONDS / 60)} мин — это не зависание "
+                        "IPC, ждём или смотрите лог движка")
+                elif (self._active_cmd in _LONG_CMDS
+                      and silence > OP_STALL_SECONDS):
+                    self._stall_reported = "operation_stalled"
+                    try:
+                        app_diag.get().record_stage(
+                            "IPC", "FAILED", reason_code="operation_stalled",
+                            last_stage=self._last_stage,
+                            silent_ms=int(silence * 1000))
+                    except Exception:
+                        pass
+                    self.logLine.emit(
+                        f"операция «{self._active_cmd}» не сообщает прогресс "
+                        f"{int(OP_STALL_SECONDS)} с — этап "
+                        f"{self._last_stage or 'неизвестен'}")
         # Звук через мост: успех только после реально проигранных сэмплов.
         if self._bridge_op:
             try:

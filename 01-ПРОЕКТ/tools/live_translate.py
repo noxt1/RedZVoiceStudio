@@ -4373,8 +4373,21 @@ def main() -> None:
 
         cmd = msg.get("cmd")
         log(f"[engine] команда: {cmd}")
+        # Ответ на ping отправляет ИМЕННО этот цикл, а не heartbeat-поток:
+        # только так GUI отличает «процесс жив» от «главный цикл завис».
+        # cmd_start/cmd_done показывают, какая команда занимает цикл.
+        _cmd_t0 = time.time()
+        _cmd_id = msg.get("id")
+        if cmd != "ping":
+            emit({"event": "cmd_start", "cmd": str(cmd or ""),
+                  "id": _cmd_id, "ts": _cmd_t0,
+                  "run_id": _diag_run_id()})
         try:
-            if cmd == "load":
+            if cmd == "ping":
+                emit({"event": "pong", "id": _cmd_id, "ts": time.time(),
+                      "echo_ts": msg.get("ts"), "run_id": _diag_run_id(),
+                      "protocol": PROTOCOL_VERSION})
+            elif cmd == "load":
                 t0 = time.time()
                 try:
                     engine.load(reference)
@@ -4563,6 +4576,12 @@ def main() -> None:
             emit({"event": "error", "message": f"{type(exc).__name__}: {exc}",
                   "traceback": traceback.format_exc()})
             log(traceback.format_exc())
+        finally:
+            if cmd != "ping":
+                emit({"event": "cmd_done", "cmd": str(cmd or ""),
+                      "id": _cmd_id, "ts": time.time(),
+                      "duration_ms": int((time.time() - _cmd_t0) * 1000),
+                      "run_id": _diag_run_id()})
     _heartbeat_stop.set()
     log("[engine] завершение")
 
