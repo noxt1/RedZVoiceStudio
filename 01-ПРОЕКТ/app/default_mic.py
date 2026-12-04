@@ -103,3 +103,115 @@ def list_capture_endpoints() -> list[tuple[str, str]]:
     except Exception:
         return []
     return out
+
+
+# --------------------------------------------------------------------------- #
+# Сохранение и восстановление системных устройств по умолчанию
+# --------------------------------------------------------------------------- #
+
+import json as _json
+
+_DEFAULTS_PATH = os.path.join(
+    os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"),
+    "Auraloom", "audio_defaults.json")
+
+_ROLES = (E_CONSOLE, E_MULTIMEDIA, E_COMMUNICATIONS)
+
+
+def _flow(is_capture: bool) -> int:
+    return 1 if is_capture else 0  # eCapture=1, eRender=0
+
+
+def get_default_endpoint_id(is_capture: bool, role: int) -> str | None:
+    """Текущий endpoint по умолчанию для потока (ввод/вывод) и роли."""
+    try:
+        import comtypes.client as cc
+    except ImportError:
+        return None
+    try:
+        enumerator = cc.CreateObject(
+            "MMDeviceEnumerator", interface=cc.IID_IMMDeviceEnumerator)
+        dev = enumerator.GetDefaultAudioEndpoint(_flow(is_capture), role)
+        return getattr(dev, "Id", None)
+    except Exception:
+        return None
+
+
+def set_default_endpoint_id(device_id: str | None, role: int) -> bool:
+    """Установить endpoint по умолчанию (ввод или вывод — по id)."""
+    if not device_id:
+        return False
+    ole32 = ctypes.windll.ole32
+    try:
+        clsid = CLSID_POLICY_CONFIG_CLIENT
+        iid = IID_IAUDIO_POLICY_CONFIG
+        obj = ctypes.c_void_p()
+        hr = ole32.CoCreateInstance(ctypes.byref(clsid), None, 1,
+                                    ctypes.byref(iid), ctypes.byref(obj))
+        if hr != 0:
+            return False
+        _com_call(obj, 4, ctypes.c_long,
+                  [ctypes.c_wchar_p, ctypes.c_int, ctypes.c_ulong],
+                  device_id, role, 0)
+        try:
+            ole32.CoUninitialize()
+        except Exception:
+            pass
+        return True
+    except Exception:
+        return False
+
+
+def capture_defaults() -> dict:
+    """Снять текущие устройства по умолчанию и сохранить в файл."""
+    data = {"input": {}, "output": {}}
+    for role in _ROLES:
+        for is_capture, key in ((True, "input"), (False, "output")):
+            eid = get_default_endpoint_id(is_capture, role)
+            if eid:
+                data[key][str(role)] = eid
+    try:
+        os.makedirs(os.path.dirname(_DEFAULTS_PATH), exist_ok=True)
+        with open(_DEFAULTS_PATH, "w", encoding="utf-8") as fh:
+            _json.dump(data, fh, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+    return data
+
+
+def _load_saved() -> dict | None:
+    try:
+        with open(_DEFAULTS_PATH, "r", encoding="utf-8") as fh:
+            return _json.load(fh)
+    except Exception:
+        return None
+
+
+def restore_defaults(remove: bool = True) -> bool:
+    """Восстановить сохранённые устройства. True если что-то восстановлено."""
+    data = _load_saved()
+    if not data:
+        return False
+    ok_any = False
+    for key, is_capture in (("input", True), ("output", False)):
+        for role_str, eid in (data.get(key) or {}).items():
+            try:
+                role = int(role_str)
+            except Exception:
+                continue
+            if set_default_endpoint_id(eid, role):
+                ok_any = True
+    if remove:
+        try:
+            os.remove(_DEFAULTS_PATH)
+        except OSError:
+            pass
+    return ok_any
+
+
+def restore_pending_defaults() -> bool:
+    """Вызвать при старте: если прошлый запуск упал, восстановить."""
+    if not os.path.exists(_DEFAULTS_PATH):
+        return False
+    # Файл есть — прошлый процесс не успел убрать его штатно.
+    return restore_defaults(remove=True)

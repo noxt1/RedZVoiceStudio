@@ -1875,7 +1875,9 @@ class Engine:
                                   "id": repo, "state": "DOWNLOADING",
                                   "percent": int(event.get("percent") or 0),
                                   "mb": float(event.get("mb") or 0),
-                                  "expected_mb": total_mb, "label": label})
+                                  "expected_mb": total_mb, "label": label,
+                                  "speed_mbps": float(event.get("speed_mbps") or 0),
+                                  "eta_sec": int(event.get("eta_sec") or 0)})
                             last_emit = time.time()
                     if time.time() - last_emit >= 1.0:
                         cur = mreg.disk_size_mb(repo) if mreg else 0.0
@@ -1923,7 +1925,14 @@ class Engine:
         send({"event": "download", "request": request, "id": repo,
               "state": "INSTALLING", "percent": 100,
               "expected_mb": total_mb, "label": label})
+        send({"event": "download", "request": request, "id": repo,
+              "state": "VERIFYING", "percent": 100,
+              "expected_mb": total_mb, "label": label})
         check = self.verify_repo(repo)
+        if check.get("ok"):
+            send({"event": "download", "request": request, "id": repo,
+                  "state": "REGISTERING", "percent": 100,
+                  "expected_mb": total_mb, "label": label})
         if not check["ok"]:
             send({"event": "download", "request": request, "id": repo,
                   "state": "ERROR", "label": label,
@@ -3695,6 +3704,9 @@ class Engine:
                 self._diag("ASR", "SUCCESS", op_id=incoming_op,
                            dir="incoming", duration_ms=asr_ms,
                            chars=len(text))
+                # Контекст операции для последующих MT_VALIDATION/MT_INFERENCE,
+                # иначе они уходят без op_id/dir.
+                self._diag_begin("incoming", incoming_op)
                 if partial:
                     # Промежуточный текст: только для показа, без перевода.
                     self._peer_seq += 1

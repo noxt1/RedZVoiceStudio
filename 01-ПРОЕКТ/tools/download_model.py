@@ -144,15 +144,23 @@ def main() -> int:
     thread = threading.Thread(target=worker, daemon=True)
     thread.start()
     last_mb = -1.0
+    last_time = time.time()
     while thread.is_alive():
+        now = time.time()
         mb = _dir_mb(repo_dir)
         total_mb = total_bytes / (1024.0 * 1024.0)
         percent = int(min(99, mb * 100.0 / total_mb)) if total_mb else 0
-        if round(mb, 1) != round(last_mb, 1):
+        dt = max(0.001, now - last_time)
+        speed = max(0.0, (mb - last_mb) / dt) if last_mb >= 0 else 0.0
+        eta = ((total_mb - mb) / speed) if speed > 0 and total_mb > mb else 0.0
+        if round(mb, 1) != round(last_mb, 1) or last_mb < 0:
             _emit({"event": "progress", "repo": args.repo,
                    "mb": round(mb, 1), "total_mb": round(total_mb, 1),
-                   "percent": percent})
+                   "percent": percent,
+                   "speed_mbps": round(speed, 2),
+                   "eta_sec": int(eta)})
             last_mb = mb
+            last_time = now
         time.sleep(0.5)
     thread.join()
 

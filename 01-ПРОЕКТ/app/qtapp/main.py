@@ -28,6 +28,10 @@ from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
 
 import studio_paths as sp
+try:
+    import default_mic as dm
+except Exception:
+    dm = None
 
 from app_state import AppState
 from live_engine import LiveEngine
@@ -48,6 +52,18 @@ def main() -> int:
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
 
+    # Восстановление устройств после аварийного завершения прошлого запуска.
+    try:
+        if dm is not None:
+            dm.restore_pending_defaults()
+    except Exception:
+        pass
+    # Сохранить текущие устройства до любых изменений.
+    try:
+        if dm is not None:
+            dm.capture_defaults()
+    except Exception:
+        pass
     app = QGuiApplication(sys.argv)
     app.setApplicationName(branding.BRAND_NAME)
     app.setOrganizationName(branding.ORG_NAME)
@@ -133,6 +149,12 @@ def main() -> int:
     try:
         state.shutdown()
         live.shutdown()
+    except Exception:
+        pass
+    # Восстановить исходные устройства Windows.
+    try:
+        if dm is not None:
+            dm.restore_defaults(remove=True)
     except Exception:
         pass
     return code

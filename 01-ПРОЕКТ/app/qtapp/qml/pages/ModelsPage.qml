@@ -45,7 +45,8 @@ Item {
     function pillState(state) {
         if (state === "READY") return "ready"
         if (state === "CONNECTING" || state === "DOWNLOADING"
-                || state === "INSTALLING") return "loading"
+                || state === "INSTALLING" || state === "VERIFYING"
+                || state === "REGISTERING") return "loading"
         if (state === "ERROR") return "error"
         if (state === "STOPPED") return "warn"
         return "idle"
@@ -55,6 +56,8 @@ Item {
         if (state === "CONNECTING") return "Подключение"
         if (state === "DOWNLOADING") return "Загрузка"
         if (state === "INSTALLING") return "Установка"
+        if (state === "VERIFYING") return "Проверка"
+        if (state === "REGISTERING") return "Регистрация"
         if (state === "READY") return "Готово"
         if (state === "ERROR") return "Ошибка"
         if (state === "CANCELLED") return "Отменено"
@@ -71,12 +74,20 @@ Item {
         var mb = Number(d.mb || 0)
         var total = Number(d.expected_mb || 0)
         var line = word
-        if (d.state === "DOWNLOADING" || d.state === "INSTALLING") {
+        if (d.state === "DOWNLOADING" || d.state === "INSTALLING"
+                || d.state === "VERIFYING" || d.state === "REGISTERING") {
             line += ": " + mb.toFixed(1) + " МБ"
             if (total > 0)
                 line += " из " + total.toFixed(0) + " МБ · " + d.percent + "%"
             else
                 line += " · общий размер уточняется"
+            if (d.speed_mbps && d.speed_mbps > 0)
+                line += " · " + Number(d.speed_mbps).toFixed(1) + " МБ/с"
+            if (d.eta_sec && d.eta_sec > 0) {
+                var m = Math.floor(d.eta_sec / 60)
+                var sec = d.eta_sec % 60
+                line += " · осталось " + (m > 0 ? (m + " мин ") : "") + sec + " с"
+            }
         } else if (d.state === "ERROR" && d.message) {
             line += ": " + d.message
         }

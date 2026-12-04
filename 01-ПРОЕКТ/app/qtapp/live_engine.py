@@ -2560,9 +2560,22 @@ class LiveEngine(QObject):
                 # иначе ползунок «Перевод в наушниках» не действовал бы.
                 bridge.set_gains(monitor_gain=self._incoming_volume)
                 if bridge.push_incoming_pcm(data, lc.SR_TTS):
+                    try:
+                        app_diag.get().record_stage(
+                            "AUDIO_OUTPUT", "SUCCESS", reason_code="monitor_bridge",
+                            device=getattr(bridge, "monitor_device", None))
+                    except Exception:
+                        pass
                     return
             except Exception:
                 pass
+        # Fallback: прямой вывод в наушники (если мост недоступен).
+        try:
+            app_diag.get().record_stage(
+                "AUDIO_OUTPUT", "RUNNING", reason_code="direct_output",
+                device=self._monitor_idx)
+        except Exception:
+            pass
         if self._incoming_volume != 1.0:
             data = np.clip(data * self._incoming_volume, -1.0, 1.0)
         with self._incoming_lock:
@@ -3197,6 +3210,8 @@ class LiveEngine(QObject):
             "percent": int(data.get("percent", 0) or 0),
             "mb": float(data.get("mb", 0) or 0),
             "expected_mb": float(data.get("expected_mb", 0) or 0),
+            "speed_mbps": float(data.get("speed_mbps", 0) or 0),
+            "eta_sec": int(data.get("eta_sec", 0) or 0),
             "label": str(data.get("label", "") or ""),
             "message": str(data.get("message", "") or ""),
         }
