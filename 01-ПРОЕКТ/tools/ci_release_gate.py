@@ -39,6 +39,14 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import release_policy as policy  # noqa: E402
 import tts_backends as tts  # noqa: E402
+try:
+    import commercial_profile as cprof  # noqa: E402
+except Exception:  # noqa: BLE001
+    cprof = None
+try:
+    import commercial_profile as cprof  # noqa: E402
+except Exception:  # noqa: BLE001
+    cprof = None
 
 WEIGHT_EXTENSIONS = (".pth", ".pt", ".bin", ".safetensors", ".ckpt",
                      ".onnx", ".h5", ".msgpack", ".gguf")
@@ -236,11 +244,60 @@ def check_no_xtts_weights(bundle: str) -> Check:
     return chk.pass_(f"проверено файлов: {scanned}; XTTS-весов нет")
 
 
-def run(bundle: str, policy_only: bool) -> list[Check]:
+DEFAULT_PROFILE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "commercial_release_profile.json")
+
+
+def check_commercial_profile(profile_path: str) -> Check:
+    """Валидация машинно-читаемого Commercial Release Profile."""
+    chk = Check("commercial-profile", "Commercial Release Profile valid")
+    if cprof is None:
+        return chk.fail("модуль commercial_profile недоступен")
+    path = profile_path or DEFAULT_PROFILE
+    try:
+        profile = cprof.load_profile(path)
+    except Exception as exc:  # noqa: BLE001
+        return chk.fail(f"cannot load profile: {exc}")
+    ok, errors = cprof.validate_profile(profile)
+    if not ok:
+        shown = "; ".join(errors[:5])
+        more = f" (+{len(errors) - 5})" if len(errors) > 5 else ""
+        return chk.fail(f"{len(errors)} issue(s): {shown}{more}")
+    return chk.pass_(
+        f"{len(profile.get('components', []))} components, "
+        f"profile={profile.get('profile')}")
+
+
+def check_commercial_bundle(bundle: str, profile_path: str) -> Check:
+    """Состав bundle соответствует Commercial Release Profile."""
+    chk = Check("commercial-bundle", "bundle matches Commercial Release Profile")
+    if cprof is None:
+        return chk.fail("модуль commercial_profile недоступен")
+    path = profile_path or DEFAULT_PROFILE
+    try:
+        profile = cprof.load_profile(path)
+    except Exception as exc:  # noqa: BLE001
+        return chk.fail(f"cannot load profile: {exc}")
+    ok, errors = cprof.check_bundle(profile, bundle)
+    if not ok:
+        shown = "; ".join(errors[:5])
+        more = f" (+{len(errors) - 5})" if len(errors) > 5 else ""
+        return chk.fail(f"{len(errors)} issue(s): {shown}{more}")
+    return chk.pass_("bundle matches profile")
+
+
+def run(bundle: str, policy_only: bool, commercial: bool = False,
+       profile_path: str | None = None) -> list[Check]:
     checks = [check_apache_default(), check_xtts_gate()]
-    if not policy_only:
-        checks.append(check_steam_marker(bundle))
-        checks.append(check_no_xtts_weights(bundle))
+    if commercial:
+        checks.append(check_commercial_profile(profile_path))
+        if not policy_only:
+            checks.append(check_commercial_bundle(bundle, profile_path))
+    else:
+        if not policy_only:
+            checks.append(check_steam_marker(bundle))
+            checks.append(check_no_xtts_weights(bundle))
     return checks
 
 
@@ -254,12 +311,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--policy-only", action="store_true",
         help="только лицензионные проверки, без осмотра бандла")
+    parser.add_argument(
+        "--commercial", action="store_true",
+        help="проверять Commercial Release Profile вместо обычного профиля")
+    parser.add_argument(
+        "--profile", default=None,
+        help="путь к машинно-читаемому Commercial Release Profile (JSON)")
     parser.add_argument("--json", action="store_true",
                         help="вывести результат JSON-ом (для CI)")
     args = parser.parse_args(argv)
 
     try:
-        checks = run(os.path.abspath(args.bundle), args.policy_only)
+        checks = run(os.path.abspath(args.bundle), args.policy_only,
+                     commercial=args.commercial,
+                     profile_path=args.profile)
     except Exception as exc:  # noqa: BLE001
         if args.json:
             print(json.dumps({"ok": False,
