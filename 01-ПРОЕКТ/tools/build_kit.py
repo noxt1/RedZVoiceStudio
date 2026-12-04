@@ -1,14 +1,15 @@
 """Собрать комплект для тестера: GUI Setup + payload + manifest + SHA.
 
-    python tools/build_kit.py --bundle "../03-ТЕСТОВЫЙ-EXE/Auraloom" \
-        --out "../05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-RC3"
+    python tools/build_kit.py --bundle "../03-ТЕСТОВЫЙ-EXE/Auraloom"
 
 Комплект не является одним огромным PE: Setup.exe — обычное x64 приложение,
 рядом лежат payload/app.zip и payload/engine.zip с манифестом и checksums.
 
-Для релизной сборки используйте `--staging`: комплект собирается в
-`05-.../.Auraloom-staging`, проверяется по SHA256SUMS.txt и только потом
-ротируется в CURRENT/PREVIOUS (политика — `tools/build_retention.py`).
+Штатный процесс единственный: BUILD → STAGING → VERIFY → ROTATE.
+Комплект всегда собирается в `05-.../.Auraloom-staging`, проверяется по
+SHA256SUMS.txt и только потом становится CURRENT; ошибка не трогает
+CURRENT/PREVIOUS. Произвольный `--out` и отключение ротации удалены: они
+позволяли обойти политику `Documentation/BUILD_RETENTION.md`.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import zipfile
 import zlib
@@ -159,6 +161,40 @@ def verify_app_zip(zip_path: str) -> None:
         raise SystemExit("в app.zip нет лицензионных файлов: "
                          + ", ".join(missing))
     log("app.zip: LGPLv3, GPLv3 и уведомления на месте")
+
+
+def staging_dir() -> str:
+    """Единственный временный слот сборки — без дат и номеров версий."""
+    return os.path.join(build_retention.KITS,
+                        build_retention.STAGING_NAME)
+
+
+def reset_staging(path: str) -> None:
+    """Очистить прошлую staging-сборку: новая заменяет её, не копится."""
+    path = os.path.abspath(path)
+    expected = os.path.abspath(staging_dir())
+    if path != expected:
+        raise SystemExit(f"чистить можно только staging: {path}")
+    if os.path.isdir(path):
+        shutil.rmtree(path)
+    os.makedirs(path, exist_ok=True)
+
+
+def validate_ephemeral(path: str) -> str:
+    """Тестовый режим: только системный temp, никогда не репозиторий."""
+    real = os.path.realpath(os.path.abspath(path))
+    temp = os.path.realpath(tempfile.gettempdir())
+    repo = os.path.realpath(REPO)
+    try:
+        inside_temp = os.path.commonpath([real, temp]) == temp
+        inside_repo = os.path.commonpath([real, repo]) == repo
+    except ValueError:
+        raise SystemExit(f"некорректный путь ephemeral: {path}")
+    if not inside_temp or inside_repo:
+        raise SystemExit(
+            "--ephemeral разрешён только внутри системного temp и не в "
+            f"репозитории: {path}")
+    return real
 
 
 def copy_tester_docs(out_dir: str) -> None:
@@ -356,8 +392,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--bundle", default=os.path.join(
         REPO, "03-ТЕСТОВЫЙ-EXE", "Auraloom"))
-    parser.add_argument("--out", default=os.path.join(
-        REPO, "05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ", "Auraloom-RC3"))
     parser.add_argument("--skip-setup", action="store_true")
     parser.add_argument("--skip-payload", action="store_true")
     parser.add_argument("--reuse-engine", default="", metavar="KIT",
@@ -366,22 +400,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-docs", action="store_true",
                         help="не копировать документы тестера (для внутренней "
                              "коммерческой сборки)")
-    parser.add_argument("--staging", action="store_true",
-                        help="собрать в 05-/.Auraloom-staging и выполнить "
-                             "ротацию CURRENT/PREVIOUS после проверки")
-    parser.add_argument("--no-rotate", action="store_true",
-                        help="не ротировать после сборки (staging остаётся)")
+    parser.add_argument("--ephemeral", default="", metavar="DIR",
+                        help="тестовый режим: собрать в каталог внутри "
+                             "системного temp и НЕ ротировать; постоянных "
+                             "артефактов в репозитории не создаёт")
     parser.add_argument("--force", action="store_true",
                         help="ротировать даже замороженный CURRENT")
     args = parser.parse_args(argv)
     bundle = os.path.abspath(args.bundle)
-    out_dir = os.path.abspath(args.out)
-    if args.staging:
-        out_dir = os.path.join(build_retention.KITS, build_retention.STAGING_NAME)
     if not os.path.isfile(os.path.join(bundle, "Auraloom.exe")):
         raise SystemExit(f"нет бандла: {bundle}")
+    ephemeral = validate_ephemeral(args.ephemeral) if args.ephemeral else ""
+    if ephemeral:
+        out_dir = ephemeral
+        os.makedirs(out_dir, exist_ok=True)
+        log(f"тестовый режим: {out_dir} (без ротации)")
+    else:
+        out_dir = staging_dir()
+        reset_staging(out_dir)
+        log(f"staging: {out_dir}")
     version = version_of(bundle)
-    os.makedirs(out_dir, exist_ok=True)
     if not args.skip_setup:
         setup = build_setup(out_dir)
         log(f"Setup.exe: {setup} ({os.path.getsize(setup):,} Б)")
@@ -392,7 +430,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.no_docs:
             copy_tester_docs(out_dir)
         write_kit_checksums(out_dir, manifest)
-    if args.staging and not args.no_rotate:
+    if not ephemeral:
         try:
             build_retention.rotate_kit(build_retention.KITS, out_dir,
                                        force=args.force)

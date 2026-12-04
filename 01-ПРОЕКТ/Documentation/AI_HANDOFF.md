@@ -28,11 +28,11 @@
 
 | Параметр | Значение |
 |---|---|
-| Ветка | `fix/rc5-ptt-export-diagnostics-2026-12-04` (от RC5.2 `4443426`) |
+| Ветка | `fix/rc53-diagnostics-retention-hardening-2026-12-04` (от RC5.3 `a484b59`; сборка и слоты не менялись) |
 | Версия | **`2026.12.04-rc5.3`** (`app/branding.py`) |
 | Комплект тестера | `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/Auraloom-Current` — rc5.3; `PREVIOUS` — rc5.2; точные SHA-256 — в `AUDIT/AURALOOM_RC5_3_RELEASE_HANDOFF_2026-12-04.md` |
 | Рабочая копия | изменения RC5.3 закоммичены в ветку; `main` (`9fc19e49…`) не менялся, слияния не было |
-| Тесты | **597 тестов OK, 1 skip** (`python -m unittest discover -s tests`); `compileall` exit 0; release gate PASS 4/4 |
+| Тесты | **616 тестов OK, 1 skip** (`python -m unittest discover -s tests`); `compileall` exit 0; release gate PASS 4/4 |
 | Размер проекта | **24,95 ГБ** (23,24 ГиБ): CURRENT + PREVIOUS + передаточный ZIP. Локального архива нет: материалы только в облаке владельца |
 | План работ | **`ROADMAP.md` — единственный источник актуального плана** |
 | Хранение сборок | `CURRENT` + `PREVIOUS` + временный `STAGING`; политика — **`BUILD_RETENTION.md`**, реализация — `tools/build_retention.py` |

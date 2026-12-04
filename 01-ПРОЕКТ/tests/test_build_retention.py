@@ -19,6 +19,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from tools import build_retention as br  # noqa: E402
+from tools import build_kit  # noqa: E402
 
 
 def sha(data: bytes) -> str:
@@ -242,6 +243,92 @@ class BundlePromotionTest(unittest.TestCase):
             br.promote_bundle(staging, current)
         self.assertEqual(read_exe(current), "exe-v2")
         self.assertTrue(os.path.isdir(staging))
+
+
+class KitPolicyEnforcementTest(unittest.TestCase):
+    """build_kit.py не должен позволять обойти BUILD→STAGING→ROTATE."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="kit_policy_")
+        self.root = os.path.join(self.tmp, "kits")
+        os.makedirs(self.root)
+        self.bundle = os.path.join(self.tmp, "bundle")
+        os.makedirs(self.bundle)
+        with open(os.path.join(self.bundle, "Auraloom.exe"), "wb") as fh:
+            fh.write(b"exe")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_removed_flags_are_rejected(self):
+        for argv in (["--out", os.path.join(self.tmp, "dated")],
+                     ["--no-rotate"], ["--staging"],
+                     ["--out", self.root, "--no-rotate"]):
+            with self.subTest(argv=argv):
+                with self.assertRaises(SystemExit) as ctx:
+                    build_kit.main(["--bundle", self.bundle] + argv)
+                self.assertEqual(ctx.exception.code, 2)
+
+    def test_staging_path_is_fixed(self):
+        self.assertEqual(
+            os.path.abspath(build_kit.staging_dir()),
+            os.path.abspath(os.path.join(br.KITS, br.STAGING_NAME)))
+        self.assertEqual(br.STAGING_NAME, ".Auraloom-staging")
+
+    def test_ephemeral_cannot_point_into_repository(self):
+        with self.assertRaises(SystemExit):
+            build_kit.validate_ephemeral(os.path.join(br.REPO, "build-tmp"))
+        allowed = build_kit.validate_ephemeral(
+            os.path.join(tempfile.gettempdir(), "auraloom-ephemeral-test"))
+        self.assertTrue(os.path.isabs(allowed))
+
+    def test_reset_staging_replaces_previous_staging_only(self):
+        staging = os.path.join(self.root, br.STAGING_NAME)
+        os.makedirs(staging)
+        with open(os.path.join(staging, "old.txt"), "w",
+                  encoding="utf-8") as fh:
+            fh.write("old")
+        with mock.patch.object(br, "KITS", self.root):
+            build_kit.reset_staging(staging)
+        self.assertEqual(os.listdir(staging), [])
+
+    def test_standard_build_uses_only_staging_and_rotates(self):
+        calls = {}
+
+        def fake_setup(out):
+            calls["setup"] = out
+            path = os.path.join(out, "Auraloom-Setup.exe")
+            os.makedirs(out, exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(b"setup")
+            return path
+
+        def fake_payload(bundle, out, version, reuse):
+            calls["payload"] = out
+            return {"version": version, "required_space": 1}
+
+        def fake_rotate(root, staging, force=False):
+            calls["rotate"] = (root, staging)
+            return {}
+
+        with mock.patch.object(br, "KITS", self.root), \
+                mock.patch.object(build_kit, "build_setup", fake_setup), \
+                mock.patch.object(build_kit, "build_payload", fake_payload), \
+                mock.patch.object(build_kit, "copy_tester_docs", lambda out: None), \
+                mock.patch.object(build_kit, "write_kit_checksums",
+                                  lambda out, manifest: None), \
+                mock.patch.object(br, "rotate_kit", fake_rotate):
+            rc = build_kit.main(["--bundle", self.bundle])
+
+        self.assertEqual(rc, 0)
+        staging = os.path.join(self.root, br.STAGING_NAME)
+        self.assertEqual(calls["setup"], staging)
+        self.assertEqual(calls["payload"], staging)
+        self.assertEqual(calls["rotate"], (self.root, staging))
+        # Никаких датированных каталогов в корне комплектов.
+        self.assertEqual([n for n in os.listdir(self.root)
+                          if os.path.isdir(os.path.join(self.root, n))],
+                         [br.STAGING_NAME])
 
 
 if __name__ == "__main__":
