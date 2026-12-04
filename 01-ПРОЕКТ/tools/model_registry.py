@@ -509,21 +509,151 @@ def installed(name: str) -> bool:
     return False
 
 
+def _real_size(path: str, seen: set) -> int:
+    """Размер файла с разрешением симлинков и защитой от повторного учёта."""
+    try:
+        real = os.path.realpath(path)
+        st = os.stat(real)  # следует по симлинку
+    except OSError:
+        return 0
+    if not os.path.isfile(real):
+        return 0
+    key = (st.st_dev, st.st_ino) if getattr(st, "st_ino", 0) else real
+    if key in seen:
+        return 0
+    seen.add(key)
+    return int(st.st_size)
+
+
 def disk_size_mb(name: str) -> float:
     """Сколько занимает модель в кэше (МБ).
 
-    Считаем только `blobs`: на Windows HuggingFace раскладывает файлы в
-    snapshots копиями, и обход всего каталога удваивает (а с несколькими
-    ревизиями — утраивает) размер. Объём blobs — это ровно то, что
-    скачано, и с ним сравнивается прогресс загрузки.
+    Учитываем реальные файлы snapshot с разрешением симлинков. HuggingFace
+    может хранить данные в `blobs` и ссылаться на них из `snapshots`; при
+    копировании файлы лежат прямо в snapshot. Один и тот же физический blob
+    не считается дважды.
     """
-    base = os.path.join(hf_hub_dir(), "models--" + name.replace("/", "--"),
-                        "blobs")
+    if os.path.isdir(name):
+        roots = [name]
+    else:
+        base = os.path.join(hf_hub_dir(), "models--" + name.replace("/", "--"))
+        roots = [base]
+    seen: set = set()
     total = 0
-    for root, _dirs, files in os.walk(base):
-        for f in files:
-            try:
-                total += os.path.getsize(os.path.join(root, f))
-            except OSError:
-                pass
+    for root in roots:
+        if not os.path.isdir(root):
+            continue
+        for cur, _dirs, files in os.walk(root):
+            for f in files:
+                total += _real_size(os.path.join(cur, f), seen)
     return round(total / (1024.0 * 1024.0), 1)
+
+
+def is_ascii_path(path: str) -> bool:
+    try:
+        str(path).encode("ascii")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
+def short_path(path: str) -> str | None:
+    """Короткий 8.3-путь Windows (ASCII) для пути с не-ASCII символами."""
+    if os.name != "nt" or not path:
+        return None
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(32768)
+        n = ctypes.windll.kernel32.GetShortPathNameW(str(path), buf, len(buf))
+        if 0 < n < len(buf):
+            short = buf.value
+            if short and os.path.exists(short):
+                return short
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
+def spm_staging_root() -> str:
+    """Безопасный ASCII-каталог для токенизаторов, доступный обычному пользователю."""
+    base = os.environ.get("PUBLIC") or os.path.join(
+        os.path.splitdrive(os.path.expanduser("~"))[0] or "C:", "Users", "Public")
+    root = os.path.join(base, "Auraloom", "spm_cache")
+    os.makedirs(root, exist_ok=True)
+    probe = os.path.join(root, ".write_test")
+    with open(probe, "w", encoding="ascii") as fh:
+        fh.write("ok")
+    os.remove(probe)
+    return root
+
+
+def snapshot_dir(repo: str) -> str | None:
+    """Каталог snapshot модели в кэше HuggingFace."""
+    if not repo or os.path.isdir(repo):
+        return repo if (repo and os.path.isdir(repo)) else None
+    base = os.path.join(hf_hub_dir(), "models--" + repo.replace("/", "--"))
+    snaps = os.path.join(base, "snapshots")
+    if not os.path.isdir(snaps):
+        return None
+    try:
+        revs = sorted(os.listdir(snaps),
+                      key=lambda x: os.path.getmtime(
+                          os.path.join(snaps, x)))
+    except OSError:
+        revs = sorted(os.listdir(snaps))
+    if not revs:
+        return None
+    return os.path.join(snaps, revs[-1])
+
+
+def _stage_tokenizer_files(src: str) -> str | None:
+    """Скопировать только файлы токенизатора в ASCII-каталог."""
+    if not src or not os.path.isdir(src):
+        return None
+    try:
+        root = spm_staging_root()
+    except OSError:
+        return None
+    import hashlib, shutil
+    key = hashlib.sha256(os.path.realpath(src).encode("utf-8",
+                                                     "surrogatepass")).hexdigest()[:20]
+    dest = os.path.join(root, key)
+    os.makedirs(dest, exist_ok=True)
+    tokens = ("tokenizer", "spm", "spiece", "sentencepiece", "vocab",
+              "config", "special_tokens", "merges")
+    copied = 0
+    for name in os.listdir(src):
+        full = os.path.join(src, name)
+        if not os.path.isfile(full):
+            continue
+        low = name.lower()
+        if not any(t in low for t in tokens):
+            continue
+        target = os.path.join(dest, name)
+        try:
+            if not os.path.isfile(target) or os.path.getsize(target) != os.path.getsize(full):
+                shutil.copy2(full, target)
+            copied += 1
+        except OSError:
+            continue
+    return dest if copied else None
+
+
+def spm_loadable_path(path_or_repo: str) -> str:
+    """Путь, который SentencePiece может открыть (ASCII/8.3/staging)."""
+    src = path_or_repo
+    if not os.path.isdir(src):
+        sd = snapshot_dir(src)
+        if sd:
+            src = sd
+    if not src or not os.path.isdir(src):
+        return path_or_repo
+    if is_ascii_path(src):
+        return src
+    sp = short_path(src)
+    if sp:
+        return sp
+    staged = _stage_tokenizer_files(src)
+    if staged:
+        return staged
+    return src

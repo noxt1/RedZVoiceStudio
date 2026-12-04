@@ -2179,3 +2179,21 @@ VAD и обрезки тишины в `live_engine`.
 - **Реальный RU->ES проверен:** `Привет, друг` -> `Hola, amigo.`, `Как дела?` -> `¿Cómo estás?`, `Сегодня хорошая погода` -> `Hoy es un buen tiempo.`, `Мне нужно идти домой` -> `Tengo que irme a casa.`
 - **Сборка RC5.4:** BUILD -> STAGING -> VERIFY -> ROTATE, `CURRENT`=rc5.4, `PREVIOUS`=rc5.3. Передаточный ZIP: `Auraloom-Test-2026.12.04-RC5.4.zip`, SHA-256 `0b626bb625134f74bf294e009f2b7287d56da28a10cdc2fba5b6b17d96d6deed`.
 - Тесты: 629 OK, 1 skip; kit smoke PASS.
+
+## 2026-12-04 (RC5.5: SentencePiece Unicode path, model integrity)
+
+- **D1 SentencePiece и не-ASCII путь.** `model_registry.spm_loadable_path()`
+  переводит путь snapshot в ASCII: сначала 8.3-имя через `GetShortPathNameW`,
+  затем безопасный staging в `%PUBLIC%\Auraloom\spm_cache`. Токенизаторы
+  Marian/mBART/NLLB загружаются через этот путь. Добавлены диагностические
+  reason_code: `spm_path_non_ascii`, `spm_path_short_path_unavailable`,
+  `spm_file_not_found`, `spm_load_failed`.
+- **D2 Проверка целостности.** `disk_size_mb()` учитывает реальные файлы
+  snapshot с разрешением симлинков и не считает один физический blob дважды.
+- **D4 safetensors.** `REQUIRED_FILES["mt"]` больше не требует
+  `pytorch_model.bin`; проверяется любой файл весов `.bin/.safetensors`.
+- **D3 Восстановление кэша.** `download_model.py` поддерживает `--force`;
+  движок запускает принудительную загрузку при повреждённом snapshot.
+- **D5 IPC UTF-8.** Потоки stdin/stdout/stderr переводятся в UTF-8.
+- **D6 Прогресс.** Прогресс загрузки считает файлы snapshot, а не только blobs.
+- Тесты: `tests/test_spm_unicode_path.py`.

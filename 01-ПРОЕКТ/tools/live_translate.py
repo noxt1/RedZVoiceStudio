@@ -1504,7 +1504,7 @@ class Engine:
         # У XTTS — model.pth, у Qwen3-TTS — model.safetensors: проверяем
         # config + любой файл весов ниже, а не конкретное имя.
         "tts": ("config.json",),
-        "mt": ("config.json", "pytorch_model.bin"),
+        "mt": ("config.json",),
     }
     WEIGHT_SUFFIXES = (".pth", ".safetensors", ".bin", ".onnx", ".ct2")
 
@@ -1558,9 +1558,9 @@ class Engine:
                     names.add(name)
         missing = [f for f in self.REQUIRED_FILES.get(kind, ())
                    if f not in names]
-        if kind == "tts" and not any(
+        if kind in ("tts", "mt") and not any(
                 n.endswith(self.WEIGHT_SUFFIXES) for n in names):
-            missing.append("файл весов (.pth/.safetensors)")
+            missing.append("файл весов (.bin/.safetensors)")
         if not mreg.installed(repo):
             # Причина + конкретные недостающие файлы: иначе UI показывал
             # только «неполные файлы», без имён.
@@ -1740,13 +1740,21 @@ class Engine:
         # Начало и конец загрузки отдельным событием: GUI иначе видит только
         # модели по одной и не знает ни общего числа, ни что всё закончилось
         # (между моделями прогресс падал в ноль, а кнопка «Повторить» висела).
-        pending = [r for r in repos if not (mreg and mreg.installed(r))]
+        def _repo_ready(repo: str) -> bool:
+            if not (mreg and mreg.installed(repo)):
+                return False
+            try:
+                return bool(self.verify_repo(repo).get("ok"))
+            except Exception:  # noqa: BLE001
+                return False
+
+        pending = [r for r in repos if not _repo_ready(r)]
         emit({"event": "download_run", "request": request,
               "state": "START", "total": len(pending)})
         outcome = "READY"
         try:
             for repo in repos:
-                if mreg and mreg.installed(repo):
+                if _repo_ready(repo):
                     self._progress_hook_call(
                         {"event": "download", "request": request, "id": repo,
                          "state": "READY", "percent": 100, "label": label})
@@ -1760,7 +1768,8 @@ class Engine:
                           "state": "CANCELLED", "percent": 0,
                           "label": label})
                     return False
-                if not self._download_one(repo, request, label):
+                if not self._download_one(repo, request, label,
+                                          force=not _repo_ready(repo)):
                     outcome = ("CANCELLED"
                                if request in self._download_cancelled
                                else "ERROR")
@@ -1771,7 +1780,8 @@ class Engine:
             emit({"event": "download_run", "request": request,
                   "state": outcome, "total": len(pending)})
 
-    def _download_one(self, repo: str, request: str, label: str) -> bool:
+    def _download_one(self, repo: str, request: str, label: str,
+                      force: bool = False) -> bool:
         """Скачать одну модель. Состояние DOWNLOADING снимается всегда.
 
         Раньше add/discard были не парными: после Cancel или ошибки repo
@@ -1781,12 +1791,12 @@ class Engine:
         self._download_ids = getattr(self, "_download_ids", set())
         self._download_ids.add(repo)
         try:
-            return self._download_one_locked(repo, request, label)
+            return self._download_one_locked(repo, request, label, force=force)
         finally:
             self._download_ids.discard(repo)
 
     def _download_one_locked(self, repo: str, request: str,
-                             label: str) -> bool:
+                             label: str, force: bool = False) -> bool:
         def send(payload):
             emit(payload)
             self._progress_hook_call(payload)
@@ -1821,6 +1831,8 @@ class Engine:
         argv = [sys.executable, script, "--repo", repo]
         if hub:
             argv += ["--cache-dir", hub]
+        if force:
+            argv += ["--force"]
         # Вывод загрузчика идёт в файлы, а не в pipe. Pipe-вариант дважды
         # подводил: незакрытый stderr блокировал ребёнка на 64 КБ полос
         # tqdm, а при запуске движка с pipe-овым stdin/stdout прогресс
@@ -2423,12 +2435,45 @@ class Engine:
                            tokenizer_is_bool=False)
                 raise ChainAlignmentError(
                     f"модель {name}: {_chain_reason([(tok, model)])}")
+            # SentencePiece не умеет открывать файлы по не-ASCII пути
+            # (профиль Windows с кириллицей). Переводим путь в ASCII:
+            # 8.3-имя, иначе безопасный staging-каталог.
             try:
-                tok = AutoTokenizer.from_pretrained(name)
+                if mreg is not None:
+                    src = mreg.snapshot_dir(name)
+                    if src and not mreg.is_ascii_path(src):
+                        sp = mreg.short_path(src)
+                        if sp:
+                            self._diag("MT_LOAD", "RUNNING",
+                                       reason_code="spm_path_short_path_used",
+                                       load_op="tokenizer",
+                                       cache_entry="absent",
+                                       source_path=src, resolved_path=sp)
+                        else:
+                            self._diag("MT_LOAD", "RUNNING",
+                                       reason_code="spm_path_short_path_unavailable",
+                                       load_op="tokenizer",
+                                       cache_entry="absent",
+                                       source_path=src)
+                tok_path = (mreg.spm_loadable_path(name)
+                            if mreg is not None else name)
             except Exception as exc:  # noqa: BLE001
-                self._diag("MT_LOAD", "FAILED", reason_code="tokenizer_load",
+                self._diag("MT_LOAD", "FAILED",
+                           reason_code="spm_path_short_path_unavailable",
                            load_op="tokenizer", cache_entry="absent",
                            error_class=type(exc).__name__, error=str(exc))
+                tok_path = name
+            try:
+                tok = AutoTokenizer.from_pretrained(tok_path)
+            except Exception as exc:  # noqa: BLE001
+                rc = "spm_load_failed"
+                msg = str(exc)
+                if "No such file" in msg or "not found" in msg.lower():
+                    rc = "spm_file_not_found"
+                self._diag("MT_LOAD", "FAILED", reason_code=rc,
+                           load_op="tokenizer", cache_entry="absent",
+                           error_class=type(exc).__name__, error=msg,
+                           tokenizer_path=tok_path)
                 raise ChainAlignmentError(
                     f"токенизатор {name} не загрузился: "
                     f"{type(exc).__name__}") from exc
@@ -4419,6 +4464,12 @@ class Engine:
 
 def main() -> None:
     global LOG_FILE
+
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            pass
 
     engine = Engine()
     reference = ""

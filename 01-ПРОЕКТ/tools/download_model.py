@@ -27,6 +27,12 @@ import sys
 import threading
 import time
 
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+
 # Полосы tqdm пишут десятки килобайт в stderr. Дочерний процесс не должен
 # зависеть от того, читает ли родитель его stderr: прогресс идёт JSON-ом.
 os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
@@ -59,17 +65,30 @@ def _hub_dir(explicit: str) -> str:
 
 
 def _repo_dir(hub: str, repo: str) -> str:
-    return os.path.join(hub, "models--" + repo.replace("/", "--"), "blobs")
+    return os.path.join(hub, "models--" + repo.replace("/", "--"))
+
+
+def _real_size(path: str, seen: set) -> int:
+    try:
+        real = os.path.realpath(path)
+        st = os.stat(real)
+    except OSError:
+        return 0
+    if not os.path.isfile(real):
+        return 0
+    key = (st.st_dev, st.st_ino) if getattr(st, "st_ino", 0) else real
+    if key in seen:
+        return 0
+    seen.add(key)
+    return int(st.st_size)
 
 
 def _dir_mb(path: str) -> float:
+    seen: set = set()
     total = 0
     for root, _dirs, files in os.walk(path):
         for name in files:
-            try:
-                total += os.path.getsize(os.path.join(root, name))
-            except OSError:
-                pass
+            total += _real_size(os.path.join(root, name), seen)
     return total / (1024.0 * 1024.0)
 
 
@@ -93,6 +112,7 @@ def main() -> int:
     ap.add_argument("--repo", required=True)
     ap.add_argument("--revision", default="main")
     ap.add_argument("--cache-dir", default="")
+    ap.add_argument("--force", action="store_true")
     args = ap.parse_args()
     if "XTTS-v2" in args.repo and not release_policy.cpml_accepted(
             os.environ.get("AURALOOM_WORKSPACE")):
@@ -117,7 +137,7 @@ def main() -> int:
         try:
             result["path"] = snapshot_download(
                 args.repo, revision=args.revision, cache_dir=hub,
-                max_workers=4)
+                max_workers=4, force_download=bool(args.force))
         except Exception as exc:  # noqa: BLE001
             result["error"] = f"{type(exc).__name__}: {exc}"
 
