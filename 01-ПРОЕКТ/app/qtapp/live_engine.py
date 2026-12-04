@@ -51,6 +51,10 @@ DETECT_RATIO = 2.5       # речь = в 2,5 раза громче шума ко
 NOISE_HISTORY = 600      # 30 с блоков по 50 мс: 10-й процентиль = шум
 # Сколько ждать перевод после отпускания PTT, прежде чем вернуть русский.
 HOLD_MAX_WAIT = 20.0
+# Сколько GUI ждёт хоть одного события от живого движка, прежде чем
+# записать подозрение на зависание (модели могут грузиться долго, поэтому
+# таймаут не меньше полуминуты).
+HUNG_SECONDS = 45.0
 
 # Сегментация звука собеседника (системный звук через loopback).
 # 0.8 с — «речь закончилась», но реплику в движок ещё не отдаём: на
@@ -276,6 +280,26 @@ class LiveEngine(QObject):
         self._diag_audio_op = ""
         self._diag_audio_done = ""
         self._engine_env: dict = {}
+        # Операция захвата: создаётся на нажатии PTT, чтобы открытие
+        # микрофона и первые кадры попали в тот же op_id, что ASR/MT.
+        self._capture_op = ""
+        self._cap_frames = 0
+        self._cap_rms = 0.0
+        self._cap_peak = 0.0
+        self._cap_opened = False
+        self._cap_rate = 0
+        self._cap_first_frame = False
+        # Мониторинг процесса и IPC: последнее событие и признак зависания.
+        self._last_ipc_ts = 0.0
+        self._last_stage = ""
+        self._hung_reported = False
+        self._process_exit_reported = ""
+        # Какой операции принадлежит стартующее воспроизведение.
+        self._playback_op = ""
+        # Отложенное подтверждение звука через мост: ждём роста
+        # played_frames, а не только приёма в очередь.
+        self._bridge_op = ""
+        self._bridge_frames0 = 0
         self._dropped = 0
         self._cancelled = 0
         # Последние строки таймингов фраз (для отчёта и диагностики).
@@ -975,6 +999,10 @@ class LiveEngine(QObject):
         self._error = error
         self._ready = (state == "READY")
         self._loading = (state == "LOADING")
+        if state in ("LOADING", "READY", "STOPPED"):
+            # Новый запуск/остановка: старые метки завершения не актуальны.
+            self._process_exit_reported = ""
+            self._hung_reported = False
         self.stateChanged.emit(state)
         if error:
             self.errorMessage.emit(error)
@@ -1265,12 +1293,17 @@ class LiveEngine(QObject):
         if self._hold_on:
             return
         if not self._outgoing_on:
+            self._capture_reject("outgoing_disabled",
+                                 "исходящий перевод выключен")
             self.errorMessage.emit("исходящий перевод выключен")
             return
         if self._cont_on:
+            self._capture_reject("continuous_on",
+                                 "непрерывный режим ещё включён")
             self.logLine.emit("сначала выключи непрерывный режим")
             return
         if self._mic_idx is None:
+            self._capture_reject("mic_not_selected", "микрофон не выбран")
             self.errorMessage.emit("выбери микрофон")
             return
         # Микрофон открываем сразу — уровень и запись работают даже пока
@@ -1283,6 +1316,7 @@ class LiveEngine(QObject):
         self._cont_has_speech = False
         self._strong_blocks = 0
         self._noise = ABS_SPEECH * 0.5
+        self._begin_capture("ptt")
         if not self._open_input(self._cont_callback):
             self._hold_on = False
             self._duck(False)
@@ -1303,6 +1337,7 @@ class LiveEngine(QObject):
         # _hold_wait_play и вернёт русский в кабель.
         self._hold_release_at = time.monotonic()
         self._hold_timer.start()
+        self._finish_capture("release")
 
     def _bridge_pending(self) -> bool:
         """Есть ли ещё недозвучавший перевод в мосту."""
@@ -1364,6 +1399,7 @@ class LiveEngine(QObject):
         self._cont_silence = 0.0
         self._cont_has_speech = False
         self._noise = ABS_SPEECH * 0.5
+        self._begin_capture("continuous")
         self.continuousChanged.emit(True)
         if not self._open_input(self._cont_callback):
             self.continuousChanged.emit(False)
@@ -1376,6 +1412,7 @@ class LiveEngine(QObject):
         self.continuousChanged.emit(False)
         self._close_input()
         self._flush_segment()
+        self._finish_capture("continuous_stop")
         self._level_timer.stop()
         # Русский вернёт _update_duck, когда доиграет очередь перевода:
         # включать его сразу поверх последней фразы нельзя.
@@ -1419,6 +1456,66 @@ class LiveEngine(QObject):
                 rates.append(int(rate))
         return rates
 
+    # -- диагностика захвата -------------------------------------------
+    def _capture_diag(self, status: str, reason: str = "", **fields) -> None:
+        try:
+            app_diag.get().record_stage(
+                "AUDIO_CAPTURE", status, op_id=self._capture_op,
+                dir="outgoing", reason_code=reason,
+                frames=int(self._cap_frames),
+                duration_ms=int(self._cap_frames * BLOCK_SEC * 1000),
+                sr=int(self._cap_rate or 0),
+                rms=round(float(self._cap_rms), 6),
+                peak=round(float(self._cap_peak), 6),
+                **fields)
+        except Exception:
+            pass
+
+    def _capture_reject(self, reason: str, message: str) -> None:
+        """PTT не начался: причина должна быть в отчёте, а не только в тосте."""
+        try:
+            op = app_diag.core.new_op_id("outgoing")
+            app_diag.get().record_stage(
+                "AUDIO_CAPTURE", "FAILED", op_id=op, dir="outgoing",
+                reason_code=reason, error=message)
+        except Exception:
+            pass
+
+    def _begin_capture(self, source: str) -> None:
+        """Новая операция на нажатии PTT — до открытия микрофона."""
+        self._cap_frames = 0
+        self._cap_rms = 0.0
+        self._cap_peak = 0.0
+        self._cap_opened = False
+        self._cap_rate = 0
+        self._cap_first_frame = False
+        try:
+            self._capture_op = app_diag.core.new_op_id("outgoing")
+        except Exception:
+            self._capture_op = ""
+        self._capture_diag("RUNNING", f"{source}_press", gate="open")
+
+    def _finish_capture(self, source: str) -> None:
+        """Завершить операцию захвата, если фраза не дошла до ASR."""
+        if not self._capture_op:
+            return
+        if not self._cap_opened:
+            self._capture_diag("FAILED", "audio_input_open_failed",
+                               source=source)
+        elif self._cap_frames <= 0:
+            # Поток открыт, но PortAudio не прислал ни одного кадра.
+            self._capture_diag("FAILED", "audio_capture_no_data",
+                               source=source)
+        elif not self._cap_first_frame:
+            self._capture_diag("FAILED", "audio_capture_no_data",
+                               source=source)
+        else:
+            # Кадры были, но сегмент отброшен VAD: это не ошибка движка,
+            # но операция не дошла до ASR и должна быть видна в отчёте.
+            self._capture_diag("SKIPPED", "audio_capture_empty",
+                               source=source)
+        self._capture_op = ""
+
     def _open_input(self, callback) -> bool:
         """Открыть InputStream на поддерживаемой частоте.
 
@@ -1460,9 +1557,18 @@ class LiveEngine(QObject):
                 f"микрофон «{name}» не открывается: {detail}")
             self.logLine.emit(
                 f"PTT: не удалось открыть «{name}» ни на одной частоте")
+            self._capture_diag("FAILED", "audio_input_open_failed",
+                               mic=str(name), detail=str(detail),
+                               error=f"микрофон «{name}» не открывается: "
+                                     f"{detail}")
+            self._capture_op = ""
             return False
         self._stream = stream
         self._cap_sr = rate
+        self._cap_opened = True
+        self._cap_rate = rate
+        self._capture_diag("RUNNING", "audio_input_open",
+                           channels=1)
         if rate != SR_REC:
             self.logLine.emit(
                 f"микрофон открыт на {rate} Гц вместо {SR_REC} Гц "
@@ -1498,6 +1604,16 @@ class LiveEngine(QObject):
         except Exception:
             return
         rms = float(np.sqrt((block.astype(np.float64) ** 2).mean()))
+        self._cap_frames += int(frames)
+        self._cap_rms = max(self._cap_rms, rms)
+        try:
+            self._cap_peak = max(self._cap_peak, float(np.abs(block).max()))
+        except Exception:
+            pass
+        if not self._cap_first_frame:
+            self._cap_first_frame = True
+            self._capture_diag("RUNNING", "first_audio_frame",
+                               channels=1 if block.ndim == 1 else 0)
         # уровень для индикатора: логарифмическая шкала (-55 дБ…0 дБ),
         # чтобы полоска была живой и на тихом микрофоне
         db = 20.0 * float(np.log10(max(rms, 1e-6)))
@@ -1547,12 +1663,15 @@ class LiveEngine(QObject):
         # 2 блока (100 мс) выше порога — минимум, чтобы считать это речью;
         # раньше требовалось 3 блока выше thr*1.5, и тихая речь отсекалась.
         if strong < 2:
+            self._diag_stage(np.concatenate(buf), np.concatenate(buf), None,
+                             dropped=True)
             return
         raw = np.concatenate(buf)
         audio = self._trim_silence(raw)
         cap_sr = int(getattr(self, "_cap_sr", SR_REC) or SR_REC)
         dur = len(audio) / cap_sr
         if dur < MIN_SPEECH:
+            self._diag_stage(raw, audio, None, dropped=True)
             return
         # Было `seg_rms < floor * 2.2`: абсолютный уровень шума комнаты
         # отбрасывал ТИХУЮ речь ещё до нормализации в движке. Теперь решает
@@ -1565,6 +1684,31 @@ class LiveEngine(QObject):
         # но заметно снижает ложные фразы на фоновом телевизоре/вентиляторе.
         audio = self._denoise(audio)
         self._diag_stage(raw, audio, None)
+        op_id = self._capture_op
+        capture = {"frames": int(self._cap_frames),
+                   "rms": round(float(self._cap_rms), 6),
+                   "peak": round(float(self._cap_peak), 6)}
+        if op_id:
+            # Фраза дошла до ASR: фиксируем завершение захвата.
+            self._capture_diag("SUCCESS", "audio_capture_ok",
+                               speech_s=round(float(dur), 3))
+            self._capture_op = ""
+            if self._cont_on:
+                # Непрерывный режим: следующая фраза — новая операция.
+                self._begin_capture("continuous")
+        tr = self._translator
+        if tr is not None and not getattr(tr, "ready", False):
+            # Фраза записана, но движок ещё не готов: не теряем это молча.
+            try:
+                app_diag.get().record_stage(
+                    "ASR", "SKIPPED", op_id=op_id or self._capture_op,
+                    dir="outgoing", reason_code="engine_not_ready",
+                    error="фраза записана, но модели ещё не загружены")
+            except Exception:
+                pass
+            return
+        self._send_op = op_id
+        self._send_capture = capture
         self._queue_translate(audio, cap_sr)
 
     @staticmethod
@@ -1684,15 +1828,24 @@ class LiveEngine(QObject):
     # ОТПРАВКА НА ПЕРЕВОД
     # ==================================================================
     def _queue_translate(self, pcm: np.ndarray, sr: int) -> None:
+        """Поставить фразу в очередь.
+
+        op_id и метрики захвата передаются через поля экземпляра, чтобы не
+        менять сигнатуру: тесты и старые заглушки патчат метод с (pcm, sr).
+        """
         if self._translator is None or not self._translator.ready:
             return
+        op_id = str(getattr(self, "_send_op", "") or "")
+        capture = dict(getattr(self, "_send_capture", {}) or {})
+        self._send_op = ""
+        self._send_capture = {}
         with self._queue_lock:
             # Очередь исходящего ограничена: при перегрузке теряем САМУЮ
             # старую фразу, а не копим задержку до неприемлемой.
             if len(self._queue) >= 3:
                 self._queue.pop(0)
                 self._dropped += 1
-            self._queue.append((pcm, sr))
+            self._queue.append((pcm, sr, op_id, capture))
         self._pump_queue()
 
     def _pump_queue(self) -> None:
@@ -1702,8 +1855,9 @@ class LiveEngine(QObject):
         with self._queue_lock:
             if not self._queue:
                 return
-            pcm, sr = self._queue.pop(0)
-        if t.translate_pcm(pcm, sr, self._noise):
+            pcm, sr, op_id, capture = self._queue.pop(0)
+        if t.translate_pcm(pcm, sr, self._noise, op_id=op_id,
+                           capture=capture):
             self._set_busy(True)
             self.capturedAudio.emit(len(pcm) / sr)
 
@@ -1747,21 +1901,30 @@ class LiveEngine(QObject):
         x_out = np.linspace(0, len(data) - 1, n_out)
         return np.interp(x_out, x_in, data).astype(np.float32)
 
-    def _diag_audio_ok(self, route: str) -> None:
-        """Отметить фактическую передачу звука в маршрут (один раз на фразу)."""
-        op = self._diag_audio_op
-        if not op or self._diag_audio_done == op:
+    def _diag_audio(self, status: str, reason: str, route: str,
+                    op: str = "") -> None:
+        op = op or self._diag_audio_op
+        if not op:
             return
-        self._diag_audio_done = op
         try:
             app_diag.get().record_stage(
-                "AUDIO_OUTPUT", "SUCCESS", op_id=op, route=route)
+                "AUDIO_OUTPUT", status, op_id=op, route=route,
+                reason_code=reason)
         except Exception:
             pass
 
-    def _emit_audio(self, pcm: np.ndarray) -> None:
+    def _diag_audio_ok(self, route: str, op: str = "") -> None:
+        """Успех вывода — только когда звук реально пошёл (не при приёме)."""
+        op = op or self._diag_audio_op
+        if not op or self._diag_audio_done == op:
+            return
+        self._diag_audio_done = op
+        self._diag_audio("SUCCESS", f"{route}_started", route, op)
+
+    def _emit_audio(self, pcm: np.ndarray, op_id: str = "") -> None:
         if pcm is None or len(pcm) == 0:
             return
+        op = op_id or self._diag_audio_op
         bridge = self.bridge
         if bridge is not None and getattr(bridge, "running", False):
             try:
@@ -1772,7 +1935,14 @@ class LiveEngine(QObject):
                 # поэтому ползунок наушников ничего не менял.
                 bridge.set_gains(phrase_gain=self._volume)
                 if bridge.push_pcm(pcm, lc.SR_TTS):
-                    self._diag_audio_ok("bridge")
+                    # Приём в очередь моста — ещё не воспроизведение.
+                    self._diag_audio("RUNNING", "queued", "bridge", op)
+                    self._bridge_op = op
+                    try:
+                        self._bridge_frames0 = int(
+                            bridge.status().get("played_frames") or 0)
+                    except Exception:
+                        self._bridge_frames0 = 0
                     return
             except Exception as exc:  # noqa: BLE001
                 if self._bridge_note != str(exc):
@@ -1790,7 +1960,8 @@ class LiveEngine(QObject):
         with self._play_lock:
             sr = self._play_sr or lc.SR_TTS
             self._play_queue.append(self._resample(pcm, lc.SR_TTS, sr))
-        self._diag_audio_ok("playback")
+            self._playback_op = op
+        self._diag_audio("RUNNING", "queued", "playback", op)
         self._ensure_playback()
 
     # Частоты, которые пробуем открыть на выходе по очереди. 24 кГц нет у
@@ -1847,6 +2018,9 @@ class LiveEngine(QObject):
         if note != self._play_note:
             self._play_note = note
             self._log_play("воспроизведение — " + note)
+        # Поток действительно запущен: только теперь AUDIO_OUTPUT успешен.
+        self._diag_audio_ok("playback", self._playback_op)
+        self._playback_op = ""
         threading.Thread(target=self._drain_play, daemon=True).start()
 
     def _play_callback(self, outdata, frames, time_info, status) -> None:
@@ -2302,7 +2476,7 @@ class LiveEngine(QObject):
     # ==================================================================
     # ВХОДЯЩАЯ ОЗВУЧКА
     # ==================================================================
-    def _speak_incoming(self, text: str) -> None:
+    def _speak_incoming(self, text: str, op_id: str = "") -> None:
         """Русский текст перевода собеседника -> синтез -> наушники."""
         tr = self._translator
         text = (text or "").strip()
@@ -2312,7 +2486,8 @@ class LiveEngine(QObject):
         seq = self._incoming_seq
         self._set_incoming_active(True)
         try:
-            ok = tr.incoming_speak(text, seq, lang=self._incoming_lang)
+            ok = tr.incoming_speak(text, seq, lang=self._incoming_lang,
+                                   op_id=op_id)
         except Exception as exc:
             self.errorMessage.emit(f"входящая озвучка не запустилась: {exc}")
             self._set_incoming_active(False)
@@ -2488,7 +2663,32 @@ class LiveEngine(QObject):
     # ==================================================================
     # СОБЫТИЯ ОТ ДВИЖКА
     # ==================================================================
+    def processSnapshot(self) -> dict:
+        """Снимок процесса движка для отчёта (без PID)."""
+        t = self._translator
+        info = {}
+        try:
+            info = t.process_info() if t is not None else {}
+        except Exception:
+            info = {}
+        state = "STOPPED" if self._state in ("STOPPED", "STOPPING") else (
+            "CRASHED" if info.get("state") == "EXITED"
+            and info.get("exit_code") not in (None, 0) else
+            ("EXITED" if info.get("state") == "EXITED" else
+             ("RUNNING" if info.get("alive") else "UNKNOWN")))
+        return {"state": state, "exit_code": info.get("exit_code"),
+                "last_heartbeat": info.get("last_heartbeat"),
+                "protocol": info.get("protocol") or self._metrics.get(
+                    "protocol"),
+                "engine_run_id": str(getattr(t, "engine_run_id", ""))}
+
     def _on_event(self, kind: str, data) -> None:
+        # Любое событие — признак жизни IPC (heartbeat отдельно ниже).
+        try:
+            self._last_ipc_ts = time.time()
+            self._hung_reported = False
+        except Exception:
+            pass
         if kind == "boot":
             proto = data.get("protocol")
             try:
@@ -2521,6 +2721,48 @@ class LiveEngine(QObject):
                 self._flush_setup_download()
         elif kind == "diag":
             app_diag.get().record(data)
+            try:
+                self._last_ipc_ts = time.time()
+                if data.get("stage"):
+                    self._last_stage = str(data.get("stage"))
+            except Exception:
+                pass
+        elif kind == "heartbeat":
+            self._last_ipc_ts = time.time()
+            self._hung_reported = False
+            try:
+                self._metrics["heartbeat"] = round(
+                    time.time() - float(data.get("ts") or time.time()), 1)
+            except Exception:
+                pass
+        elif kind == "operation_error":
+            # Одна фраза не удалась, но процесс и модели живы.
+            message = str(data.get("message") or "операция не удалась")
+            self._set_busy(False)
+            self._pump_queue()
+            self.errorMessage.emit(message)
+            try:
+                app_diag.get().record_stage(
+                    "IPC", "FAILED", reason_code="operation_failed",
+                    op_id=str(data.get("op_id") or ""),
+                    error_class=str(data.get("error_class") or ""),
+                    error=message,
+                    traceback=str(data.get("traceback") or ""))
+            except Exception:
+                pass
+        elif kind == "process_exit":
+            code = data.get("exit_code")
+            self._process_exit_reported = str(code)
+            self._set_busy(False)
+            try:
+                app_diag.get().record_stage(
+                    "IPC", "FAILED", reason_code="process_exited",
+                    exit_code=code)
+            except Exception:
+                pass
+            self._set_state(
+                "ERROR", f"движок завершился (код {code})")
+            self._last_ipc_ts = time.time()
         elif kind == "peer_skip":
             counts = data.get("counts") or {}
             try:
@@ -2559,9 +2801,11 @@ class LiveEngine(QObject):
                 pass
         elif kind == "chunk":
             try:
-                self._diag_audio_op = str(data.get("op_id") or "")
+                op = str(data.get("op_id") or "")
+                if op:
+                    self._diag_audio_op = op
                 pcm = lc.pcm_to_float16(base64.b64decode(data["pcm"]))
-                self._emit_audio(pcm)
+                self._emit_audio(pcm, op)
             except Exception:
                 pass
         elif kind == "done":
@@ -2596,7 +2840,7 @@ class LiveEngine(QObject):
                     f"но не переведена")
                 return
             if ru and self._incoming_enabled():
-                self._speak_incoming(ru)
+                self._speak_incoming(ru, str(data.get("op_id") or ""))
         elif kind == "incoming_chunk":
             # generation guard: старый синтез не должен попасть в новую
             # реплику (например, после смены языка или остановки)
@@ -3122,3 +3366,56 @@ class LiveEngine(QObject):
                 self._translator.poll()
             except Exception:
                 pass
+            self._monitor_engine()
+
+    def _monitor_engine(self) -> None:
+        """Процесс, heartbeat и подтверждение звука — раз в 100 мс."""
+        t = self._translator
+        if t is None:
+            return
+        try:
+            info = t.process_info()
+        except Exception:
+            return
+        # Процесс завершился, но событие process_exit не пришло (нет строки
+        # EOF или процесс убит извне) — фиксируем сами.
+        if (not info.get("alive") and info.get("state") == "EXITED"
+                and self._state not in ("STOPPED", "STOPPING", "ERROR")
+                and str(info.get("exit_code")) != self._process_exit_reported):
+            code = info.get("exit_code")
+            self._process_exit_reported = str(code)
+            try:
+                app_diag.get().record_stage(
+                    "IPC", "FAILED", reason_code="process_exited",
+                    exit_code=code)
+            except Exception:
+                pass
+            self._set_state("ERROR", f"движок завершился (код {code})")
+        # Жив, но события не приходят дольше таймаута: фиксируем зависание,
+        # не убивая процесс и не подменяя причину.
+        if (info.get("alive") and self._busy
+                and not self._hung_reported
+                and self._last_ipc_ts
+                and time.time() - self._last_ipc_ts > HUNG_SECONDS):
+            self._hung_reported = True
+            try:
+                app_diag.get().record_stage(
+                    "IPC", "FAILED", reason_code="engine_hung",
+                    stage=self._last_stage,
+                    silent_ms=int((time.time() - self._last_ipc_ts) * 1000))
+            except Exception:
+                pass
+            self.logLine.emit(
+                "движок не отвечает дольше "
+                f"{int(HUNG_SECONDS)} с — смотрите диагностику")
+        # Звук через мост: успех только после реально проигранных сэмплов.
+        if self._bridge_op:
+            try:
+                bridge = self.bridge
+                frames = (int(bridge.status().get("played_frames") or 0)
+                          if bridge is not None else 0)
+            except Exception:
+                frames = 0
+            if frames > self._bridge_frames0:
+                self._diag_audio_ok("bridge", self._bridge_op)
+                self._bridge_op = ""

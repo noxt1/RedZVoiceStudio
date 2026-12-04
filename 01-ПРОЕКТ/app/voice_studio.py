@@ -2485,6 +2485,26 @@ def main() -> None:
                 fh.write(f"ошибка обновления инструментов: {exc}\n")
         except Exception:
             pass
+    # Служебная проверка собранного EXE: собрать диагностический ZIP без
+    # GUI и выйти. Нужна, чтобы проверять экспорт в поставке, где нельзя
+    # нажать кнопку автоматически; пользовательский запуск не меняется.
+    for arg in sys.argv:
+        if arg.startswith("--selftest-report="):
+            path = arg.split("=", 1)[1]
+            try:
+                import json
+                import diagnostics as _diag
+                _diag.get().record_stage("IPC", "SUCCESS",
+                                         reason_code="selftest")
+                _diag.get().build(path)
+                print(json.dumps({"ok": True, "report": path},
+                                 ensure_ascii=True), flush=True)
+            except Exception as exc:  # noqa: BLE001
+                print(json.dumps({"ok": False,
+                                  "error": f"{type(exc).__name__}: {exc}"},
+                                 ensure_ascii=True), flush=True)
+                raise SystemExit(2)
+            return
     # два экземпляра делят рабочую папку -> PermissionError и порча файлов
     if not sp.single_instance_lock():
         try:

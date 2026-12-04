@@ -58,6 +58,9 @@ class AppState(QObject):
     profilesChanged = Signal()                # профили голоса / активный профиль
     phrasesChanged = Signal()                 # свои фразы добавлены/удалены
     reportChanged = Signal()                  # отчёт для поддержки собран
+    # Результат сборки из рабочего потока: (путь, ошибка). Сигнал, а не
+    # прямая запись свойств — QML-свойства обновляются только в GUI-потоке.
+    reportDone = Signal(str, str)
     micLevelChanged = Signal()                # уровень микрофона в мастере
 
     def __init__(self, parent=None) -> None:
@@ -73,6 +76,7 @@ class AppState(QObject):
         self._report_status = ""
         self._report_summary = ""
         self._include_device_names = False
+        self.reportDone.connect(self._apply_report_result)
 
         # --- GPU / VRAM (карточка на главной) ---
         self._vram_used = 0
@@ -1173,16 +1177,26 @@ class AppState(QObject):
             "Auraloom-Diagnostic-" + time.strftime("%Y%m%d-%H%M%S") + ".zip")
         path = default
         try:
+            os.makedirs(os.path.dirname(default), exist_ok=True)
+        except Exception:
+            pass
+        try:
             from PySide6.QtWidgets import QApplication, QFileDialog
             if QApplication.instance() is not None:
                 chosen, _ = QFileDialog.getSaveFileName(
                     None, "Сохранить диагностический отчёт", default,
                     "ZIP (*.zip)")
                 if not chosen:
+                    # Отмена — штатный исход, а не ошибка приложения.
+                    self._report_status = "экспорт отменён"
+                    self.reportChanged.emit()
                     return
                 path = chosen if chosen.lower().endswith(".zip") \
                     else chosen + ".zip"
-        except Exception:
+        except Exception as exc:  # noqa: BLE001
+            # Диалог — не причина закрывать приложение: пишем в отчёт
+            # и собираем в штатный путь workspace.
+            self._report_status = f"диалог не открылся: {exc}"
             path = default
         self._start_report(path)
 
@@ -1200,18 +1214,44 @@ class AppState(QObject):
         config = self._diag_config()
         include = self._include_device_names
         diag = app_diag.get()
+        process = self._process_snapshot()
 
         def worker() -> None:
             try:
                 diag.build(path, include_device_names=include,
-                           config=config)
-                self._report_path = path
-                self._report_status = "готово: " + os.path.basename(path)
+                           config=config, process=process)
+                self.reportDone.emit(path, "")
             except Exception as exc:  # noqa: BLE001
-                self._report_status = f"не собрался: {exc}"
-            self.reportChanged.emit()
+                self.reportDone.emit("", f"{type(exc).__name__}: {exc}")
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def _process_snapshot(self) -> dict:
+        eng = getattr(self, "_live_engine", None)
+        try:
+            if eng is not None:
+                return dict(eng.processSnapshot())
+        except Exception:
+            pass
+        return {"state": "UNKNOWN"}
+
+    @Slot(str, str)
+    def _apply_report_result(self, path: str, error: str) -> None:
+        """Обновить UI после сборки — всегда в GUI-потоке."""
+        try:
+            if error:
+                self._report_status = f"не собрался: {error}"
+                app_diag.get().record_stage(
+                    "IPC", "FAILED", reason_code="export_failed",
+                    error=error)
+            elif path:
+                self._report_path = path
+                self._report_status = "готово: " + os.path.basename(path)
+                app_diag.get().record_stage(
+                    "IPC", "SUCCESS", reason_code="export_ok",
+                    path_len=len(path))
+        finally:
+            self.reportChanged.emit()
 
     @Slot()
     def openReportsFolder(self) -> None:

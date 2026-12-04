@@ -124,6 +124,9 @@ class MicBridge:
         # сколько чанков перевода потеряно из-за переполнения очереди
         self.stream_dropped = 0
         self.stream_dropped_samples = 0
+        # Сколько сэмплов перевода реально ушло в выходной поток. По этому
+        # счётчику видно, что звук начал играть, а не только лёг в очередь.
+        self.played_frames = 0
         self._phrase: np.ndarray | None = None
         self._phrase_pos = 0
         # Потоковое аудио (живой перевод): очередь чанков без maxlen —
@@ -197,6 +200,7 @@ class MicBridge:
                     self._stream_q.popleft()
                     continue
                 stream_part[pos:pos + take] = head[:take]
+                self.played_frames += take
                 self._stream_len = max(0, self._stream_len - take)
                 if take < len(head):
                     self._stream_q[0] = head[take:]
@@ -598,6 +602,7 @@ class MicBridge:
     def status(self) -> dict:
         return {"running": self.running, "mic_peak": self.mic_peak,
                 "out_peak": self.peak_out, "sr": self.sr,
+                "played_frames": int(getattr(self, "played_frames", 0)),
                 "monitor": self.monitor_device,
                 "monitor_name": self.monitor_device_name,
                 "monitor_sr": self._mon_sr,

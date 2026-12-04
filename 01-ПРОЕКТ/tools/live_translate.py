@@ -980,6 +980,8 @@ class Engine:
         # Очередь входящего синтеза: голос один (XTTS), поэтому фразы
         # озвучиваются строго по очереди, а не параллельными потоками.
         self._incoming_jobs: list[tuple] = []
+        self._incoming_ops: dict[int, str] = {}
+        self._incoming_cur_op = ""
         self._incoming_jobs_lock = threading.Lock()
         self._incoming_worker_on = False
         # Язык чужой речи: "auto" (определяем сами) или es/en/it/ru
@@ -1054,10 +1056,16 @@ class Engine:
         if not hasattr(self, "_diag_chain_attempts"):
             self._diag_chain_attempts = {}
 
-    def _diag_begin(self, direction: str = "outgoing") -> str:
-        """Начать операцию (фразу): у неё будет один op_id до конца."""
+    def _diag_begin(self, direction: str = "outgoing",
+                    op_id: str | None = None) -> str:
+        """Начать операцию (фразу): у неё будет один op_id до конца.
+
+        GUI создаёт op_id в момент нажатия PTT и передаёт его сюда, поэтому
+        захват и открытие микрофона попадают в ту же операцию, что ASR/MT.
+        """
         self._diag_ensure()
-        op = diag.new_op_id(direction) if diag is not None else ""
+        op = str(op_id or "") or (
+            diag.new_op_id(direction) if diag is not None else "")
         self._diag_local.ctx = {"op_id": op, "dir": direction}
         return op
 
@@ -2909,25 +2917,50 @@ class Engine:
             "failed_indices": [], "reason": reason}
 
     def process_outgoing(self, pcm: bytes, sr: int, floor: float = 0.0,
-                         seq: int = 0) -> None:
+                         seq: int = 0, op_id: str | None = None,
+                         capture: dict | None = None) -> None:
         """Одна исходящая фраза целиком: аудио → ASR → MT → TTS.
 
         Все этапы пишутся в диагностику с одним op_id, чтобы в отчёте
-        было видно, где именно фраза остановилась и почему.
+        было видно, где именно фраза остановилась и почему. Ошибка фразы
+        не роняет IPC-цикл и не объявляет весь движок неисправным.
         """
-        self._diag_begin("outgoing")
+        self._diag_begin("outgoing", op_id)
         try:
-            self._process_outgoing_inner(pcm, sr, floor, seq)
+            self._process_outgoing_inner(pcm, sr, floor, seq, capture)
+        except Exception as exc:  # noqa: BLE001
+            fields = (diag.error_fields(exc) if diag is not None else {})
+            log(f"[engine] операция не удалась: {type(exc).__name__}: {exc}")
+            self._diag("IPC", "FAILED", reason_code="operation_failed",
+                       **fields)
+            emit({"event": "operation_error",
+                  "op_id": self._diag_current_op(),
+                  "message": str(fields.get("error") or exc),
+                  "error_class": str(fields.get("error_class") or ""),
+                  "traceback": str(fields.get("traceback") or ""),
+                  "seq": seq})
+            # Снять занятость и вернуть UI в рабочее состояние.
+            emit({"event": "done", "seq": seq, "failed": True})
         finally:
             self._diag_finish()
 
+    def _diag_current_op(self) -> str:
+        try:
+            return str((getattr(self._diag_local, "ctx", {}) or {}).get(
+                "op_id") or "")
+        except Exception:
+            return ""
+
     def _process_outgoing_inner(self, pcm: bytes, sr: int, floor: float,
-                                seq: int) -> None:
+                                seq: int, capture: dict | None = None) -> None:
         sid = f"{int(time.time() * 1000) % 1000000:06d}"
         duration_ms = int(len(pcm) / 2.0 / max(1, sr) * 1000)
+        extra = dict(capture or {})
+        extra.pop("op_id", None)
         self._diag("AUDIO_CAPTURE", "SUCCESS", sr=sr, bytes=len(pcm),
                    duration_ms=duration_ms,
-                   device=str(getattr(self, "in_device", "") or ""))
+                   device=str(getattr(self, "in_device", "") or ""),
+                   **extra)
         self._out_t0 = time.time()
         self._out_first_sent = False
         self._diag("ASR", "RUNNING")
@@ -3369,6 +3402,19 @@ class Engine:
         """
         if not pcm_bytes:
             return False
+        # Входящая операция начинается с первого куска речи собеседника,
+        # а не после ASR: тогда в отчёте видно и захват, и распознавание.
+        if not partial and not getattr(self, "_peer_parts", None):
+            try:
+                self._peer_op = (diag.new_op_id("incoming")
+                                 if diag is not None else "")
+                self._diag("AUDIO_CAPTURE", "SUCCESS", op_id=self._peer_op,
+                           dir="incoming", sr=sr,
+                           bytes=len(pcm_bytes),
+                           duration_ms=int(len(pcm_bytes) / 2.0
+                                           / max(1, sr) * 1000))
+            except Exception:
+                self._peer_op = ""
         item = (pcm_bytes, sr, bool(partial), bool(last),
                 None if phrase is None else int(phrase), time.time())
         try:
@@ -3471,10 +3517,11 @@ class Engine:
                         self._peer_skip(self._asr_skip or "empty",
                                         f"{len(pcm) / (2 * max(1, sr)):.1f} с")
                     continue
-                # Входящая фраза получает свой op_id: события ASR/MT
-                # связаны с ней, даже если TTS идёт в другом потоке.
-                incoming_op = (diag.new_op_id("incoming")
-                               if diag is not None else "")
+                # Входящая фраза получает op_id ещё на захвате loopback:
+                # ASR/MT/TTS остаются в одной операции.
+                incoming_op = (getattr(self, "_peer_op", "")
+                               or (diag.new_op_id("incoming")
+                                   if diag is not None else ""))
                 self._diag("ASR", "SUCCESS", op_id=incoming_op,
                            dir="incoming", duration_ms=asr_ms,
                            chars=len(text))
@@ -3560,9 +3607,11 @@ class Engine:
                       "translation": ru, "target": target,
                       "lang": lang, "asr_ms": asr_ms, "mt_ms": mt_ms,
                       "total_ms": int((time.time() - t0) * 1000),
+                      "op_id": incoming_op,
                       "queue": self._peer_q.qsize(),
                       "dropped": self.dropped,
                       "cancelled": self.cancelled})
+                self._peer_op = ""
             except Exception as exc:  # noqa: BLE001
                 log(f"[engine] перехват не удался: {type(exc).__name__}: {exc}")
 
@@ -4097,7 +4146,8 @@ class Engine:
 
     def speak_incoming(self, text: str, seq: int = 0,
                        voice_profile: str | None = None,
-                       lang: str | None = None) -> None:
+                       lang: str | None = None,
+                       op_id: str = "") -> None:
         """Синтезировать входящий перевод на языке incoming_lang.
 
         Выдаёт чанки через incoming_chunk события — GUI направляет их
@@ -4120,7 +4170,8 @@ class Engine:
             if len(self._incoming_jobs) >= 3:
                 # Отстали больше чем на три фразы — склеиваем последние
                 # две, но только если они на одном языке.
-                prev_text, prev_seq, prev_prof, prev_lang = self._incoming_jobs.pop()
+                prev_text, prev_seq, prev_prof, prev_lang = \
+                    self._incoming_jobs.pop()
                 if prev_lang == lang:
                     text = prev_text + " " + text.strip()
                     seq = prev_seq
@@ -4128,6 +4179,7 @@ class Engine:
                 else:
                     self._incoming_jobs.insert(0, (prev_text, prev_seq,
                                                    prev_prof, prev_lang))
+            self._incoming_ops[int(seq)] = str(op_id or "")
             self._incoming_jobs.append((text, seq, voice_profile, lang))
             if self._incoming_worker_on:
                 return
@@ -4142,7 +4194,9 @@ class Engine:
                     self._incoming_worker_on = False
                     return
                 text, seq, voice_profile, lang = self._incoming_jobs.pop(0)
+                op_id = self._incoming_ops.pop(int(seq), "")
             try:
+                self._incoming_cur_op = op_id
                 self._synthesize_incoming(text, seq, voice_profile, lang)
             except Exception as exc:  # noqa: BLE001
                 log(f"[engine] входящая озвучка: {type(exc).__name__}: {exc}")
@@ -4151,6 +4205,7 @@ class Engine:
     def _synthesize_incoming(self, text: str, seq: int,
                              voice_profile: str | None = None,
                              lang: str = "ru") -> None:
+        op_id = str(getattr(self, "_incoming_cur_op", "") or "")
         """Выполнить синтез текста входящего перевода на языке lang.
 
         Использует тот же экземпляр XTTS, что и исходящий перевод.
@@ -4186,6 +4241,9 @@ class Engine:
         gen = self.gen
         first_ms = None
         info = self._take_phrase_timing(text)
+        self._diag("TTS_SYNTHESIS", "RUNNING", op_id=op_id,
+                   dir="incoming", engine=self.tts_engine,
+                   chars=len(text))
         try:
             import torch
             # ВАРИАТИВНЫЙ seed: с фиксированным 1234 каждая фраза звучала
@@ -4212,8 +4270,15 @@ class Engine:
                               "cancelled": self.cancelled})
                     self._emit_incoming_chunk(part, seq)
         except Exception as exc:  # noqa: BLE001
+            fields = (diag.error_fields(exc) if diag is not None else {})
             log(f"[engine] синтез входящего не удался: "
                 f"{type(exc).__name__}: {exc}")
+            self._diag("TTS_SYNTHESIS", "FAILED", op_id=op_id,
+                       dir="incoming", reason_code="tts_error", **fields)
+        else:
+            self._diag("TTS_SYNTHESIS", "SUCCESS", op_id=op_id,
+                       dir="incoming",
+                       duration_ms=int((time.time() - t0) * 1000))
         tts_ms = int((time.time() - t0) * 1000)
         total_ms = tts_ms
         if info.get("arrival"):
@@ -4265,6 +4330,21 @@ def main() -> None:
           "pid": os.getpid(), "run_id": _diag_run_id(),
           "schema": getattr(diag, "SCHEMA_VERSION", 0),
           "env": boot_env})
+
+    # Heartbeat: если IPC-цикл занят долгим инференсом, GUI всё равно
+    # знает, что процесс жив. Без него «долго» неотличимо от «завис».
+    _heartbeat_stop = threading.Event()
+
+    def _heartbeat_loop() -> None:
+        while not _heartbeat_stop.wait(5.0):
+            try:
+                emit({"event": "heartbeat", "ts": time.time(),
+                      "pid": os.getpid(), "run_id": _diag_run_id(),
+                      "protocol": PROTOCOL_VERSION})
+            except Exception:
+                return
+
+    threading.Thread(target=_heartbeat_loop, daemon=True).start()
 
     def refresh_catalog_job() -> None:
         """Обновить каталог HuggingFace в фоне (сеть, без блокировки IPC)."""
@@ -4452,16 +4532,20 @@ def main() -> None:
                 log(f"[engine] живость: {engine.liveliness}")
             elif cmd == "translate":
                 # аудио -> ASR (RU) -> перевод (ES) -> TTS (ES);
-                # вся фраза — одна диагностическая операция (op_id).
+                # вся фраза — одна диагностическая операция (op_id),
+                # созданная в GUI при нажатии PTT.
                 pcm = base64.b64decode(msg.get("pcm", ""))
                 engine.process_outgoing(
                     pcm, int(msg.get("sr", SR_ASR)),
-                    float(msg.get("floor", 0.0)), msg.get("seq", 0))
+                    float(msg.get("floor", 0.0)), msg.get("seq", 0),
+                    op_id=str(msg.get("op_id") or "") or None,
+                    capture=msg.get("capture") or {})
             elif cmd == "incoming_speak":
                 # Входящий перевод: синтез на выбранном языке в наушники.
                 engine.speak_incoming(msg.get("text", ""), msg.get("seq", 0),
                                       msg.get("voice_profile"),
-                                      msg.get("lang"))
+                                      msg.get("lang"),
+                                      str(msg.get("op_id") or ""))
             elif cmd == "quit":
                 break
             elif cmd == "unload":
@@ -4479,6 +4563,7 @@ def main() -> None:
             emit({"event": "error", "message": f"{type(exc).__name__}: {exc}",
                   "traceback": traceback.format_exc()})
             log(traceback.format_exc())
+    _heartbeat_stop.set()
     log("[engine] завершение")
 
 

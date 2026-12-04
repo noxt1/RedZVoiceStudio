@@ -61,6 +61,14 @@ class LiveTranslator:
         # перезапуска) не должна опрокидывать НОВЫЙ движок в ERROR.
         self._proc_gen = 0
         self.last_send_error = ""   # последняя ошибка записи в stdin движка
+        # Наблюдение за процессом: PID, код выхода и время последнего
+        # события. По ним GUI отличает «жив, но молчит» от «упал».
+        self.pid: int | None = None
+        self.exit_code: int | None = None
+        self.last_event_ts = 0.0
+        self.started_ts = 0.0
+        self.engine_run_id = ""
+        self.protocol = 0
         # RLock, а не Lock: _send() берёт его изнутри translate_pcm()
         self._lock = threading.RLock()
 
@@ -165,6 +173,12 @@ class LiveTranslator:
                 pass
             self._proc_gen += 1
             gen = self._proc_gen
+            self.pid = self.proc.pid
+            self.exit_code = None
+            self.started_ts = time.time()
+            self.last_event_ts = self.started_ts
+            self.engine_run_id = ""
+            self.protocol = 0
             self._reader = threading.Thread(target=self._read_loop,
                                             args=(gen,), daemon=True)
             self._reader.start()
@@ -257,19 +271,34 @@ class LiveTranslator:
             if not line:
                 if self._stopping:
                     # поток уже закрыт штатно (stop()) — не повторяем ошибку
+                    self.exit_code = self._exit_code()
                     self.proc = None
                     continue
-                self.error = "движок остановился"
+                code = self._exit_code()
+                self.exit_code = code
+                self.error = ("движок остановился" if code in (None, 0)
+                              else f"движок завершился с кодом {code}")
                 self.ready = False
                 self.loading = False
                 self.proc = None      # иначе перезапуск считает процесс живым
+                # Отдельное событие: GUI не должен выдавать EOF за ошибку
+                # одной фразы и должен знать код завершения.
+                self.on_event("process_exit", {
+                    "exit_code": code, "expected": False,
+                    "pid": self.pid})
                 self.on_event("state", {"error": self.error})
                 continue
             try:
                 msg = json.loads(line)
             except Exception:
                 continue
+            self.last_event_ts = time.time()
             kind = msg.get("event")
+            if kind == "heartbeat":
+                if msg.get("run_id"):
+                    self.engine_run_id = str(msg["run_id"])
+                self.on_event("heartbeat", msg)
+                continue
             if kind == "ready":
                 self.ready = True
                 self.loading = False
@@ -287,6 +316,11 @@ class LiveTranslator:
                 self.on_event("done", msg)
             elif kind == "boot":
                 # версия протокола движка: GUI предупредит о расхождении
+                try:
+                    self.protocol = int(msg.get("protocol") or 0)
+                except (TypeError, ValueError):
+                    self.protocol = 0
+                self.engine_run_id = str(msg.get("run_id") or "")
                 self.on_event("boot", msg)
             elif kind in ("phrase_timing", "peer_skip"):
                 # тайминги фразы и причины «фраза была — перевода нет»
@@ -331,6 +365,35 @@ class LiveTranslator:
                 self.busy = False
                 self.loading = False
                 self.on_event("state", {"error": self.error})
+            elif kind == "operation_error":
+                # Ошибка ОДНОЙ фразы: процесс и модели живы, движок не
+                # переводится в ERROR — иначе UI врёт «остановлен».
+                self.busy = False
+                self.on_event("operation_error", msg)
+            elif kind == "diag":
+                self.on_event("diag", msg)
+
+    def _exit_code(self) -> int | None:
+        """Код завершения процесса; None, если процесс ещё жив."""
+        try:
+            proc = self.proc
+            if proc is None:
+                return self.exit_code
+            return proc.poll()
+        except Exception:
+            return None
+
+    def process_info(self) -> dict:
+        """Снимок процесса без путей — для отчёта и мониторинга."""
+        alive = bool(self.proc is not None and self.proc.poll() is None)
+        state = "RUNNING" if alive else (
+            "EXITED" if self.proc is not None else
+            ("CRASHED" if self.exit_code not in (None, 0) else "EXITED"))
+        return {"state": state, "exit_code": self.exit_code,
+                "pid": self.pid, "protocol": self.protocol,
+                "engine_run_id": self.engine_run_id,
+                "last_heartbeat": round(self.last_event_ts, 3),
+                "alive": alive}
 
     # ---------- язык перевода ----------
     def set_lang(self, code: str) -> bool:
@@ -454,19 +517,23 @@ class LiveTranslator:
 
     def incoming_speak(self, text: str, seq: int = 0,
                        voice_profile: str | None = None,
-                       lang: str = "ru") -> bool:
+                       lang: str = "ru", op_id: str = "") -> bool:
         """Запросить синтез входящего перевода на выбранном языке.
 
         Движок синтезирует текст и отдаёт чанки через incoming_chunk;
-        GUI направляет их в наушники.
+        GUI направляет их в наушники. op_id сохраняет связь с входящей
+        фразой, даже если синтез идёт асинхронно.
         """
         if not self.ready:
             return False
         try:
-            self._send({"cmd": "incoming_speak", "text": str(text),
-                        "seq": int(seq), "lang": str(lang or "ru"),
-                        "voice_profile": str(voice_profile)
-                        if voice_profile is not None else None})
+            msg = {"cmd": "incoming_speak", "text": str(text),
+                   "seq": int(seq), "lang": str(lang or "ru"),
+                   "voice_profile": str(voice_profile)
+                   if voice_profile is not None else None}
+            if op_id:
+                msg["op_id"] = str(op_id)
+            self._send(msg)
             return True
         except Exception:
             return False
@@ -487,7 +554,8 @@ class LiveTranslator:
             return False
 
     def translate_pcm(self, pcm: np.ndarray, sr: int = 44100,
-                      floor: float = 0.0) -> bool:
+                      floor: float = 0.0, op_id: str = "",
+                      capture: dict | None = None) -> bool:
         """Отдать записанное аудио на перевод.
 
         Аудио шлём «как есть» (int16, с частотой sr) — ресемплинг до 16 кГц
@@ -503,9 +571,14 @@ class LiveTranslator:
             seq = self.seq
             data = (np.clip(pcm, -1.0, 1.0) * 32767).astype(np.int16)
             self.busy = True
-            self._send({"cmd": "translate", "seq": seq, "sr": int(sr),
-                        "floor": round(float(floor), 6),
-                        "pcm": base64.b64encode(data.tobytes()).decode("ascii")})
+            msg = {"cmd": "translate", "seq": seq, "sr": int(sr),
+                   "floor": round(float(floor), 6),
+                   "pcm": base64.b64encode(data.tobytes()).decode("ascii")}
+            if op_id:
+                msg["op_id"] = str(op_id)
+            if capture:
+                msg["capture"] = dict(capture)
+            self._send(msg)
         return True
 
     def stop(self) -> None:
