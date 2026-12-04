@@ -422,6 +422,32 @@ def _chain_ok(chain) -> bool:
     return not _chain_problem(chain)
 
 
+def _chain_reason(chain) -> str:
+    """Машинный код причины (для диагностики, без текста и путей).
+
+    Человекочитаемый `_chain_problem()` остаётся в логе; в отчёт по
+    allow-list попадает только этот код: `tokenizer_bool`, `model_none`,
+    `not_pair`, `missing` или пустая строка.
+    """
+    if chain is None:
+        return "missing"
+    for spec in chain:
+        if not isinstance(spec, (tuple, list)) or len(spec) < 2:
+            return "not_pair"
+        for name, obj in (("tokenizer", spec[0]), ("model", spec[1])):
+            if obj is None:
+                return f"{name}_none"
+            if isinstance(obj, bool):
+                return f"{name}_bool"
+    return ""
+
+
+def _object_kind(obj) -> str:
+    """Тип элемента цепочки без repr и без содержимого объекта."""
+    name = type(obj).__name__
+    return name if len(name) <= 40 else "other"
+
+
 def _chain_name(item) -> str:
     """Имя модели из элемента цепочки (строка или (имя, target-токен))."""
     return item[0] if isinstance(item, (list, tuple)) else item
@@ -959,6 +985,11 @@ class Engine:
         # Кэш моделей перевода: код -> (токенизатор, модель).
         # Держим не больше двух (текущий + испанский), чтобы не съедать RAM.
         self._mt_cache: dict[str, list] = {}
+        # Замок кэша цепочек: загрузка (долгая), очистка и вытеснение идут
+        # из разных потоков (исходящая фраза, входящая речь собеседника,
+        # смена языка). Без него частично собранная или только что
+        # вытесненная цепочка могла быть прочитана как готовая.
+        self._mt_lock = threading.RLock()
         # Кэш готовых переводов (ROADMAP 4.5): повторная фраза не гоняет
         # модель заново. Ключ — (направление, язык, текст), значение — перевод.
         self._text_cache: "OrderedDict[tuple, str]" = OrderedDict()
@@ -2176,13 +2207,33 @@ class Engine:
         log(f"[engine] модели выгружены (RSS={_rss_mb():.0f} МБ)")
 
     def _clear_mt_cache(self, keep: str = "") -> None:
-        """Освободить загруженные модели перевода (кроме ключей для `keep`)."""
-        for k in list(self._mt_cache):
-            if keep and (k == f"chain:{keep}" or k == f"rev:{keep}"):
-                continue
-            old = self._mt_cache.pop(k, None)
-            log(f"[engine] модель перевода {k} выгружена из памяти")
-            del old
+        """Освободить загруженные модели перевода (кроме ключей для `keep`).
+
+        Ссылки `self.mt_tok`/`self.mt` всегда указывают на первую цепочку
+        кэша: если она осталась под `keep`, обнулять их нельзя, иначе
+        очистка оставляла устаревшие ссылки на выгруженную модель.
+        """
+        with self._mt_lock:
+            for k in list(self._mt_cache):
+                if keep and (k == f"chain:{keep}" or k == f"rev:{keep}"):
+                    continue
+                old = self._mt_cache.pop(k, None)
+                self._chain_repos.pop(k, None)
+                log(f"[engine] модель перевода {k} выгружена из памяти")
+                del old
+            self._sync_mt_aliases()
+
+    def _sync_mt_aliases(self) -> None:
+        """Согласовать `self.mt_tok`/`self.mt` с содержимым кэша.
+
+        Вызывается только под `self._mt_lock`. Если кэш пуст, ссылки
+        обнуляются; иначе указывают на первую оставшуюся цепочку — так
+        они никогда не остаются от выгруженной модели.
+        """
+        for chain in self._mt_cache.values():
+            if _chain_ok(chain):
+                self.mt_tok, self.mt = chain[0][0], chain[0][1]
+                return
         self.mt_tok = None
         self.mt = None
 
@@ -2286,13 +2337,15 @@ class Engine:
 
     def _drop_chain(self, key: str) -> None:
         """Убрать испорченную цепочку и ссылки на неё."""
-        old = self._mt_cache.pop(key, None)
-        for spec in old or []:
-            if (isinstance(spec, (tuple, list)) and len(spec) > 1
-                    and spec[1] is self.mt):
-                self.mt = None
-                self.mt_tok = None
-                break
+        with self._mt_lock:
+            old = self._mt_cache.pop(key, None)
+            self._chain_repos.pop(key, None)
+            dropped = [spec for spec in (old or [])
+                       if isinstance(spec, (tuple, list)) and len(spec) > 1]
+            if any(spec[0] is self.mt_tok or spec[1] is self.mt
+                   for spec in dropped):
+                self._sync_mt_aliases()
+            del old, dropped
 
     def _load_chain(self, key: str, names: list) -> list[tuple]:
         """Загрузить (и закэшировать) цепочку моделей перевода.
@@ -2301,14 +2354,15 @@ class Engine:
         Target-токен нужен для мультиязычных моделей (opus-mt-en-mul):
         >>kat<< = грузинский, >>spa<< = испанский и т.д.
         """
-        if key in self._mt_cache:
-            return self._mt_cache[key]
+        cached = self._mt_cache.get(key)
+        if cached is not None:
+            return cached
         import torch
         from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 
         t0 = time.time()
-        chain = []
-        plain_names = []
+        chain: list[tuple] = []
+        plain_names: list[str] = []
         for item in names:
             if isinstance(item, (list, tuple)):
                 name = item[0]
@@ -2317,7 +2371,7 @@ class Engine:
                 name = item
                 target = None
             plain_names.append(name)
-            tok = AutoTokenizer.from_pretrained(name)
+            tok = None
             # float16 и на CPU: вдвое меньше RAM (критично для цепочек
             # вроде ru->en->ka, где две модели ~600 МБ в float32).
             # Порядок попыток: fp16 с низкой памятью, fp32 с низкой
@@ -2339,37 +2393,56 @@ class Engine:
                 except Exception as exc:  # noqa: BLE001
                     last_exc = exc
             else:
-                raise last_exc if last_exc else RuntimeError("модель не загружена")
+                self._diag("MT_LOAD", "FAILED", reason_code="model_load",
+                           load_op="model", cache_entry="absent",
+                           error_class=(type(last_exc).__name__
+                                        if last_exc else "RuntimeError"),
+                           error=str(last_exc or ""))
+                raise (last_exc if last_exc
+                       else RuntimeError("модель не загружена"))
+            if model is None or isinstance(model, bool):
+                self._diag("MT_LOAD", "FAILED", reason_code="model_invalid",
+                           load_op="model", cache_entry="absent",
+                           model_type=_object_kind(model),
+                           model_is_bool=isinstance(model, bool),
+                           tokenizer_is_bool=False)
+                raise ChainAlignmentError(
+                    f"модель {name}: {_chain_reason([(tok, model)])}")
+            try:
+                tok = AutoTokenizer.from_pretrained(name)
+            except Exception as exc:  # noqa: BLE001
+                self._diag("MT_LOAD", "FAILED", reason_code="tokenizer_load",
+                           load_op="tokenizer", cache_entry="absent",
+                           error_class=type(exc).__name__, error=str(exc))
+                raise ChainAlignmentError(
+                    f"токенизатор {name} не загрузился: "
+                    f"{type(exc).__name__}") from exc
+            if tok is None or isinstance(tok, bool):
+                self._diag("MT_LOAD", "FAILED", reason_code="tokenizer_invalid",
+                           load_op="tokenizer", cache_entry="absent",
+                           tokenizer_type=_object_kind(tok),
+                           tokenizer_is_bool=isinstance(tok, bool),
+                           model_is_bool=False)
+                raise ChainAlignmentError(
+                    f"токенизатор {name}: {_chain_reason([(tok, None)])}")
             if target:
                 chain.append((tok, model, target))
             else:
                 chain.append((tok, model))
-        # Кэш: не больше двух языков (текущий + испанский) — RAM конечен.
-        # Считаем только прямые цепочки: обратные (rev:) не вытесняются.
-        direct = [k for k in self._mt_cache if k.startswith("chain:")]
-        if len(direct) >= MT_CACHE_CHAINS and key not in self._mt_cache:
-            keep = {key}
-            if "chain:es" in self._mt_cache and key != "chain:es":
-                keep.add("chain:es")
-            for k in list(self._mt_cache):
-                if k not in keep:
-                    old = self._mt_cache.pop(k)
-                    log(f"[engine] модель перевода {k} выгружена из памяти")
-                    del old
-                    try:
-                        import gc
-                        gc.collect()
-                    except Exception:
-                        pass
-                    try:
-                        import torch
-                        if torch.cuda.is_available():
-                            torch.cuda.empty_cache()
-                    except Exception:
-                        pass
-        self._mt_cache[key] = chain
-        self._chain_repos[key] = plain_names
-        self.mt_tok, self.mt = chain[0][0], chain[0][1]
+        # Проверка ДО публикации: в кэш попадает только полностью собранная
+        # и пригодная цепочка. Раньше сначала шла запись в кэш, потом
+        # проверка — и MT_LOAD успевал объявить SUCCESS для цепочки, с
+        # которой перевод упадёт навсегда.
+        problem = _chain_problem(chain)
+        if problem:
+            self._diag("MT_LOAD", "FAILED", reason_code="chain_invalid",
+                       load_op="chain", cache_entry="absent",
+                       chain_reason=_chain_reason(chain),
+                       chain_length=len(chain),
+                       error_class="ChainAlignmentError")
+            raise ChainAlignmentError(
+                f"цепочка {key} не собрана: {problem}")
+        self._publish_chain(key, chain, plain_names)
         load_ms = int((time.time() - t0) * 1000)
         log(f"[engine] модель перевода {' -> '.join(plain_names)} загружена за "
             f"{load_ms} мс, "
@@ -2377,8 +2450,42 @@ class Engine:
         self._diag("MT_LOAD", "SUCCESS", duration_ms=load_ms,
                    models=list(plain_names),
                    cache_keys=list(self._mt_cache),
+                   chain_length=len(chain),
+                   cache_entry="present",
                    chain=self._diag_chain_snapshot(key))
         return chain
+
+    def _publish_chain(self, key: str, chain: list[tuple],
+                       plain_names: list[str]) -> None:
+        """Атомарно положить готовую цепочку в кэш.
+
+        Вытеснение старых цепочек идёт только вместе с публикацией новой:
+        неудачная загрузка не выбрасывает из памяти рабочие модели, а
+        читатель не видит полупустой кэш.
+        """
+        import gc
+        with self._mt_lock:
+            direct = [k for k in self._mt_cache if k.startswith("chain:")]
+            if len(direct) >= MT_CACHE_CHAINS and key not in self._mt_cache:
+                keep = {key}
+                if "chain:es" in self._mt_cache and key != "chain:es":
+                    keep.add("chain:es")
+                for k in list(self._mt_cache):
+                    if k not in keep:
+                        old = self._mt_cache.pop(k, None)
+                        self._chain_repos.pop(k, None)
+                        log(f"[engine] модель перевода {k} выгружена из памяти")
+                        del old
+                gc.collect()
+                try:
+                    import torch
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                except Exception:
+                    pass
+            self._mt_cache[key] = chain
+            self._chain_repos[key] = list(plain_names)
+            self._sync_mt_aliases()
 
 
     def _start_tts(self, reference: str) -> None:
@@ -3028,7 +3135,12 @@ class Engine:
             # Пустой вход не должен показывать пометку предыдущей реплики.
             self._reset_partial()
             return ""
-        key = ("out", self.lang, src)
+        # Язык фиксируется ОДИН раз на всю операцию: команда `lang` из GUI
+        # может сменить self.lang посередине, и тогда ключ кэша, загрузчик
+        # и фактический перевод расходились — проверялась цепочка одного
+        # языка, а переводилось на другой.
+        lang = self.lang
+        key = ("out", lang, src)
         hit = self._cache_get(key)
         if hit is not None:
             text, meta = hit
@@ -3042,8 +3154,8 @@ class Engine:
             }
             return text
         try:
-            chain = self._checked_chain(f"chain:{self.lang}",
-                                        lambda: self._mt_for(self.lang))
+            chain = self._checked_chain(f"chain:{lang}",
+                                        lambda: self._mt_for(lang))
         except Exception as exc:  # noqa: BLE001
             # Причина в лог и в пометку реплики; следующие сегменты
             # продолжают работать.
@@ -3051,9 +3163,8 @@ class Engine:
             log(f"[engine] перевод не запущен: {reason}")
             fields = (diag.error_fields(exc) if diag is not None else {})
             fields.update(reason_code="chain_error", chain_key=
-                          f"chain:{self.lang}",
-                          chain=self._diag_chain_snapshot(
-                              f"chain:{self.lang}"))
+                          f"chain:{lang}",
+                          chain=self._diag_chain_snapshot(f"chain:{lang}"))
             self._diag("MT_LOAD", "FAILED", **fields)
             self._diag("MT_VALIDATION", "FAILED", **fields)
             self._diag("MT_INFERENCE", "NOT_REACHED", **fields)
@@ -3062,13 +3173,12 @@ class Engine:
         if not chain:
             # Пустая цепочка — не «перевод без изменений»: маршрута нет.
             # Раньше исходный русский текст уходил дальше как перевод.
-            reason = f"нет модели перевода ru->{self.lang}"
+            reason = f"нет модели перевода ru->{lang}"
             log(f"[engine] перевод не запущен: {reason}")
             self._diag("MT_VALIDATION", "FAILED",
                        reason_code="no_route",
-                       chain_key=f"chain:{self.lang}",
-                       chain=self._diag_chain_snapshot(
-                           f"chain:{self.lang}"))
+                       chain_key=f"chain:{lang}",
+                       chain=self._diag_chain_snapshot(f"chain:{lang}"))
             self._diag("MT_INFERENCE", "NOT_REACHED",
                        reason_code="no_route")
             self._reset_partial(reason)
@@ -3087,11 +3197,11 @@ class Engine:
         mt_t0 = time.time()
         self._diag("MT_INFERENCE", "RUNNING", segments=len(parts),
                    lang_from=getattr(self, "src_lang", "ru"),
-                   lang_to=self.lang)
+                   lang_to=lang)
         try:
             translated = self._run_chain(
                 parts, chain, beam=MT_BEAMS_FORWARD,
-                dst=self.lang, use_glossary=False)
+                dst=lang, use_glossary=False)
         except Exception as exc:  # noqa: BLE001
             # Реплика не переведена: пустая пометка предыдущей реплики
             # не должна переехать на эту.
@@ -3113,7 +3223,7 @@ class Engine:
         delivered = len(translated) - len(empty)
         text = join_translations(translated)
         if used:
-            text = g.restore(text, used, self.lang)
+            text = g.restore(text, used, lang)
         failed_indices = sorted({i for i, _ in failures} | set(empty))
         reasons = [r for _, r in failures]
         self._last_partial = bool(failed_indices) or delivered < len(parts)
@@ -3144,13 +3254,13 @@ class Engine:
         self._last_partial_detail = detail
         # Олдвест: это английский, переписанный словами ковбойской речи.
         # Лишней модели и задержки это не добавляет.
-        if self.lang == "ow" and voice_lang is not None:
+        if lang == "ow" and voice_lang is not None:
             text = voice_lang.to_oldwest(text)
         # Неполный ответ тоже кэшируется, но вместе с пометкой — как
         # частичный, а не как успешный полный перевод.
         self._cache_put(key, text, detail)
         if MT_LOG_TEXT:
-            log(f"[mt] ru->{self.lang}: {ru.strip()!r} -> {text!r}")
+            log(f"[mt] ru->{lang}: {ru.strip()!r} -> {text!r}")
         return text
 
     def translate_text_to(self, text: str, src: str, dst: str) -> str:

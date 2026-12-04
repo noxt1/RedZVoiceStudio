@@ -483,7 +483,6 @@ Item {
                                     controlHeight: 34
                                     text: "Открыть папку"
                                     flat: true
-                                    visible: appState.reportPath !== ""
                                     onClicked: appState.openReportsFolder()
                                 }
                             }
@@ -511,7 +510,9 @@ Item {
                                 text: appState.reportStatus !== ""
                                       ? (appState.reportStatus + (appState.reportSummary !== ""
                                          ? " · " + appState.reportSummary : ""))
-                                      : "Один ZIP: сводка этапов, события последних 5 минут, окружение и хвосты логов. Без аудио, полных фраз, истории и образцов голоса."
+                                      : ("ZIP сохраняется в папку отчётов рабочей папки (workspace/reports). "
+                                         + "Один архив: сводка этапов, события последних 5 минут и окружение. "
+                                         + "Без аудио, полных фраз, истории и названий устройств.")
                                 color: appState.reportStatus.indexOf("не собрался") === 0
                                        ? Theme.danger : Theme.textMuted
                                 font.family: Theme.fontFamilyText

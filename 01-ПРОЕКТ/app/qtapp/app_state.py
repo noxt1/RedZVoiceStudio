@@ -1167,37 +1167,42 @@ class AppState(QObject):
                                                     self._out_device)
         return cfg
 
+    def reports_dir(self) -> str:
+        """Штатная папка диагностических отчётов (одна для всех сборок)."""
+        return os.path.join(sp.workspace(), "reports")
+
     @Slot()
     def collectReport(self) -> None:
-        """Собрать единый диагностический ZIP: выбор места, затем сборка."""
+        """Собрать диагностический ZIP в рабочую папку — без диалогов.
+
+        Интерфейс — это `QGuiApplication` + QML/Qt Quick. `QFileDialog`
+        принадлежит Qt Widgets: его вызов создаёт QDialog/QWidget при
+        отсутствии полноценного `QApplication`, и Qt падает с qFatal
+        (0xC0000409, BEX64, модуль Qt6Core, GUI умирает первым).
+        Проверка `QApplication.instance()` от этого не спасает, поэтому
+        Qt Widgets в этом пути нет вообще: отчёт всегда сохраняется в
+        `<workspace>/reports`, а путь показывается в интерфейсе.
+        """
         if self._report_status == "собираю…":
             return
-        default = os.path.join(
-            sp.workspace(), "reports",
+        diag = app_diag.get()
+        diag.record_stage("IPC", "RUNNING", reason_code="user_action")
+        folder = self.reports_dir()
+        path = os.path.join(
+            folder,
             "Auraloom-Diagnostic-" + time.strftime("%Y%m%d-%H%M%S") + ".zip")
-        path = default
         try:
-            os.makedirs(os.path.dirname(default), exist_ok=True)
-        except Exception:
-            pass
-        try:
-            from PySide6.QtWidgets import QApplication, QFileDialog
-            if QApplication.instance() is not None:
-                chosen, _ = QFileDialog.getSaveFileName(
-                    None, "Сохранить диагностический отчёт", default,
-                    "ZIP (*.zip)")
-                if not chosen:
-                    # Отмена — штатный исход, а не ошибка приложения.
-                    self._report_status = "экспорт отменён"
-                    self.reportChanged.emit()
-                    return
-                path = chosen if chosen.lower().endswith(".zip") \
-                    else chosen + ".zip"
+            os.makedirs(folder, exist_ok=True)
         except Exception as exc:  # noqa: BLE001
-            # Диалог — не причина закрывать приложение: пишем в отчёт
-            # и собираем в штатный путь workspace.
-            self._report_status = f"диалог не открылся: {exc}"
-            path = default
+            # Каталог недоступен — это ошибка экспорта, а не повод
+            # закрыть приложение.
+            self._report_status = (
+                "не собрался: нет доступа к папке отчётов: "
+                f"{type(exc).__name__}")
+            diag.record_stage("IPC", "FAILED", reason_code="export_failed",
+                              error=exc)
+            self.reportChanged.emit()
+            return
         self._start_report(path)
 
     @Slot(str)
@@ -1209,6 +1214,9 @@ class AppState(QObject):
         if self._report_status == "собираю…":
             return
         self._report_status = "собираю…"
+        # Папка уже известна: кнопка «Открыть папку» должна работать и
+        # во время сборки, а не только после успеха.
+        self._report_path = path
         self._report_summary = app_diag.get().summary_text()
         self.reportChanged.emit()
         config = self._diag_config()
@@ -1246,7 +1254,8 @@ class AppState(QObject):
                     error=error)
             elif path:
                 self._report_path = path
-                self._report_status = "готово: " + os.path.basename(path)
+                self._report_status = ("готово: " + os.path.basename(path)
+                                       + " · " + os.path.dirname(path))
                 app_diag.get().record_stage(
                     "IPC", "SUCCESS", reason_code="export_ok",
                     path_len=len(path))
@@ -1256,7 +1265,7 @@ class AppState(QObject):
     @Slot()
     def openReportsFolder(self) -> None:
         folder = os.path.dirname(self._report_path) if self._report_path \
-            else os.path.join(sp.workspace(), "reports")
+            else self.reports_dir()
         try:
             os.makedirs(folder, exist_ok=True)
             QDesktopServices.openUrl(QUrl.fromLocalFile(folder))

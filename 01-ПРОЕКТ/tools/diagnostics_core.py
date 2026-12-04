@@ -52,10 +52,11 @@ _NUMERIC_FIELDS = {
     "frames", "sr", "rms", "peak", "speech_s", "segments",
     "failed_segments", "cache_keys", "path_len", "exit_code",
     "protocol", "schema", "seq", "queue", "dropped", "size",
-    "errno", "pid",
+    "errno", "pid", "chain_length", "element_index",
 }
 _BOOL_FIELDS = {"busy", "continuous", "ducked", "hold", "hold_tail",
-                "bridge_pending", "playback", "partial"}
+                "bridge_pending", "playback", "partial",
+                "tokenizer_is_bool", "model_is_bool"}
 _ID_FIELDS = {"op_id", "run_id", "engine_run_id", "chain_key", "id"}
 _ENUM_FIELDS = {
     "stage": STAGES,
@@ -69,7 +70,11 @@ _ENUM_FIELDS = {
               "CRASHED", "UNKNOWN"),
 }
 _TOKEN_FIELDS = {"reason_code", "error_class", "engine", "event",
-                 "chain_problem", "lang_from", "lang_to"}
+                 "chain_problem", "lang_from", "lang_to",
+                 # типы объектов цепочки MT и служебные коды загрузки:
+                 # только имена классов и короткие коды, без данных.
+                 "tokenizer_type", "model_type", "chain_reason",
+                 "load_op", "cache_entry"}
 _TOKEN_RE = re.compile(r"^[A-Za-z0-9_.:\-]{1,80}$")
 _LANG_RE = re.compile(r"^[a-z]{2,8}$")
 _SECRET_PATTERNS = (
