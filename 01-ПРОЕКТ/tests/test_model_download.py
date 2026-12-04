@@ -181,6 +181,10 @@ class DownloadCase(unittest.TestCase):
         snap = os.path.join(self.root, "hub", "models--fake--model",
                             "snapshots", "rev")
         os.makedirs(snap, exist_ok=True)
+        # Полная установка HF-снапшота: config + непустые веса.
+        with open(os.path.join(snap, "config.json"), "w",
+                  encoding="utf-8") as fh:
+            fh.write("{}")
         with open(os.path.join(snap, "model.safetensors"), "wb") as fh:
             fh.write(b"0")
         self.engine.download_repos(["fake/model"], "fake/model")

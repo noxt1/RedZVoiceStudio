@@ -282,6 +282,73 @@ class KitPolicyEnforcementTest(unittest.TestCase):
             os.path.join(tempfile.gettempdir(), "auraloom-ephemeral-test"))
         self.assertTrue(os.path.isabs(allowed))
 
+    def test_ephemeral_rejects_relative_path_into_repository(self):
+        # Относительный путь нормализуется через realpath/abspath, поэтому
+        # обход через `..` не должен обойти проверку.
+        old_cwd = os.getcwd()
+        try:
+            os.chdir(os.path.join(br.REPO, "01-ПРОЕКТ"))
+            with self.assertRaises(SystemExit):
+                build_kit.validate_ephemeral(
+                    os.path.join("..", "01-ПРОЕКТ", "build-tmp"))
+        finally:
+            os.chdir(old_cwd)
+
+    def test_ephemeral_rejects_repo_root_itself(self):
+        with self.assertRaises(SystemExit):
+            build_kit.validate_ephemeral(br.REPO)
+
+    def test_ephemeral_rejects_symlink_into_repository(self):
+        link = os.path.join(tempfile.gettempdir(),
+                            "auraloom-repo-link-test")
+        try:
+            if os.path.lexists(link):
+                if os.path.isdir(link) and not os.path.islink(link):
+                    shutil.rmtree(link)
+                else:
+                    os.remove(link)
+            try:
+                os.symlink(br.REPO, link, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("создание symlink недоступно в этом окружении")
+            with self.assertRaises(SystemExit):
+                build_kit.validate_ephemeral(
+                    os.path.join(link, "build-tmp"))
+        finally:
+            if os.path.islink(link):
+                os.remove(link)
+            elif os.path.exists(link):
+                shutil.rmtree(link, ignore_errors=True)
+
+    def test_ephemeral_handles_cross_drive_paths(self):
+        # На CI репозиторий и temp могут лежать на разных дисках. В этом
+        # случае commonpath бросает ValueError; разрешённый внешний путь не
+        # должен превращаться в ошибку, а запрещённый путь на другом диске
+        # не должен считаться внутри репозитория.
+        old_repo = build_kit.REPO
+        try:
+            build_kit.REPO = "D:/definitely-not-repo"
+            allowed = build_kit.validate_ephemeral(
+                os.path.join(tempfile.gettempdir(),
+                             "auraloom-cross-drive-test"))
+            self.assertTrue(os.path.isabs(allowed))
+        finally:
+            build_kit.REPO = old_repo
+
+    def test_ephemeral_rejects_empty_and_non_temp_paths(self):
+        for bad in ("", os.path.join("C:\\", "Windows"),
+                    os.path.join(tempfile.gettempdir(), "..", "repo")):
+            with self.subTest(path=bad):
+                with self.assertRaises(SystemExit):
+                    build_kit.validate_ephemeral(bad)
+        # Путь, нормализующийся в temp, остаётся разрешённым.
+        normalized = build_kit.validate_ephemeral(
+            os.path.join(tempfile.gettempdir(), ".", "auraloom-normalized"))
+        self.assertEqual(
+            os.path.normcase(normalized),
+            os.path.normcase(os.path.realpath(
+                os.path.join(tempfile.gettempdir(), "auraloom-normalized"))))
+
     def test_reset_staging_replaces_previous_staging_only(self):
         staging = os.path.join(self.root, br.STAGING_NAME)
         os.makedirs(staging)

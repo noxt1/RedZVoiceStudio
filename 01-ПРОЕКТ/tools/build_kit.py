@@ -180,16 +180,29 @@ def reset_staging(path: str) -> None:
     os.makedirs(path, exist_ok=True)
 
 
+def _path_contains(parent: str, child: str) -> bool:
+    """Безопасная проверка «child внутри parent».
+
+    `os.path.commonpath` бросает ValueError, если пути лежат на разных
+    дисках Windows. В этом случае child не может находиться внутри parent,
+    поэтому возвращаем False, а не превращаем корректный внешний путь в
+    ошибку (и не пропускаем запрещённый путь через исключение).
+    """
+    try:
+        return os.path.commonpath([child, parent]) == parent
+    except ValueError:
+        return False
+
+
 def validate_ephemeral(path: str) -> str:
     """Тестовый режим: только системный temp, никогда не репозиторий."""
     real = os.path.realpath(os.path.abspath(path))
     temp = os.path.realpath(tempfile.gettempdir())
     repo = os.path.realpath(REPO)
-    try:
-        inside_temp = os.path.commonpath([real, temp]) == temp
-        inside_repo = os.path.commonpath([real, repo]) == repo
-    except ValueError:
-        raise SystemExit(f"некорректный путь ephemeral: {path}")
+    # realpath/abspath уже разрешают относительные пути и символьные ссылки,
+    # поэтому обход через `..` или symlink будет виден здесь как реальный путь.
+    inside_temp = _path_contains(temp, real)
+    inside_repo = _path_contains(repo, real)
     if not inside_temp or inside_repo:
         raise SystemExit(
             "--ephemeral разрешён только внутри системного temp и не в "

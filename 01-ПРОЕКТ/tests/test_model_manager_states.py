@@ -221,3 +221,107 @@ class GuiStates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EngineStatusRegressionTests(unittest.TestCase):
+    """Регрессии синхронизации общего состояния Engine и моделей (RC5.7)."""
+
+    def setUp(self):
+        try:
+            import live_engine
+        except Exception as exc:  # noqa: BLE001
+            self.skipTest(f"нет PySide6: {exc}")
+        self.live_engine = live_engine
+        self.live = live_engine.LiveEngine()
+        self.sent: list[dict] = []
+
+        class FakeTranslator:
+            running = True
+            ready = False
+
+            def send(self, msg):
+                return True
+
+            def set_lang(self, *a, **k):
+                return None
+
+            def set_mode(self, *a, **k):
+                return None
+
+            def set_auto_download(self, *a, **k):
+                return None
+
+            def set_src_lang(self, *a, **k):
+                return None
+
+            def set_peer_lang(self, *a, **k):
+                return None
+
+            def set_incoming_lang(self, *a, **k):
+                return None
+
+            def set_liveliness(self, *a, **k):
+                return None
+
+            def set_asr_model(self, *a, **k):
+                return None
+
+            def request_models(self):
+                return None
+
+        self.fake = FakeTranslator()
+        self.live._translator = self.fake
+        self.live._start_engine = lambda load: True
+        self.sent = []
+        self.fake.send = lambda msg: self.sent.append(msg) or True
+
+    def test_engine_starts_and_components_load(self):
+        self.live._on_event("state", {"ready": True})
+        self.assertTrue(self.live.ready)
+        self.assertEqual(self.live.error, "")
+
+    def test_asr_loaded_but_mt_missing_is_not_ready(self):
+        self.live._on_event("models_missing", {
+            "missing": ["Helsinki-NLP/opus-mt-ru-es"]})
+        self.assertFalse(self.live.ready)
+        self.assertIn("не хватает моделей", self.live.error)
+
+    def test_mt_load_failure_sets_error_and_not_ready(self):
+        self.live._on_event("error", "MT load failed")
+        self.assertFalse(self.live.ready)
+        self.assertEqual(self.live.error, "MT load failed")
+
+    def test_component_recovers_from_error_to_ready(self):
+        self.live._on_event("error", "MT load failed")
+        self.assertFalse(self.live.ready)
+        self.live._on_event("state", {"ready": True})
+        self.assertTrue(self.live.ready)
+        self.assertEqual(self.live.error, "")
+
+    def test_unexpected_engine_exit_sets_error(self):
+        self.live._on_event("process_exit", {"exit_code": 1})
+        self.assertFalse(self.live.ready)
+        self.assertIn("движок завершился", self.live.error)
+
+    def test_gui_state_updates_after_error_event(self):
+        states: list[str] = []
+        self.live.stateChanged.connect(states.append)
+        self.live._on_event("error", "boom")
+        self.assertIn("ERROR", states)
+        self.assertFalse(self.live.ready)
+
+    def test_gui_state_updates_after_ready_event(self):
+        states: list[str] = []
+        self.live.stateChanged.connect(states.append)
+        self.live._on_event("state", {"ready": True})
+        self.assertIn("READY", states)
+        self.assertTrue(self.live.ready)
+
+    def test_no_false_overall_ready_after_mt_failure(self):
+        self.live._on_event("state", {"ready": True})
+        self.assertTrue(self.live.ready)
+        self.live._on_event("error", "MT load failed")
+        self.assertFalse(self.live.ready)
+        # Повторная готовность должна прийти только после явного ready.
+        self.live._on_event("models_missing", {"missing": ["mt"]})
+        self.assertFalse(self.live.ready)
