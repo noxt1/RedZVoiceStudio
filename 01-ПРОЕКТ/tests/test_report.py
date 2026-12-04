@@ -1,15 +1,19 @@
-"""Отчёт для поддержки: логи и настройки есть, истории и голосов нет."""
+"""Единый отчёт RC5.3: старый путь `reports.collect` тоже безопасен."""
 
 import os
 import sys
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "app"))
+for path in (os.path.join(ROOT, "app"), os.path.join(ROOT, "tools")):
+    if path not in sys.path:
+        sys.path.insert(0, path)
 
 import branding  # noqa: E402
+import diagnostics as app_diag  # noqa: E402
 import reports  # noqa: E402
 
 
@@ -19,10 +23,13 @@ class TestReport(unittest.TestCase):
         os.makedirs(logs, exist_ok=True)
         with open(os.path.join(logs, "live_engine.log"), "w",
                   encoding="utf-8") as fh:
-            fh.write("[play] мост: очередь пуста\n")
+            fh.write("ru='СЕКРЕТНАЯ ФРАЗА' es='FRASE SECRETA'\n")
+        with open(os.path.join(logs, "diagnostics.log"), "w",
+                  encoding="utf-8") as fh:
+            fh.write("СЕКРЕТНАЯ ФРАЗА token sk-test1234567890abcdef\n")
         with open(os.path.join(tmp, "ui_settings.json"), "w",
                   encoding="utf-8") as fh:
-            fh.write('{"mode": "balanced"}')
+            fh.write('{"name": "СЕКРЕТНЫЙ ПОЛЬЗОВАТЕЛЬ", "mode": "balanced"}')
         with open(os.path.join(tmp, "history.jsonl"), "w",
                   encoding="utf-8") as fh:
             fh.write('{"es": "secreto"}\n')
@@ -32,34 +39,42 @@ class TestReport(unittest.TestCase):
             fh.write(b"RIFF0000")
         return tmp
 
-    def test_report_contains_logs_and_settings(self):
+    def test_report_has_no_raw_logs_or_settings(self):
         with tempfile.TemporaryDirectory() as tmp:
             ws = self._workspace(tmp)
-            path = reports.collect("снимок диагностики", workspace_dir=ws)
+            diag = app_diag.Diagnostics()
+            diag.record({"op_id": "o", "stage": "ASR", "status": "SUCCESS",
+                         "device": "Realtek Mic"})
+            with mock.patch.object(app_diag, "get", lambda: diag), \
+                    mock.patch.object(app_diag.sp, "workspace",
+                                      lambda: ws):
+                path = reports.collect("снимок диагностики",
+                                       workspace_dir=ws)
             self.assertTrue(os.path.exists(path))
             with zipfile.ZipFile(path) as zf:
                 names = zf.namelist()
-                text = zf.read("report.txt").decode("utf-8")
-            self.assertIn("logs/live_engine.log", names)
-            self.assertIn("settings.json", names)
-            self.assertIn(branding.APP_VERSION, text)
-            self.assertIn("снимок диагностики", text)
-            # приватное не уходит
-            self.assertNotIn("history.jsonl", names)
+                blob = b"".join(zf.read(n) for n in names)
+            text = blob.decode("utf-8", errors="replace")
+            self.assertNotIn("settings.json", names)
+            self.assertNotIn("logs/live_engine.log", names)
+            self.assertFalse(any("history" in n for n in names))
             self.assertFalse(any("voice_profiles" in n for n in names))
+            for marker in ("СЕКРЕТНАЯ ФРАЗА", "FRASE SECRETA",
+                           "СЕКРЕТНЫЙ ПОЛЬЗОВАТЕЛЬ", "sk-test1234567890",
+                           "Realtek"):
+                self.assertNotIn(marker, text)
+            self.assertIn(branding.APP_VERSION, text)
 
-    def test_big_log_is_tailed(self):
+    def test_report_is_a_valid_zip(self):
         with tempfile.TemporaryDirectory() as tmp:
-            ws = self._workspace(tmp)
-            big = os.path.join(ws, "logs", "live_engine.log")
-            with open(big, "wb") as fh:
-                fh.write(b"x" * (reports.LOG_TAIL_BYTES + 5000))
-                fh.write("ХВОСТ".encode("utf-8"))
-            path = reports.collect("", workspace_dir=ws)
+            diag = app_diag.Diagnostics()
+            with mock.patch.object(app_diag, "get", lambda: diag), \
+                    mock.patch.object(app_diag.sp, "workspace",
+                                      lambda: tmp):
+                path = reports.collect("", workspace_dir=tmp)
+            self.assertTrue(zipfile.is_zipfile(path))
             with zipfile.ZipFile(path) as zf:
-                data = zf.read("logs/live_engine.log")
-            self.assertLess(len(data), reports.LOG_TAIL_BYTES + 1000)
-            self.assertTrue(data.endswith("ХВОСТ".encode("utf-8")))
+                self.assertIn("report.json", zf.namelist())
 
 
 if __name__ == "__main__":

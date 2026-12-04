@@ -24,7 +24,8 @@ import traceback
 import uuid
 import zipfile
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+REPORT_SCHEMA_VERSION = 2
 WINDOW_SECONDS = 300.0
 MAX_EVENTS = 4000
 MAX_EVENT_BYTES = 8 * 1024 * 1024
@@ -394,26 +395,124 @@ def read_log_tail(path: str, limit: int = MAX_LOG_BYTES,
 README_TEXT = """Auraloom — диагностический отчёт
 
 Что внутри:
-  report.json            сводка: этапы, этап отказа, последний успешный этап
+  report.json            вердикт, этапы, этап отказа, состояние процесса
   pipeline-events.jsonl  события последних 5 минут (без текстов фраз)
   environment.json       версии, ОС, оборудование, конфигурация
-  diagnostics.log        хвост прежнего журнала (очищен, обрезан)
+  diagnostics.log        те же события в читаемом виде (без сырых логов)
   redaction-summary.json что удалено и какие ограничения применены
-  engine.log             хвост журнала движка, если он есть
 
-Чего здесь нет: аудиозаписей, полных фраз и переводов, паролей и токенов,
-абсолютных путей пользователя, весов моделей, истории и образцов голоса.
+Чего здесь нет: аудиозаписей, полных фраз и переводов, сырых логов,
+settings.json, паролей и токенов, абсолютных путей пользователя, весов
+моделей, истории и образцов голоса.
 
 Отчёт создан локально. Он никуда не отправляется автоматически — передайте
 его разработчику вместе с описанием проблемы.
 """
 
+_REASONS = {
+    "ENGINE_PROCESS_EXITED": "процесс движка завершился",
+    "ENGINE_HUNG": "движок жив, но перестал отвечать",
+    "PIPELINE_OPERATION_FAILED": "операция перевода завершилась ошибкой",
+    "AUDIO_INPUT_OPEN_FAILED": "входной аудиопоток не открылся",
+    "AUDIO_CAPTURE_NO_DATA": "микрофон не прислал ни одного кадра",
+    "AUDIO_CAPTURE_EMPTY": "фраза не дошла до ASR",
+    "ASR_FAILED": "распознавание речи завершилось ошибкой",
+    "MT_FAILED": "перевод завершился ошибкой",
+    "TTS_FAILED": "синтез речи завершился ошибкой",
+    "AUDIO_OUTPUT_FAILED": "аудиовывод завершился ошибкой",
+    "DIAGNOSTIC_EXPORT_FAILED": "экспорт отчёта завершился ошибкой",
+    "INSUFFICIENT_DIAGNOSTIC_DATA": "событий недостаточно для вывода",
+}
+
+
+def _verdict(safe_events: list[dict], summary: dict, environment: dict) -> dict:
+    """Итог отчёта: PASS/FAIL/INCOMPLETE/INDETERMINATE + причина.
+
+    Вердикт строится только по событиям, которые действительно есть.
+    Отсутствие события не трактуется как успех.
+    """
+    process = environment.get("process") if isinstance(
+        environment.get("process"), dict) else {}
+    process_state = str(process.get("state") or "UNKNOWN")
+    exit_code = process.get("exit_code")
+    last_heartbeat = process.get("last_heartbeat")
+    ops = [e for e in safe_events if e.get("op_id")]
+    export_failed = next((e for e in reversed(safe_events)
+                          if e.get("stage") == "IPC"
+                          and e.get("reason_code") == "export_failed"), None)
+    exited = next((e for e in reversed(safe_events)
+                   if e.get("stage") == "IPC"
+                   and e.get("reason_code") == "process_exited"), None)
+    hung = next((e for e in reversed(safe_events)
+                 if e.get("reason_code") == "engine_hung"), None)
+
+    def result(verdict: str, reason: str, *, confidence: str = "high",
+               failed_stage: str = "", evidence: str = "") -> dict:
+        return {"verdict": verdict, "reason_code": reason,
+                "reason": _REASONS.get(reason, reason),
+                "confidence": confidence,
+                "failed_stage": failed_stage,
+                "process_state": process_state,
+                "process_exit_code": exit_code,
+                "last_heartbeat": last_heartbeat,
+                "evidence": evidence}
+
+    if exited or process_state in ("EXITED", "CRASHED"):
+        return result("FAIL", "ENGINE_PROCESS_EXITED",
+                      evidence="событие завершения процесса/exit code")
+    if hung:
+        return result("FAIL", "ENGINE_HUNG",
+                      evidence="heartbeat не приходил дольше таймаута")
+    if export_failed:
+        return result("FAIL", "DIAGNOSTIC_EXPORT_FAILED",
+                      failed_stage="IPC", evidence="ошибка сборки ZIP")
+    incident = summary.get("incident") or {}
+    if incident:
+        stage = str(incident.get("stage") or "")
+        reason = str(incident.get("reason_code") or "")
+        mapping = {"ASR": "ASR_FAILED", "MT_LOAD": "MT_FAILED",
+                   "MT_VALIDATION": "MT_FAILED", "MT_INFERENCE": "MT_FAILED",
+                   "TTS_LOAD": "TTS_FAILED", "TTS_WARMUP": "TTS_FAILED",
+                   "TTS_SYNTHESIS": "TTS_FAILED",
+                   "AUDIO_OUTPUT": "AUDIO_OUTPUT_FAILED"}
+        code = mapping.get(stage, "PIPELINE_OPERATION_FAILED")
+        if reason in ("audio_input_open_failed", "AUDIO_INPUT_OPEN_FAILED"):
+            code = "AUDIO_INPUT_OPEN_FAILED"
+        elif reason in ("audio_capture_no_data", "AUDIO_CAPTURE_NO_DATA"):
+            code = "AUDIO_CAPTURE_NO_DATA"
+        elif reason in ("audio_capture_empty", "AUDIO_CAPTURE_EMPTY"):
+            code = "AUDIO_CAPTURE_EMPTY"
+        return result("FAIL", code, failed_stage=stage,
+                      evidence=f"событие FAILED этапа {stage}")
+    if not ops:
+        return result("INDETERMINATE", "INSUFFICIENT_DIAGNOSTIC_DATA",
+                      confidence="high",
+                      evidence="в окне нет ни одной операции")
+    latest = max(ops, key=lambda e: e.get("ts", 0))
+    latest_id = latest.get("op_id")
+    latest_events = [e for e in ops if e.get("op_id") == latest_id]
+    statuses = {str(e.get("stage")): str(e.get("status"))
+                for e in latest_events}
+    if statuses.get("AUDIO_OUTPUT") == "SUCCESS":
+        return result("PASS", "", evidence="последняя операция дошла до вывода")
+    if any(s == "RUNNING" for s in statuses.values()):
+        running = [k for k, s in statuses.items() if s == "RUNNING"]
+        return result("INCOMPLETE", "PIPELINE_OPERATION_FAILED",
+                      confidence="medium", failed_stage=running[-1],
+                      evidence="операция не завершилась в окне отчёта")
+    return result("INCOMPLETE", "INSUFFICIENT_DIAGNOSTIC_DATA",
+                  confidence="medium",
+                  evidence="операция есть, но нет события завершения")
+
 
 def build_report(path: str, *, events: list[dict], environment: dict,
-                 diagnostics_log: str = "", engine_log: str = "",
                  include_device_names: bool = False,
                  workspace: str = "", app_version: str = "") -> dict:
-    """Собрать один ZIP. Возвращает сводку (она же report.json)."""
+    """Собрать один ZIP по allow-list. Сырые логи в архив не попадают.
+
+    `diagnostics.log` формируется из уже очищенных событий, а не из
+    исходного журнала: в старых строках могли быть фразы и переводы.
+    """
     safe_events = [sanitize_event(event, workspace) for event in events]
     if not include_device_names:
         for event in safe_events:
@@ -421,32 +520,41 @@ def build_report(path: str, *, events: list[dict], environment: dict,
                         "output_device"):
                 if event.get(key):
                     event[key] = "аудиоустройство"
-    diagnostics_log = redact_text(diagnostics_log, workspace,
-                                  limit=MAX_LOG_BYTES + 1000)
-    engine_log = redact_text(engine_log, workspace,
-                             limit=MAX_LOG_BYTES + 1000)
     summary = summarize(safe_events)
+    verdict = _verdict(safe_events, summary, environment)
     summary["summary"] = _text_summary(safe_events)
     report = {
         "schema": SCHEMA_VERSION,
+        "report_schema_version": REPORT_SCHEMA_VERSION,
+        "verdict": verdict["verdict"],
+        "reason_code": verdict["reason_code"],
+        "reason": verdict["reason"],
+        "confidence": verdict["confidence"],
+        "process_state": verdict["process_state"],
+        "process_exit_code": verdict["process_exit_code"],
+        "last_heartbeat": verdict["last_heartbeat"],
+        "failed_stage": verdict["failed_stage"],
+        "evidence": verdict["evidence"],
         "app_version": app_version,
         "generated": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "window_seconds": WINDOW_SECONDS,
         "buffer": {"events": len(safe_events),
                    "dropped": int(environment.get("_dropped") or 0)},
         **{k: v for k, v in summary.items() if k != "summary"},
+        "not_reached": [s["stage"] for s in summary.get("stages", [])
+                        if s.get("status") == "NOT_REACHED"],
         "counts": summary["summary"],
         "files": {
             "events": "pipeline-events.jsonl",
             "environment": "environment.json",
             "diagnostics_log": "diagnostics.log",
-            "engine_log": "engine.log",
         },
     }
     clean_env = {k: v for k, v in environment.items() if k != "_dropped"}
     redaction = {
         "schema": SCHEMA_VERSION,
-        "removed": ["аудио", "полный текст фраз и переводов", "пароли и токены",
+        "removed": ["аудио", "полный текст фраз и переводов", "сырые логи",
+                    "settings.json", "пароли и токены",
                     "переменные окружения", "абсолютные пути пользователя",
                     "имя пользователя и hostname", "веса и кэш моделей",
                     "история переводов", "образцы голоса"],
@@ -475,10 +583,25 @@ def build_report(path: str, *, events: list[dict], environment: dict,
         zf.writestr("redaction-summary.json", json.dumps(
             redaction, ensure_ascii=False, indent=2))
         zf.writestr("README.txt", README_TEXT)
-        zf.writestr("diagnostics.log", diagnostics_log)
-        if engine_log:
-            zf.writestr("engine.log", engine_log)
-    os.replace(tmp, path)
+        rendered = []
+        for event in safe_events[-1500:]:
+            ts = event.get("ts")
+            try:
+                stamp = time.strftime("%Y-%m-%d %H:%M:%S",
+                                      time.localtime(float(ts)))
+            except Exception:
+                stamp = ""
+            rendered.append(stamp + " " + json.dumps(
+                event, ensure_ascii=False, default=str))
+        zf.writestr("diagnostics.log", "\n".join(rendered))
+    try:
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
     return report
 
 

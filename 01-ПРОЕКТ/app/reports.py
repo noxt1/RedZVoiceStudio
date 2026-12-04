@@ -84,33 +84,21 @@ def build_report_text(diag_text: str = "") -> str:
 
 
 def collect(diag_text: str = "", workspace_dir: str | None = None) -> str:
-    """Собрать zip и вернуть его путь."""
+    """Совместимая обёртка над ЕДИНЫМ безопасным отчётом RC5.3.
+
+    Старый формат клад в архив сырые логи и `settings.json`. Это нарушало
+    политику приватности: в логах есть фразы и переводы, а в настройках —
+    имя пользователя и устройства. Теперь все пути экспорта собирают один
+    и тот же allow-list ZIP (`app/diagnostics.py`).
+    """
     workspace = workspace_dir or sp.workspace()
     out_dir = os.path.join(workspace, "reports")
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(
         out_dir, "auraloom-report-" + time.strftime("%Y%m%d-%H%M%S") + ".zip")
+    import diagnostics as app_diag  # noqa: PLC0415  (без цикла на импорте)
 
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("report.txt", build_report_text(diag_text))
-        # Preflight без импорта torch: отчёт не должен ждать десяток секунд
-        # и не должен падать из-за окружения.
-        try:
-            import json as _json
-            import preflight as _preflight
-            zf.writestr("preflight.json", _json.dumps(
-                _preflight.run_checks(with_engine=False),
-                ensure_ascii=False, indent=2))
-        except Exception:
-            pass
-        logs = os.path.join(workspace, "logs")
-        for name in LOG_NAMES:
-            src = os.path.join(logs, name)
-            if os.path.exists(src):
-                _add_log(zf, src, "logs/" + name)
-        settings = os.path.join(workspace, "ui_settings.json")
-        if os.path.exists(settings):
-            zf.write(settings, "settings.json")
+    app_diag.get().build(path, config={"diag_text_chars": len(diag_text or "")})
     return path
 
 

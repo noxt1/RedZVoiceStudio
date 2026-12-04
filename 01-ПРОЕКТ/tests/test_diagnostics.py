@@ -63,8 +63,13 @@ class FailureScenarios(unittest.TestCase):
 
     def test_01_asr_failure(self):
         self.eng.transcribe = mock.Mock(side_effect=RuntimeError("ASR упал"))
-        with self.assertRaises(RuntimeError):
-            self.run_phrase()
+        # Ошибка фразы больше не роняет IPC-цикл: движок остаётся живым,
+        # а операция сообщает о себе отдельным событием.
+        self.run_phrase()
+        self.assertTrue(any(e.get("event") == "operation_error"
+                            for e in self.rec.events))
+        self.assertFalse(any(e.get("event") == "error"
+                             for e in self.rec.events))
         op = self.rec.events[0]["op_id"]
         asr = self.rec.diag(op, "ASR")
         self.assertTrue(asr)
@@ -211,11 +216,12 @@ class FailureScenarios(unittest.TestCase):
                 environment={"app": {"version": "test"},
                              "os": {"system": "Windows"},
                              "_dropped": 0},
-                diagnostics_log="log line",
                 workspace="C:\\Users\\someone\\Auraloom",
                 app_version="test")
             self.assertTrue(os.path.isfile(path))
             self.assertEqual(rep["status"], "SUCCESS")
+            self.assertEqual(rep["verdict"], "PASS")
+            self.assertEqual(rep["report_schema_version"], 2)
             stages = {s["stage"]: s["status"] for s in rep["stages"]}
             self.assertEqual(stages["ASR"], "SUCCESS")
             self.assertEqual(stages["MT_INFERENCE"], "SUCCESS")
@@ -247,15 +253,21 @@ def run_success(eng) -> list[dict]:
     with mock.patch.object(lt, "emit", rec), \
             mock.patch.dict(sys.modules, {"torch": mock.MagicMock()}):
         eng.process_outgoing(b"\x00" * 16000, 16000, 0.0, 0)
-    return [e for e in rec.events if e.get("event") == "diag"]
+    events = [e for e in rec.events if e.get("event") == "diag"]
+    # GUI отмечает фактический вывод: без него вердикт — INCOMPLETE.
+    op = next((e.get("op_id") for e in events if e.get("op_id")), "")
+    if op:
+        events.append({"event": "diag", "op_id": op,
+                       "stage": "AUDIO_OUTPUT", "status": "SUCCESS",
+                       "ts": time.time()})
+    return events
 
 
 class ReportPrivacyTests(unittest.TestCase):
-    def build(self, tmp, events, log=""):
+    def build(self, tmp, events):
         path = os.path.join(tmp, "Auraloom-Diagnostic.zip")
         dc.build_report(path, events=events,
                         environment={"os": {"system": "Windows"}},
-                        diagnostics_log=log,
                         workspace="C:\\Users\\cyril\\Auraloom",
                         app_version="test")
         return path
@@ -270,7 +282,7 @@ class ReportPrivacyTests(unittest.TestCase):
             "ts": 1.0,
         }]
         with tempfile.TemporaryDirectory() as tmp:
-            path = self.build(tmp, events, log="C:\\Users\\cyril\\x.log")
+            path = self.build(tmp, events)
             with zipfile.ZipFile(path) as zf:
                 blob = b"".join(zf.read(n) for n in zf.namelist())
             text = blob.decode("utf-8", errors="replace")
@@ -300,6 +312,83 @@ class ReportPrivacyTests(unittest.TestCase):
             with zipfile.ZipFile(path) as zf:
                 body = zf.read("pipeline-events.jsonl").decode("utf-8")
             self.assertNotIn("Realtek", body)
+
+
+class VerdictTests(unittest.TestCase):
+    """Вердикт не должен выдавать догадку за факт."""
+
+    def report(self, events, process=None):
+        tmp = tempfile.mkdtemp()
+        path = os.path.join(tmp, "v.zip")
+        env = {"os": {"system": "Windows"}}
+        if process:
+            env["process"] = process
+        return dc.build_report(path, events=events, environment=env,
+                               app_version="test")
+
+    def test_process_exit_is_fail(self):
+        rep = self.report(
+            [{"op_id": "o", "stage": "IPC", "status": "FAILED",
+              "reason_code": "process_exited", "exit_code": 3, "ts": 1}],
+            {"state": "CRASHED", "exit_code": 3})
+        self.assertEqual(rep["verdict"], "FAIL")
+        self.assertEqual(rep["reason_code"], "ENGINE_PROCESS_EXITED")
+        self.assertEqual(rep["process_exit_code"], 3)
+
+    def test_hung_is_fail_not_exit(self):
+        rep = self.report(
+            [{"op_id": "o", "stage": "IPC", "status": "FAILED",
+              "reason_code": "engine_hung", "ts": 1}],
+            {"state": "RUNNING"})
+        self.assertEqual(rep["reason_code"], "ENGINE_HUNG")
+        self.assertEqual(rep["process_state"], "RUNNING")
+
+    def test_no_events_is_indeterminate(self):
+        rep = self.report([])
+        self.assertEqual(rep["verdict"], "INDETERMINATE")
+        self.assertEqual(rep["reason_code"],
+                         "INSUFFICIENT_DIAGNOSTIC_DATA")
+
+    def test_audio_open_failure_reason(self):
+        rep = self.report(
+            [{"op_id": "o", "stage": "AUDIO_CAPTURE", "status": "FAILED",
+              "reason_code": "audio_input_open_failed", "ts": 1}])
+        self.assertEqual(rep["reason_code"], "AUDIO_INPUT_OPEN_FAILED")
+        self.assertEqual(rep["failed_stage"], "AUDIO_CAPTURE")
+
+
+class AppPrivacyTests(unittest.TestCase):
+    """Реальный build() приложения не берёт сырые логи даже если они есть."""
+
+    def test_raw_logs_and_settings_never_reach_zip(self):
+        import diagnostics as app_diag  # noqa: PLC0415
+        with tempfile.TemporaryDirectory() as tmp:
+            logs = os.path.join(tmp, "logs")
+            os.makedirs(logs)
+            with open(os.path.join(logs, "live_engine.log"), "w",
+                      encoding="utf-8") as fh:
+                fh.write("ru='УНИКАЛЬНАЯ ФРАЗА' es='FRASE UNICA'\n")
+            with open(os.path.join(logs, "diagnostics.log"), "w",
+                      encoding="utf-8") as fh:
+                fh.write("УНИКАЛЬНАЯ ФРАЗА и токен sk-test1234567890abcdef\n")
+            with open(os.path.join(tmp, "ui_settings.json"), "w",
+                      encoding="utf-8") as fh:
+                fh.write('{"name": "УНИКАЛЬНЫЙ ПОЛЬЗОВАТЕЛЬ"}')
+            diag = app_diag.Diagnostics()
+            diag.record({"op_id": "o", "stage": "ASR", "status": "SUCCESS",
+                         "device": "Realtek Mic", "ts": time.time()})
+            path = os.path.join(tmp, "report.zip")
+            with mock.patch.object(app_diag.sp, "workspace", lambda: tmp):
+                diag.build(path, process={"state": "RUNNING"})
+            with zipfile.ZipFile(path) as zf:
+                names = set(zf.namelist())
+                blob = b"".join(zf.read(n) for n in zf.namelist())
+            text = blob.decode("utf-8", errors="replace")
+            self.assertNotIn("engine.log", names)
+            for marker in ("УНИКАЛЬНАЯ ФРАЗА", "FRASE UNICA",
+                           "УНИКАЛЬНЫЙ ПОЛЬЗОВАТЕЛЬ", "sk-test1234567890",
+                           "Realtek"):
+                self.assertNotIn(marker, text)
 
 
 class BufferTests(unittest.TestCase):

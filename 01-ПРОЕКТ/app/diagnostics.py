@@ -104,30 +104,29 @@ class Diagnostics:
 
     # -- отчёт -------------------------------------------------------------
     def build(self, path: str, *, include_device_names: bool = False,
-              config: dict | None = None) -> dict:
-        """Собрать ZIP. Возвращает report.json (уже без текстов фраз)."""
+              config: dict | None = None,
+              process: dict | None = None) -> dict:
+        """Собрать ZIP. Возвращает report.json (уже без текстов фраз).
+
+        Сырые `diagnostics.log`/`live_engine.log` не читаются: в их старых
+        строках могут быть фразы и переводы. В архив идут только события
+        из буфера, прошедшие allow-list.
+        """
         workspace = sp.workspace()
-        logs = os.path.join(workspace, "logs")
         env = core.collect_environment(
             app_version=branding.APP_VERSION,
             build_id=_build_id(),
             config=config or {},
             engine_env=self.engine_env)
         env["_dropped"] = self.events.dropped()
+        env["process"] = _safe_process(process or {})
         event_list = self.events.snapshot()
-        event_list = [e for e in event_list
-                      if not (e.get("stage") == "AUDIO_OUTPUT"
-                              and e.get("status") == "RUNNING")]
         if not include_device_names:
             event_list = [_pseudonymise_devices(e) for e in event_list]
         return core.build_report(
             path,
             events=event_list,
             environment=env,
-            diagnostics_log=core.read_log_tail(
-                os.path.join(logs, "diagnostics.log"), workspace=workspace),
-            engine_log=core.read_log_tail(
-                os.path.join(logs, "live_engine.log"), workspace=workspace),
             include_device_names=include_device_names,
             workspace=workspace,
             app_version=branding.APP_VERSION)
@@ -154,6 +153,20 @@ def _build_id() -> str:
         return f"{branding.APP_VERSION}+{stat.st_size}"
     except Exception:
         return branding.APP_VERSION
+
+
+def _safe_process(info: dict) -> dict:
+    """Безопасный снимок процесса движка без PID и путей."""
+    try:
+        return {
+            "state": str(info.get("state") or "UNKNOWN"),
+            "exit_code": info.get("exit_code"),
+            "last_heartbeat": info.get("last_heartbeat"),
+            "protocol": info.get("protocol"),
+            "engine_run_id": str(info.get("engine_run_id") or ""),
+        }
+    except Exception:
+        return {"state": "UNKNOWN"}
 
 
 def _pseudonymise_devices(event: dict) -> dict:
