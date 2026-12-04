@@ -84,8 +84,8 @@ _SECRET_PATTERNS = (
     re.compile(r"(?i)\b(bearer|token|api[_\-]?key|secret|password)\b"
                r"\s*[=:]\s*\S+"),
 )
-_WIN_HOME = re.compile(r"(?i)\b[A-Z]:\\Users\\[^\s\"']+")
-_WIN_PATH = re.compile(r"(?i)\b[A-Z]:\\(?:[^\\\s\"']+\\)*[^\\\s\"']*")
+_WIN_HOME = re.compile(r"(?i)\b[A-Z]:[\\/]+Users[\\/]+[^\s\"']+")
+_WIN_PATH = re.compile(r"(?i)\b[A-Z]:[\\/](?:[^\\\s\"']+[\\/])*[^\\\s\"']*")
 _POSIX_HOME = re.compile(r"/(?:home|Users)/[^/\s\"']+")
 _EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")
 

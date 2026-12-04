@@ -308,6 +308,21 @@ class ReportPrivacyTests(unittest.TestCase):
             self.assertEqual(event["text"], {"chars": 19})
             self.assertNotIn("очень длинная", line)
 
+    def test_windows_path_with_forward_slashes_redacted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            value = "C:/Users/secretuser/app.py"
+            events = [{"op_id": "o", "stage": "ASR", "status": "FAILED",
+                       "error": value, "ts": 1.0}]
+            path = os.path.join(tmp, "diag.zip")
+            dc.build_report(path, events=events,
+                            environment={"os": {"system": "Windows"}},
+                            workspace="C:\\Users\\cyril\\Auraloom",
+                            app_version="test")
+            with zipfile.ZipFile(path) as zf:
+                blob = b"".join(zf.read(n) for n in zf.namelist())
+            text = blob.decode("utf-8", errors="replace")
+            self.assertNotIn("secretuser", text)
+
     def test_device_names_pseudonymised(self):
         with tempfile.TemporaryDirectory() as tmp:
             events = [{"op_id": "o", "stage": "AUDIO_CAPTURE",

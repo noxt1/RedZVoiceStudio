@@ -79,3 +79,18 @@ Voice Studio и не ломать пользовательские профил�
 PySide6/Qt (LGPL-3.0), PyTorch (BSD-3-Clause), NumPy (BSD-3-Clause),
 sounddevice (MIT), huggingface_hub (Apache-2.0). Полный перечень
 зависимостей Engine — `pip freeze` в `%LOCALAPPDATA%\Auraloom\engine`.
+
+## MOSS-TTS-Realtime runtime
+
+- Код рантайма: GitHub `OpenMOSS/MOSS-TTS` — Apache License 2.0.
+- Рантайм устанавливается отдельно (`AURALOOM_MOSS_TTS_DIR`) и в
+  коммерческий комплект не входит; лицензия подтверждена 2026-12-01.
+- Кодек: `OpenMOSS-Team/MOSS-Audio-Tokenizer` — Apache License 2.0.
+
+## VB-CABLE (сторонний аудиодрайвер)
+
+- VB-Audio Virtual Cable / Hi-Fi Cable — donationware, распространяется
+  установщиком Auraloom только в объектном виде и с атрибуцией
+  VB-Audio (см. `Documentation/LEGAL/DISTRIBUTION_COMPLIANCE.md`).
+- Не является частью приложения в смысле исходного кода; устанавливается
+  только по согласию пользователя.

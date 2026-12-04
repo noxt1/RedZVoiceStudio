@@ -818,6 +818,34 @@ def _parse_download_line(line: str):
     return data if isinstance(data, dict) and data.get("event") else None
 
 
+def cleanup_stale_download_temps(max_age_seconds: float = 3600.0) -> int:
+    """Удалить остатки auraloom_dl_* после аварийного завершения.
+
+    Обычный путь очищает файлы в finally. После kill/crash они могут
+    остаться; удаляем только старые файлы с известным префиксом в системном
+    temp, чтобы не трогать чужие данные и активные загрузки.
+    """
+    removed = 0
+    try:
+        cutoff = time.time() - max_age_seconds
+        for name in os.listdir(tempfile.gettempdir()):
+            if not name.startswith("auraloom_dl_"):
+                continue
+            path = os.path.join(tempfile.gettempdir(), name)
+            try:
+                if not os.path.isfile(path):
+                    continue
+                if os.path.getmtime(path) > cutoff:
+                    continue
+                os.remove(path)
+                removed += 1
+            except OSError:
+                continue
+    except Exception:  # noqa: BLE001
+        return removed
+    return removed
+
+
 def _terminate_proc(proc, timeout: float = 8.0) -> None:
     """Остановить дочерний процесс загрузки вместе с его детьми."""
     try:
@@ -4484,6 +4512,7 @@ def main() -> None:
         except Exception:  # noqa: BLE001
             pass
 
+    cleanup_stale_download_temps()
     engine = Engine()
     reference = ""
     for arg in sys.argv[1:]:
