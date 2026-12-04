@@ -27,6 +27,7 @@ import studio_core as core
 import live_client as lc
 import licensing as lic
 import audiodev
+import diagnostics as app_diag
 
 SR_REC = 44100
 BLOCK_SEC = 0.05
@@ -270,6 +271,11 @@ class LiveEngine(QObject):
         # видно только счётчики, и разобрать «перевёл не туда» невозможно.
         self._recent_pairs: list[tuple[str, str, str]] = []
         self._metrics: dict = {}
+        # Диагностика: текущая операция для аудиовывода и защита от
+        # повторной записи того же исхода.
+        self._diag_audio_op = ""
+        self._diag_audio_done = ""
+        self._engine_env: dict = {}
         self._dropped = 0
         self._cancelled = 0
         # Последние строки таймингов фраз (для отчёта и диагностики).
@@ -1741,6 +1747,18 @@ class LiveEngine(QObject):
         x_out = np.linspace(0, len(data) - 1, n_out)
         return np.interp(x_out, x_in, data).astype(np.float32)
 
+    def _diag_audio_ok(self, route: str) -> None:
+        """Отметить фактическую передачу звука в маршрут (один раз на фразу)."""
+        op = self._diag_audio_op
+        if not op or self._diag_audio_done == op:
+            return
+        self._diag_audio_done = op
+        try:
+            app_diag.get().record_stage(
+                "AUDIO_OUTPUT", "SUCCESS", op_id=op, route=route)
+        except Exception:
+            pass
+
     def _emit_audio(self, pcm: np.ndarray) -> None:
         if pcm is None or len(pcm) == 0:
             return
@@ -1754,16 +1772,25 @@ class LiveEngine(QObject):
                 # поэтому ползунок наушников ничего не менял.
                 bridge.set_gains(phrase_gain=self._volume)
                 if bridge.push_pcm(pcm, lc.SR_TTS):
+                    self._diag_audio_ok("bridge")
                     return
             except Exception as exc:  # noqa: BLE001
                 if self._bridge_note != str(exc):
                     self._bridge_note = str(exc)
                     self._log_play(f"мост не принял аудио: {exc}")
+                try:
+                    app_diag.get().record_stage(
+                        "AUDIO_OUTPUT", "FAILED",
+                        op_id=self._diag_audio_op,
+                        reason_code="bridge_error", error=str(exc))
+                except Exception:
+                    pass
         if self._volume != 1.0:
             pcm = np.clip(pcm * self._volume, -1.0, 1.0)
         with self._play_lock:
             sr = self._play_sr or lc.SR_TTS
             self._play_queue.append(self._resample(pcm, lc.SR_TTS, sr))
+        self._diag_audio_ok("playback")
         self._ensure_playback()
 
     # Частоты, которые пробуем открыть на выходе по очереди. 24 кГц нет у
@@ -2482,8 +2509,18 @@ class LiveEngine(QObject):
                     f"{proto}, ожидается {lc.PROTOCOL_VERSION}) — "
                     "остановите и запустите движок заново")
             self.metricsChanged.emit()
+            if isinstance(data.get("env"), dict):
+                self._engine_env = dict(data["env"])
+            diag = app_diag.get()
+            diag.engine_env = dict(self._engine_env)
+            diag.engine_run_id = str(data.get("run_id") or "")
+            diag.record_stage("IPC", "SUCCESS", reason_code="boot",
+                              protocol=proto, engine_run_id=
+                              diag.engine_run_id)
             if self._setup_pending:
                 self._flush_setup_download()
+        elif kind == "diag":
+            app_diag.get().record(data)
         elif kind == "peer_skip":
             counts = data.get("counts") or {}
             try:
@@ -2522,11 +2559,19 @@ class LiveEngine(QObject):
                 pass
         elif kind == "chunk":
             try:
+                self._diag_audio_op = str(data.get("op_id") or "")
                 pcm = lc.pcm_to_float16(base64.b64decode(data["pcm"]))
                 self._emit_audio(pcm)
             except Exception:
                 pass
         elif kind == "done":
+            if (self._diag_audio_op
+                    and self._diag_audio_done != self._diag_audio_op):
+                app_diag.get().record_stage(
+                    "AUDIO_OUTPUT", "SKIPPED",
+                    op_id=self._diag_audio_op,
+                    reason_code="no_audio_chunks")
+            self._diag_audio_op = ""
             self._set_busy(False)
             self._pump_queue()
         elif kind == "text":
@@ -2782,6 +2827,11 @@ class LiveEngine(QObject):
                 return
             self.logLine.emit(text)
         elif kind == "error":
+            app_diag.get().record_stage(
+                "IPC", "FAILED", reason_code="engine_error",
+                error=str(data), traceback=str(data.get("traceback")
+                                              if isinstance(data, dict)
+                                              else ""))
             self._set_state("ERROR", str(data))
 
     def _on_text(self, ru: str, es: str, tone: str = "",

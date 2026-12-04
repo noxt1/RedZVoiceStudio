@@ -472,9 +472,10 @@ Item {
                                 width: parent.width
                                 spacing: 8
                                 AppButton {
-                                    width: 170
+                                    width: 220
                                     controlHeight: 34
-                                    text: "Собрать отчёт"
+                                    text: "Сформировать диагностический отчёт"
+                                    enabled: appState.reportStatus !== "собираю…"
                                     onClicked: appState.collectReport()
                                 }
                                 AppButton {
@@ -487,12 +488,32 @@ Item {
                                 }
                             }
 
+                            Row {
+                                width: parent.width
+                                spacing: 8
+                                AppSwitch {
+                                    id: deviceNamesToggle
+                                    checked: appState.includeDeviceNames
+                                    onToggled: (on) => appState.setIncludeDeviceNames(on)
+                                }
+                                Text {
+                                    width: parent.width - 40
+                                    text: "Включить названия аудиоустройств"
+                                    color: Theme.textSecondary
+                                    font.family: Theme.fontFamilyText
+                                    font.pixelSize: 10
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+
                             Text {
                                 width: parent.width
                                 text: appState.reportStatus !== ""
-                                      ? (appState.reportStatus + ". Логи и настройки, без истории и образцов голоса.")
-                                      : "Отчёт: логи, настройки и версия сборки. История переводов и образцы голоса в него не попадают."
-                                color: Theme.textMuted
+                                      ? (appState.reportStatus + (appState.reportSummary !== ""
+                                         ? " · " + appState.reportSummary : ""))
+                                      : "Один ZIP: сводка этапов, события последних 5 минут, окружение и хвосты логов. Без аудио, полных фраз, истории и образцов голоса."
+                                color: appState.reportStatus.indexOf("не собрался") === 0
+                                       ? Theme.danger : Theme.textMuted
                                 font.family: Theme.fontFamilyText
                                 font.pixelSize: 10
                                 wrapMode: Text.WordWrap

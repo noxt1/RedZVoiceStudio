@@ -19,7 +19,8 @@ from PySide6.QtCore import QObject, Signal, Property, Slot, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 
 import branding
-import reports
+import reports  # noqa: F401  (совместимость старых вызовов)
+import diagnostics as app_diag
 import studio_paths as sp
 import studio_core as core
 import audiodev
@@ -70,6 +71,8 @@ class AppState(QObject):
         # отчёт для поддержки: путь к последнему zip и статус
         self._report_path = ""
         self._report_status = ""
+        self._report_summary = ""
+        self._include_device_names = False
 
         # --- GPU / VRAM (карточка на главной) ---
         self._vram_used = 0
@@ -1045,6 +1048,20 @@ class AppState(QObject):
     def reportStatus(self) -> str:
         return self._report_status
 
+    @Property(str, notify=reportChanged)
+    def reportSummary(self) -> str:
+        return self._report_summary
+
+    @Property(bool, notify=reportChanged)
+    def includeDeviceNames(self) -> bool:
+        """Галочка «включить названия аудиоустройств» (по умолчанию — нет)."""
+        return self._include_device_names
+
+    @Slot(bool)
+    def setIncludeDeviceNames(self, on: bool) -> None:
+        self._include_device_names = bool(on)
+        self.reportChanged.emit()
+
     @Slot(result=str)
     def diagnostics(self) -> str:
         """Снимок того, что нужно для разбора: устройства, мост, движок."""
@@ -1118,20 +1135,78 @@ class AppState(QObject):
                     lines.append(f"  [{code or '?'}] {src} -> {ru or '—'}")
         return "\n".join(lines)
 
+    def _diag_config(self) -> dict:
+        """Конфигурация для отчёта: выбранное и фактическое — раздельно."""
+        eng = getattr(self, "_live_engine", None)
+        cfg = {
+            "mode": self._mode,
+            "engine_state": self.engineStatusText(),
+            "ptt_or_continuous": ("continuous" if getattr(
+                eng, "continuousOn", False) else "ptt"),
+            "outgoing_enabled": bool(getattr(eng, "outgoingOn", True)),
+            "incoming_enabled": bool(getattr(eng, "incomingOn", False)),
+            "audio_route": ("bridge" if self._bridge_on else "playback"),
+            "bridge_running": bool(self._bridge_on),
+            "selected_asr": str(getattr(eng, "asrModel", "") or ""),
+            "selected_tts": str(getattr(eng, "ttsModel", "") or ""),
+            "selected_mt_lang": str(getattr(eng, "lang", "") or ""),
+            "mt_loaded": bool(eng is not None and getattr(
+                eng, "modelsLoaded", False)),
+            "sample_rate_capture": 16000,
+            "sample_rate_tts": 24000,
+            "include_device_names": self._include_device_names,
+        }
+        if self._include_device_names:
+            cfg["input_device"] = self._device_name(self._in_list,
+                                                   self._in_device)
+            cfg["output_device"] = self._device_name(self._out_list,
+                                                    self._out_device)
+        return cfg
+
     @Slot()
     def collectReport(self) -> None:
-        """Собрать zip с логами и снимком диагностики (в фоне)."""
+        """Собрать единый диагностический ZIP: выбор места, затем сборка."""
+        if self._report_status == "собираю…":
+            return
+        default = os.path.join(
+            sp.workspace(), "reports",
+            "Auraloom-Diagnostic-" + time.strftime("%Y%m%d-%H%M%S") + ".zip")
+        path = default
+        try:
+            from PySide6.QtWidgets import QApplication, QFileDialog
+            if QApplication.instance() is not None:
+                chosen, _ = QFileDialog.getSaveFileName(
+                    None, "Сохранить диагностический отчёт", default,
+                    "ZIP (*.zip)")
+                if not chosen:
+                    return
+                path = chosen if chosen.lower().endswith(".zip") \
+                    else chosen + ".zip"
+        except Exception:
+            path = default
+        self._start_report(path)
+
+    @Slot(str)
+    def collectReportTo(self, path: str) -> None:
+        """Собрать отчёт в указанный путь (тесты и бездиалоговый режим)."""
+        self._start_report(path)
+
+    def _start_report(self, path: str) -> None:
         if self._report_status == "собираю…":
             return
         self._report_status = "собираю…"
+        self._report_summary = app_diag.get().summary_text()
         self.reportChanged.emit()
-        snapshot = self.diagnostics()
+        config = self._diag_config()
+        include = self._include_device_names
+        diag = app_diag.get()
 
         def worker() -> None:
             try:
-                path = reports.collect(snapshot)
+                diag.build(path, include_device_names=include,
+                           config=config)
                 self._report_path = path
-                self._report_status = "готов: " + os.path.basename(path)
+                self._report_status = "готово: " + os.path.basename(path)
             except Exception as exc:  # noqa: BLE001
                 self._report_status = f"не собрался: {exc}"
             self.reportChanged.emit()

@@ -76,6 +76,21 @@ try:
 except Exception:  # noqa: BLE001
     glos = None
 
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import diagnostics_core as diag
+except Exception:  # noqa: BLE001
+    diag = None
+
+
+def _diag_run_id() -> str:
+    """Идентификатор запуска движка: общий для всех его событий."""
+    if diag is None:
+        return ""
+    if not hasattr(_diag_run_id, "value"):
+        _diag_run_id.value = diag.run_id()
+    return _diag_run_id.value
+
 
 _SENTENCE_END = re.compile(r"[.!?…]+[»”\"')\]]*(?=\s|$)")
 # Строк модели за один вызов generate(). Это НЕ предел длины реплики:
@@ -1025,6 +1040,107 @@ class Engine:
         # Полная трассировка сбоя перевода пишется один раз за процесс:
         # без неё «'bool' object is not callable» нечем локализовать.
         self._chain_trace_logged = False
+        # Диагностика: текущая операция в этом потоке (фраза), история
+        # попыток загрузки цепочек и последний снимок окружения движка.
+        self._diag_local = threading.local()
+        self._diag_chain_attempts: dict[str, list[dict]] = {}
+        self._diag_env: dict = {}
+
+    # ---------- диагностика ----------
+    def _diag_ensure(self) -> None:
+        """Поля диагностики для объектов, созданных без __init__ (тесты)."""
+        if not hasattr(self, "_diag_local"):
+            self._diag_local = threading.local()
+        if not hasattr(self, "_diag_chain_attempts"):
+            self._diag_chain_attempts = {}
+
+    def _diag_begin(self, direction: str = "outgoing") -> str:
+        """Начать операцию (фразу): у неё будет один op_id до конца."""
+        self._diag_ensure()
+        op = diag.new_op_id(direction) if diag is not None else ""
+        self._diag_local.ctx = {"op_id": op, "dir": direction}
+        return op
+
+    def _diag_finish(self) -> None:
+        self._diag_local.ctx = None
+
+    def _diag(self, stage: str, status: str, **fields) -> None:
+        """Событие этапа. Никогда не бросает и не блокирует тракт."""
+        try:
+            if diag is None or emit is None:
+                return
+            self._diag_ensure()
+            ctx = getattr(self._diag_local, "ctx", None) or {}
+            event = {
+                "event": "diag",
+                "schema": diag.SCHEMA_VERSION,
+                "run_id": _diag_run_id(),
+                "op_id": fields.pop("op_id", "") or ctx.get("op_id", ""),
+                "dir": fields.pop("dir", "") or ctx.get("dir", ""),
+                "stage": stage,
+                "status": status,
+                "attempt": int(fields.pop("attempt", 1) or 1),
+            }
+            event.update(fields)
+            emit(event)
+        except Exception:
+            return
+
+    def _diag_chain_snapshot(self, key: str) -> dict:
+        """Безопасный снимок состояния цепочки в момент ошибки.
+
+        Ни repr объектов, ни весов, ни словарей: только типы, наличие,
+        размеры словарей и результат существующих проверок.
+        """
+        self._diag_ensure()
+        info: dict = {"chain_key": key}
+        try:
+            entry = self._mt_cache.get(key)
+            info["cached"] = key in self._mt_cache
+            info["cache_keys"] = list(self._mt_cache)
+            info["object_type"] = type(entry).__name__
+            info["length"] = len(entry) if isinstance(
+                entry, (list, tuple)) else None
+            info["chain_ok"] = bool(_chain_ok(entry))
+            info["problem"] = _chain_problem(entry)
+            info["repos"] = list(
+                getattr(self, "_chain_repos", {}).get(key, []))
+            info["attempts"] = list(self._diag_chain_attempts.get(key, []))
+            elements = []
+            for index, spec in enumerate(entry or []):
+                item: dict = {"index": index}
+                try:
+                    item["spec_type"] = type(spec).__name__
+                    item["length"] = (len(spec)
+                                      if hasattr(spec, "__len__") else None)
+                    tok = spec[0] if item["length"] else None
+                    model = spec[1] if (item["length"] or 0) > 1 else None
+                    target = spec[2] if (item["length"] or 0) > 2 else None
+                    item["tokenizer_type"] = type(tok).__name__
+                    item["model_type"] = type(model).__name__
+                    item["tokenizer_none"] = tok is None
+                    item["model_none"] = model is None
+                    vocab = getattr(tok, "vocab_size", None)
+                    item["tokenizer_vocab_size"] = (int(vocab)
+                                                    if isinstance(vocab, int)
+                                                    else None)
+                    cfg = getattr(model, "config", None)
+                    mvocab = getattr(cfg, "vocab_size", None)
+                    item["model_vocab_size"] = (int(mvocab)
+                                               if isinstance(mvocab, int)
+                                               else None)
+                    dmodel = getattr(cfg, "d_model", None)
+                    item["d_model"] = (int(dmodel)
+                                       if isinstance(dmodel, int) else None)
+                    if target:
+                        item["target_token"] = str(target)
+                except Exception as exc:  # noqa: BLE001
+                    item["error"] = type(exc).__name__
+                elements.append(item)
+            info["elements"] = elements
+        except Exception as exc:  # noqa: BLE001
+            info["snapshot_error"] = type(exc).__name__
+        return info
 
     # ---------- загрузка ----------
     def missing_for_load(self) -> list[str]:
@@ -2100,27 +2216,64 @@ class Engine:
         не объект модели. Вместо молчаливого пустого ответа — явная
         причина в логе и перезагрузка из кэша.
         """
+        self._diag_ensure()
+        attempts = self._diag_chain_attempts.setdefault(key, [])
+
+        def note(step: str, problem: str, status: str) -> None:
+            attempts.append({"step": step, "problem": problem,
+                             "status": status,
+                             "ts": round(time.time(), 3)})
+            del attempts[:-8]
+
+        self._diag("MT_VALIDATION", "RUNNING")
         chain = loader()
         problem = _chain_problem(chain)
         if not problem:
+            note("initial", "", "SUCCESS")
+            self._diag("MT_VALIDATION", "SUCCESS", attempt=1,
+                       chain=self._diag_chain_snapshot(key))
             return chain
         log(f"[engine] цепочка перевода {key} повреждена ({problem}) — "
             "перезагружаю")
+        note("initial", problem, "FAILED")
+        self._diag("MT_VALIDATION", "FAILED", attempt=1,
+                   reason_code="chain_damaged", chain_problem=problem,
+                   chain=self._diag_chain_snapshot(key))
         self._drop_chain(key)
+        self._diag("MT_VALIDATION", "RUNNING", attempt=2,
+                   reason_code="reload")
         chain = loader()
         problem = _chain_problem(chain)
         if not problem:
+            note("reload", "", "SUCCESS")
+            self._diag("MT_VALIDATION", "SUCCESS", attempt=2,
+                       reason_code="reload",
+                       chain=self._diag_chain_snapshot(key))
             return chain
         # Второй шанс: возможно, испорчен не только этот ключ, а весь
         # кэш MT (например, после неудачной смены языка или выгрузки).
         log(f"[engine] цепочка {key} после перезагрузки всё ещё непригодна "
             f"({problem}) — очищаю кэш MT и загружаю заново")
+        note("reload", problem, "FAILED")
+        self._diag("MT_VALIDATION", "FAILED", attempt=2,
+                   reason_code="chain_damaged", chain_problem=problem,
+                   chain=self._diag_chain_snapshot(key))
         self._clear_mt_cache()
+        self._diag("MT_VALIDATION", "RUNNING", attempt=3,
+                   reason_code="cache_reset")
         chain = loader()
         problem = _chain_problem(chain)
         if problem:
+            note("cache_reset", problem, "FAILED")
+            self._diag("MT_VALIDATION", "FAILED", attempt=3,
+                       reason_code="chain_damaged", chain_problem=problem,
+                       chain=self._diag_chain_snapshot(key))
             raise ChainAlignmentError(
                 f"цепочка перевода {key} не загрузилась: {problem}")
+        note("cache_reset", "", "SUCCESS")
+        self._diag("MT_VALIDATION", "SUCCESS", attempt=3,
+                   reason_code="cache_reset",
+                   chain=self._diag_chain_snapshot(key))
         return chain
 
     def _drop_chain(self, key: str) -> None:
@@ -2209,9 +2362,14 @@ class Engine:
         self._mt_cache[key] = chain
         self._chain_repos[key] = plain_names
         self.mt_tok, self.mt = chain[0][0], chain[0][1]
+        load_ms = int((time.time() - t0) * 1000)
         log(f"[engine] модель перевода {' -> '.join(plain_names)} загружена за "
-            f"{int((time.time() - t0) * 1000)} мс, "
+            f"{load_ms} мс, "
             f"RSS={_rss_mb():.0f} МБ, кэш={list(self._mt_cache)}")
+        self._diag("MT_LOAD", "SUCCESS", duration_ms=load_ms,
+                   models=list(plain_names),
+                   cache_keys=list(self._mt_cache),
+                   chain=self._diag_chain_snapshot(key))
         return chain
 
 
@@ -2299,8 +2457,23 @@ class Engine:
         except Exception:
             device = "cpu"
         log(f"[engine] TTS: загружаю {spec['title']} ({spec['repo']}, {device})")
-        backend.load(reference, device)
+        self._diag("TTS_LOAD", "RUNNING", engine=engine_id,
+                   device=device)
+        load_t0 = time.time()
+        try:
+            backend.load(reference, device)
+        except Exception as exc:  # noqa: BLE001
+            fields = (diag.error_fields(exc) if diag is not None else {})
+            fields.update(reason_code="tts_load_error", engine=engine_id,
+                          duration_ms=int((time.time() - load_t0) * 1000))
+            self._diag("TTS_LOAD", "FAILED", **fields)
+            raise
+        self._diag("TTS_LOAD", "SUCCESS", engine=engine_id,
+                   duration_ms=int((time.time() - load_t0) * 1000),
+                   load_ms=getattr(backend, "load_ms", 0))
         if self._tts_attempt_stale(engine_id, seq):
+            self._diag("TTS_WARMUP", "SKIPPED", engine=engine_id,
+                       reason_code="stale_attempt")
             # Пока грузились, пользователь выбрал другой движок: этот
             # результат устарел и не должен объявлять себя READY.
             log(f"[engine] TTS {spec['title']} загружен, но переключение "
@@ -2458,6 +2631,8 @@ class Engine:
         if backend is None:
             return False
         t0 = time.time()
+        self._diag("TTS_WARMUP", "RUNNING",
+                   engine=getattr(backend, "id", self.tts_engine))
         try:
             ok = backend.warmup(self.lang or "es")
             if not isinstance(ok, bool):
@@ -2468,13 +2643,22 @@ class Engine:
             reason = f"{type(exc).__name__}: {exc}"
             backend.warmup_error = reason
             log(f"[engine] прогрев TTS не удался: {reason}")
+            self._diag("TTS_WARMUP", "FAILED", reason_code="warmup_error",
+                       error=reason,
+                       duration_ms=int((time.time() - t0) * 1000))
             return False
         if not ok:
             reason = getattr(backend, "warmup_error", "") or (
                 "движок не выдал ни одного фрагмента")
             log(f"[engine] прогрев TTS не удался: {reason}")
             backend.warmup_error = reason
+            self._diag("TTS_WARMUP", "FAILED", reason_code="no_audio",
+                       error=reason,
+                       duration_ms=int((time.time() - t0) * 1000))
             return False
+        self._diag("TTS_WARMUP", "SUCCESS",
+                   duration_ms=int((time.time() - t0) * 1000),
+                   warmup_ms=getattr(backend, "warmup_ms", 0))
         try:
             title = backend.title
         except Exception:  # noqa: BLE001
@@ -2724,6 +2908,87 @@ class Engine:
             "partial": bool(reason), "translated": 0, "total": 0,
             "failed_indices": [], "reason": reason}
 
+    def process_outgoing(self, pcm: bytes, sr: int, floor: float = 0.0,
+                         seq: int = 0) -> None:
+        """Одна исходящая фраза целиком: аудио → ASR → MT → TTS.
+
+        Все этапы пишутся в диагностику с одним op_id, чтобы в отчёте
+        было видно, где именно фраза остановилась и почему.
+        """
+        self._diag_begin("outgoing")
+        try:
+            self._process_outgoing_inner(pcm, sr, floor, seq)
+        finally:
+            self._diag_finish()
+
+    def _process_outgoing_inner(self, pcm: bytes, sr: int, floor: float,
+                                seq: int) -> None:
+        sid = f"{int(time.time() * 1000) % 1000000:06d}"
+        duration_ms = int(len(pcm) / 2.0 / max(1, sr) * 1000)
+        self._diag("AUDIO_CAPTURE", "SUCCESS", sr=sr, bytes=len(pcm),
+                   duration_ms=duration_ms,
+                   device=str(getattr(self, "in_device", "") or ""))
+        self._out_t0 = time.time()
+        self._out_first_sent = False
+        self._diag("ASR", "RUNNING")
+        t0 = time.time()
+        try:
+            ru = self.transcribe(pcm, sr, floor)
+        except Exception as exc:  # noqa: BLE001
+            fields = (diag.error_fields(exc) if diag is not None else {})
+            fields.update(reason_code="asr_error",
+                          duration_ms=int((time.time() - t0) * 1000))
+            self._diag("ASR", "FAILED", **fields)
+            raise
+        t_asr = int((time.time() - t0) * 1000)
+        if not (ru or "").strip():
+            self._diag("ASR", "FAILED", reason_code="empty_asr",
+                       duration_ms=t_asr, chars=0)
+            self._diag("MT_INFERENCE", "NOT_REACHED",
+                       reason_code="empty_asr")
+            self._diag("TTS_SYNTHESIS", "NOT_REACHED",
+                       reason_code="empty_asr")
+            log(f"[pipeline] #{sid} ASR пуст — перевод и TTS не запускаются")
+            emit({"event": "text", "ru": "", "es": "", "tone": "neutral",
+                  "partial": False, "translated": 0, "total": 0,
+                  "asr_ms": t_asr, "tr_ms": 0, "session": sid,
+                  "error": "ASR не распознал речь"})
+            emit({"event": "done", "seq": seq, "ms": 0})
+            return
+        self._diag("ASR", "SUCCESS", duration_ms=t_asr, chars=len(ru))
+        t0 = time.time()
+        es = self.translate_text(ru)
+        t_tr = int((time.time() - t0) * 1000)
+        detail = getattr(self, "_last_partial_detail", {}) or {}
+        tr_error = ""
+        if not (es or "").strip():
+            tr_error = str(detail.get("reason") or "пустой перевод")
+        log(f"[pipeline] #{sid} device={getattr(self, 'in_device', '?')}"
+            f" sr={sr} dur={len(pcm) / 2.0 / max(1, sr):.1f}s"
+            f" asr_ms={t_asr} ru={ru!r} lang={self.src_lang}->"
+            f"{self.lang} mt_ms={t_tr} es={es!r} route=outgoing"
+            f" tts={self.tts_engine} error={tr_error!r}")
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import voice_tone
+            tone = voice_tone.detect_tone_pair(ru, es)
+        except Exception:
+            tone = "neutral"
+        emit({"event": "text", "ru": ru, "es": es, "tone": tone,
+              "partial": bool(getattr(self, "_last_partial", False)),
+              "translated": int(detail.get("translated", 0)),
+              "total": int(detail.get("total", 0)),
+              "asr_ms": t_asr, "tr_ms": t_tr, "session": sid,
+              "error": tr_error})
+        if not (es or "").strip():
+            # Русский текст НИКОГДА не уходит в озвучку вместо перевода.
+            self._diag("TTS_SYNTHESIS", "NOT_REACHED",
+                       reason_code="no_translation")
+            log(f"[pipeline] #{sid} озвучка пропущена: нет перевода")
+            emit({"event": "done", "seq": seq, "ms": 0})
+            return
+        self.speak(es, seq, ru)
+
     def translate_text(self, ru: str) -> str:
         src = (ru or "").strip()
         if not src:
@@ -2751,6 +3016,14 @@ class Engine:
             # продолжают работать.
             reason = f"{type(exc).__name__}: {exc}"
             log(f"[engine] перевод не запущен: {reason}")
+            fields = (diag.error_fields(exc) if diag is not None else {})
+            fields.update(reason_code="chain_error", chain_key=
+                          f"chain:{self.lang}",
+                          chain=self._diag_chain_snapshot(
+                              f"chain:{self.lang}"))
+            self._diag("MT_LOAD", "FAILED", **fields)
+            self._diag("MT_VALIDATION", "FAILED", **fields)
+            self._diag("MT_INFERENCE", "NOT_REACHED", **fields)
             self._reset_partial(reason)
             return ""
         if not chain:
@@ -2758,6 +3031,13 @@ class Engine:
             # Раньше исходный русский текст уходил дальше как перевод.
             reason = f"нет модели перевода ru->{self.lang}"
             log(f"[engine] перевод не запущен: {reason}")
+            self._diag("MT_VALIDATION", "FAILED",
+                       reason_code="no_route",
+                       chain_key=f"chain:{self.lang}",
+                       chain=self._diag_chain_snapshot(
+                           f"chain:{self.lang}"))
+            self._diag("MT_INFERENCE", "NOT_REACHED",
+                       reason_code="no_route")
             self._reset_partial(reason)
             return ""
         # Термины защищаем на всей реплике до нарезки: метки не должны
@@ -2771,6 +3051,10 @@ class Engine:
         if not parts:
             self._reset_partial()
             return ""
+        mt_t0 = time.time()
+        self._diag("MT_INFERENCE", "RUNNING", segments=len(parts),
+                   lang_from=getattr(self, "src_lang", "ru"),
+                   lang_to=self.lang)
         try:
             translated = self._run_chain(
                 parts, chain, beam=MT_BEAMS_FORWARD,
@@ -2780,6 +3064,10 @@ class Engine:
             # не должна переехать на эту.
             reason = f"{type(exc).__name__}: {exc}"
             log(f"[engine] перевод не удался: {reason}")
+            fields = (diag.error_fields(exc) if diag is not None else {})
+            fields.update(reason_code="inference_error",
+                          duration_ms=int((time.time() - mt_t0) * 1000))
+            self._diag("MT_INFERENCE", "FAILED", **fields)
             self._reset_partial(reason)
             return ""
         failures = list(getattr(self, "_last_chain_failures", []) or [])
@@ -2809,6 +3097,17 @@ class Engine:
             detail["partial"] = self._last_partial = True
             if not detail["reason"]:
                 detail["reason"] = "пустой перевод"
+            self._diag("MT_INFERENCE", "FAILED",
+                       reason_code="empty_translation",
+                       duration_ms=int((time.time() - mt_t0) * 1000),
+                       segments=len(parts),
+                       failed_segments=len(failed_indices))
+        else:
+            self._diag("MT_INFERENCE", "SUCCESS",
+                       duration_ms=int((time.time() - mt_t0) * 1000),
+                       segments=len(parts),
+                       out_chars=len(text),
+                       partial=bool(failed_indices))
         self._last_partial_detail = detail
         # Олдвест: это английский, переписанный словами ковбойской речи.
         # Лишней модели и задержки это не добавляет.
@@ -3172,6 +3471,13 @@ class Engine:
                         self._peer_skip(self._asr_skip or "empty",
                                         f"{len(pcm) / (2 * max(1, sr)):.1f} с")
                     continue
+                # Входящая фраза получает свой op_id: события ASR/MT
+                # связаны с ней, даже если TTS идёт в другом потоке.
+                incoming_op = (diag.new_op_id("incoming")
+                               if diag is not None else "")
+                self._diag("ASR", "SUCCESS", op_id=incoming_op,
+                           dir="incoming", duration_ms=asr_ms,
+                           chars=len(text))
                 if partial:
                     # Промежуточный текст: только для показа, без перевода.
                     self._peer_seq += 1
@@ -3212,6 +3518,10 @@ class Engine:
                         # Не подменяем перевод английским текстом: лучше явно
                         # сказать, что для направления нет модели.
                         log(f"[engine] перехват {lang}->{target}: нет модели перевода")
+                        self._diag("MT_VALIDATION", "FAILED",
+                                   op_id=incoming_op, dir="incoming",
+                                   reason_code="no_route",
+                                   lang_from=lang, lang_to=target)
                         emit({"event": "peer_text", "src": text, "ru": "",
                               "lang": lang, "target": target,
                               "missing_mt": f"{lang}->{target}",
@@ -3226,6 +3536,16 @@ class Engine:
                     continue
                 if not (ru or "").strip():
                     self._peer_skip("empty_ru", f"{lang}: {text[:40]}")
+                    self._diag("MT_INFERENCE", "FAILED",
+                               op_id=incoming_op, dir="incoming",
+                               reason_code="empty_translation",
+                               duration_ms=mt_ms, lang_from=lang,
+                               lang_to=target)
+                else:
+                    self._diag("MT_INFERENCE", "SUCCESS",
+                               op_id=incoming_op, dir="incoming",
+                               duration_ms=mt_ms, out_chars=len(ru),
+                               lang_from=lang, lang_to=target)
                 # Озвучку закажет GUI; к этому моменту известны ASR/MT —
                 # сохраняем их, чтобы строка «фраза целиком» содержала все этапы.
                 self._pending_timings.append({
@@ -3551,7 +3871,9 @@ class Engine:
                   "seq": seq, "queue": len(self._queue_len()),
                   "dropped": self.dropped, "cancelled": self.cancelled})
         pcm = (np.clip(part, -1.0, 1.0) * 32767).astype(np.int16)
+        ctx = getattr(self._diag_local, "ctx", None) or {}
         emit({"event": "chunk", "seq": seq,
+              "op_id": ctx.get("op_id", ""),
               "pcm": base64.b64encode(pcm.tobytes()).decode("ascii")})
 
     def _log_phrase(self, **fields) -> None:
@@ -3640,6 +3962,7 @@ class Engine:
           фразы не ломаются — их отдаём потоком, не теряя задержку.
         """
         if not text.strip():
+            self._diag("TTS_SYNTHESIS", "SKIPPED", reason_code="empty_text")
             emit({"event": "done", "seq": seq, "ms": 0})
             return
         t0 = time.time()
@@ -3654,6 +3977,10 @@ class Engine:
             message = ("движок синтеза не готов ("
                        + (self.tts_error or self.tts_state) + ")")
             log(f"[engine] {message}")
+            self._diag("TTS_SYNTHESIS", "FAILED",
+                       reason_code="tts_not_ready",
+                       engine=self.tts_engine, error=message,
+                       state=self.tts_state)
             emit({"event": "tts_error", "engine": self.tts_engine,
                   "message": message})
             emit({"event": "done", "seq": seq, "ms": 0})
@@ -3695,7 +4022,12 @@ class Engine:
         # это разрешает: полный синтез + проверка распознаванием задерживали
         # первый звук на ~0,6 с (замер: 1111 мс против 481 мс у длинных).
         if not short or self.stream_short:
+            self._diag("TTS_SYNTHESIS", "RUNNING", engine=self.tts_engine,
+                       mode="stream", chars=len(text))
             self._stream_speak(spoken, params, seq, tts_code)
+            self._diag("TTS_SYNTHESIS", "SUCCESS", engine=self.tts_engine,
+                       mode="stream",
+                       duration_ms=int((time.time() - t0) * 1000))
             return
 
         # короткая фраза в Quality/Manual: целиком, с проверкой и обработкой
@@ -3718,6 +4050,9 @@ class Engine:
             for part in np.array_split(audio, max(1, len(audio) // 12000)):
                 self._emit_chunk(part, seq)
         total_ms = int((time.time() - t0) * 1000)
+        self._diag("TTS_SYNTHESIS", "SUCCESS", engine=self.tts_engine,
+                   mode="full", duration_ms=total_ms,
+                   audio_chars=int(audio.size))
         self._log_phrase(dir="out", seq=seq, gate_ms=self.lock.wait_ms,
                          first_ms=total_ms, tts_ms=total_ms,
                          total_ms=total_ms)
@@ -3749,6 +4084,10 @@ class Engine:
                     self._emit_chunk(part, seq)
         except Exception as exc:
             log(f"[engine] синтез не удался: {type(exc).__name__}: {exc}")
+            fields = (diag.error_fields(exc) if diag is not None else {})
+            fields.update(reason_code="synthesis_error",
+                          engine=self.tts_engine)
+            self._diag("TTS_SYNTHESIS", "FAILED", **fields)
         total_ms = int((time.time() - t0) * 1000)
         self._log_phrase(dir="out", seq=seq, gate_ms=self.lock.wait_ms,
                          first_ms=first_ms, tts_ms=total_ms,
@@ -3919,8 +4258,13 @@ def main() -> None:
 
     log(f"[engine] старт: reference={reference}, протокол {PROTOCOL_VERSION}")
     # protocol — чтобы GUI заметил движок от другой сборки и предупредил.
+    # env — безопасный снимок тяжёлого стека: GUI не импортирует torch.
+    boot_env = diag.collect_engine_env() if diag is not None else {}
+    engine._diag_env = boot_env
     emit({"event": "boot", "protocol": PROTOCOL_VERSION,
-          "pid": os.getpid()})
+          "pid": os.getpid(), "run_id": _diag_run_id(),
+          "schema": getattr(diag, "SCHEMA_VERSION", 0),
+          "env": boot_env})
 
     def refresh_catalog_job() -> None:
         """Обновить каталог HuggingFace в фоне (сеть, без блокировки IPC)."""
@@ -4107,59 +4451,12 @@ def main() -> None:
                 engine.liveliness = max(0, min(3, int(msg.get("level", 2))))
                 log(f"[engine] живость: {engine.liveliness}")
             elif cmd == "translate":
-                # аудио -> ASR (RU) -> перевод (ES) -> TTS (ES)
+                # аудио -> ASR (RU) -> перевод (ES) -> TTS (ES);
+                # вся фраза — одна диагностическая операция (op_id).
                 pcm = base64.b64decode(msg.get("pcm", ""))
-                sr = int(msg.get("sr", SR_ASR))
-                floor = float(msg.get("floor", 0.0))
-                sid = f"{int(time.time() * 1000) % 1000000:06d}"
-                engine._out_t0 = time.time()
-                engine._out_first_sent = False
-                t0 = time.time()
-                ru = engine.transcribe(pcm, sr, floor)
-                t_asr = int((time.time() - t0) * 1000)
-                t0 = time.time()
-                es = engine.translate_text(ru)
-                t_tr = int((time.time() - t0) * 1000)
-                detail = getattr(engine, "_last_partial_detail", {}) or {}
-                tr_error = ""
-                if not (es or "").strip():
-                    tr_error = str(detail.get("reason") or "пустой перевод")
-                # Одна структурированная строка на всю PTT-сессию: по ней
-                # видно, на каком этапе фраза потерялась.
-                log(f"[pipeline] #{sid} device={getattr(engine, 'in_device', '?')}"
-                    f" sr={sr} dur={len(pcm) / 2.0 / max(1, sr):.1f}s"
-                    f" asr_ms={t_asr} ru={ru!r} lang={engine.src_lang}->"
-                    f"{engine.lang} mt_ms={t_tr} es={es!r} route=outgoing"
-                    f" tts={engine.tts_engine} error={tr_error!r}")
-                try:
-                    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-                    import voice_tone
-                    tone = voice_tone.detect_tone_pair(ru, es)
-                except Exception:
-                    tone = "neutral"
-                emit({"event": "text", "ru": ru, "es": es, "tone": tone,
-                      "partial": bool(getattr(engine, "_last_partial",
-                                              False)),
-                      "translated": int(detail.get("translated", 0)),
-                      "total": int(detail.get("total", 0)),
-                      "asr_ms": t_asr, "tr_ms": t_tr, "session": sid,
-                      "error": tr_error})
-                if not (ru or "").strip():
-                    log(f"[pipeline] #{sid} ASR пуст — перевод и TTS не "
-                        "запускаются")
-                    emit({"event": "done", "seq": msg.get("seq", 0),
-                          "ms": 0})
-                    continue
-                if not (es or "").strip():
-                    # Русский текст НИКОГДА не уходит в озвучку вместо
-                    # перевода: это и был ошибочный маршрут на русском.
-                    log(f"[pipeline] #{sid} озвучка пропущена: нет перевода")
-                    emit({"event": "done", "seq": msg.get("seq", 0),
-                          "ms": 0})
-                    continue
-                # тон уже определён; русский текст передаём в speak, чтобы
-                # эмоция считалась по нему (перевод её смягчает)
-                engine.speak(es, msg.get("seq", 0), ru)
+                engine.process_outgoing(
+                    pcm, int(msg.get("sr", SR_ASR)),
+                    float(msg.get("floor", 0.0)), msg.get("seq", 0))
             elif cmd == "incoming_speak":
                 # Входящий перевод: синтез на выбранном языке в наушники.
                 engine.speak_incoming(msg.get("text", ""), msg.get("seq", 0),
