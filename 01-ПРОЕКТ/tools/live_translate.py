@@ -363,7 +363,21 @@ def _model_installed(name) -> bool:
     base = os.path.join(_hf_hub_dir(), "models--" + name.replace("/", "--"))
     try:
         snaps = os.path.join(base, "snapshots")
-        return os.path.isdir(base) and bool(os.listdir(snaps))
+        if not os.path.isdir(snaps):
+            return False
+        for rev in os.listdir(snaps):
+            folder = os.path.join(snaps, rev)
+            try:
+                files = []
+                for root, _d, fs in os.walk(folder):
+                    files.extend(fs)
+            except OSError:
+                continue
+            if "config.json" in files and any(
+                    f.endswith((".bin", ".safetensors", ".pth", ".onnx"))
+                    for f in files):
+                return True
+        return False
     except Exception:
         return False
 
@@ -2354,9 +2368,10 @@ class Engine:
         Target-токен нужен для мультиязычных моделей (opus-mt-en-mul):
         >>kat<< = грузинский, >>spa<< = испанский и т.д.
         """
-        cached = self._mt_cache.get(key)
-        if cached is not None:
-            return cached
+        with self._mt_lock:
+            cached = self._mt_cache.get(key)
+            if cached is not None:
+                return cached
         import torch
         from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 

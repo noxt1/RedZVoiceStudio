@@ -496,21 +496,16 @@ def installed(name: str) -> bool:
     for rev in os.listdir(snaps):
         folder = os.path.join(snaps, rev)
         try:
-            files = os.listdir(folder)
+            all_files = []
+            for root, _d, fs in os.walk(folder):
+                all_files.extend(os.path.join(root, x) for x in fs)
         except OSError:
             continue
-        for f in files:
-            if _weights_ready(os.path.join(folder, f)):
-                return True
-            sub = os.path.join(folder, f)
-            if os.path.isdir(sub):
-                try:
-                    for root, _d, fs in os.walk(sub):
-                        if any(_weights_ready(os.path.join(root, x))
-                               for x in fs):
-                            return True
-                except OSError:
-                    continue
+        has_config = any(os.path.basename(p) == "config.json"
+                         for p in all_files)
+        has_weights = any(_weights_ready(p) for p in all_files)
+        if has_config and has_weights:
+            return True
     return False
 
 

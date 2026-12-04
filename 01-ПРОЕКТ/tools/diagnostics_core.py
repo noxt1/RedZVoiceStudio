@@ -257,8 +257,9 @@ def summarize(events: list[dict]) -> dict:
     ops: dict[str, list[dict]] = {}
     for event in events:
         op = str(event.get("op_id") or "")
-        if not op:
-            continue
+        # События без op_id (например, загрузка модели при старте движка)
+        # тоже должны учитываться как полноценные диагностические события,
+        # иначе MT_LOAD FAILED превращается в «недостаточно данных».
         ops.setdefault(op, []).append(event)
     if not ops:
         return {"op_id": "", "direction": "", "stages": [],
