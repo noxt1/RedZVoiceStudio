@@ -285,12 +285,17 @@ class ReportPrivacyTests(unittest.TestCase):
             path = self.build(tmp, events)
             with zipfile.ZipFile(path) as zf:
                 blob = b"".join(zf.read(n) for n in zf.namelist())
+                line = zf.read("pipeline-events.jsonl").decode(
+                    "utf-8").strip()
             text = blob.decode("utf-8", errors="replace")
             for secret in ("cyril", "sk-abcdefghijklmnop123",
                            "секретная фраза", "a@b.com", "secret\\model.bin"):
                 self.assertNotIn(secret, text)
-            self.assertIn("<секрет удалён>", text)
-            self.assertIn("<путь пользователя>", text)
+            # Строгий allow-list: текст ошибки и traceback не попадают в
+            # отчёт вообще — остаётся только длина, а не очищенная строка.
+            event = json.loads(line)
+            self.assertEqual(set(event["error"]), {"chars"})
+            self.assertEqual(set(event["traceback"]), {"chars"})
 
     def test_text_is_metadata_only(self):
         with tempfile.TemporaryDirectory() as tmp:

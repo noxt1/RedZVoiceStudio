@@ -41,7 +41,37 @@ STATUSES = ("RUNNING", "SUCCESS", "FAILED", "SKIPPED", "NOT_REACHED",
 
 # Поля, содержимое которых в отчёт не попадает никогда: только длина.
 TEXT_FIELDS = ("text", "ru", "es", "src", "transcript", "translation",
-               "phrase_text", "message_text")
+               "phrase_text", "message_text", "error", "traceback")
+
+# Строгий allow-list: в отчёт попадают только эти ключи события и только
+# с проверенным типом. Всё остальное отбрасывается целиком — включая
+# вложенные словари и списки, через которые можно протащить текст.
+_NUMERIC_FIELDS = {
+    "attempt", "bytes", "chars", "audio_chars", "out_chars",
+    "duration_ms", "load_ms", "warmup_ms", "silent_ms", "total_ms",
+    "frames", "sr", "rms", "peak", "speech_s", "segments",
+    "failed_segments", "cache_keys", "path_len", "exit_code",
+    "protocol", "schema", "seq", "queue", "dropped", "size",
+    "errno", "pid",
+}
+_BOOL_FIELDS = {"busy", "continuous", "ducked", "hold", "hold_tail",
+                "bridge_pending", "playback", "partial"}
+_ID_FIELDS = {"op_id", "run_id", "engine_run_id", "chain_key", "id"}
+_ENUM_FIELDS = {
+    "stage": STAGES,
+    "last_stage": STAGES,
+    "status": STATUSES,
+    "dir": ("incoming", "outgoing"),
+    "route": ("bridge", "playback", "monitor"),
+    "gate": ("open", "closed"),
+    "mode": ("fast", "balanced", "quality", "manual"),
+    "state": ("RUNNING", "LOADING", "READY", "STOPPED", "EXITED",
+              "CRASHED", "UNKNOWN"),
+}
+_TOKEN_FIELDS = {"reason_code", "error_class", "engine", "event",
+                 "chain_problem", "lang_from", "lang_to"}
+_TOKEN_RE = re.compile(r"^[A-Za-z0-9_.:\-]{1,80}$")
+_LANG_RE = re.compile(r"^[a-z]{2,8}$")
 _SECRET_PATTERNS = (
     re.compile(r"\bsk-[A-Za-z0-9_\-]{16,}"),
     re.compile(r"\bhf_[A-Za-z0-9]{16,}"),
@@ -92,28 +122,57 @@ def redact_text(value, workspace: str = "", limit: int = MAX_FIELD_CHARS):
     return text
 
 
-def _safe_value(key: str, value, workspace: str):
-    """Безопасное представление значения события."""
-    if key in TEXT_FIELDS or key.endswith("_text"):
+def _chars(value) -> dict:
+    try:
+        return {"chars": len(str(value))}
+    except Exception:
+        return {"chars": 0}
+
+
+def _safe_value(key: str, value, workspace: str,
+                include_device_names: bool = False):
+    """Значение только для известного ключа; иначе — None (поле выкинут).
+
+    Никакой рекурсии по произвольным словарям/спискам: вложенная строка
+    не должна попасть в отчёт обходным путём.
+    """
+    if key == "ts":
         try:
-            return {"chars": len(str(value))}
-        except Exception:
-            return {"chars": 0}
-    if isinstance(value, bool) or value is None:
-        return value
-    if isinstance(value, (int, float)):
-        try:
-            return round(float(value), 3) if isinstance(value, float) else value
+            return round(float(value), 3)
         except Exception:
             return None
-    if isinstance(value, str):
-        return redact_text(value, workspace)
-    if isinstance(value, (list, tuple)):
-        return [_safe_value("", item, workspace) for item in list(value)[:20]]
-    if isinstance(value, dict):
-        return {str(k): _safe_value(str(k), v, workspace)
-                for k, v in list(value.items())[:40]}
-    return f"<{type(value).__name__}>"
+    if key in TEXT_FIELDS or key.endswith("_text"):
+        # Тексты фраз и ошибок — только длина, никогда содержимое.
+        return _chars(value)
+    if key in _NUMERIC_FIELDS:
+        if isinstance(value, bool) or value is None:
+            return None
+        if isinstance(value, (int, float)):
+            try:
+                return (round(float(value), 3)
+                        if isinstance(value, float) else int(value))
+            except Exception:
+                return None
+        return None
+    if key in _BOOL_FIELDS:
+        return bool(value) if isinstance(value, (bool, int)) else None
+    if key in _ID_FIELDS:
+        text = str(value) if isinstance(value, (str, int)) else ""
+        return text if _TOKEN_RE.match(text) else None
+    if key in _ENUM_FIELDS:
+        text = str(value)
+        return text if text in _ENUM_FIELDS[key] else None
+    if key in _TOKEN_FIELDS:
+        text = str(value) if isinstance(value, (str, int)) else ""
+        if key in ("lang_from", "lang_to"):
+            return text if _LANG_RE.match(text) else None
+        return text if _TOKEN_RE.match(text) else None
+    if key in ("device", "device_name", "input_device", "output_device"):
+        if not include_device_names:
+            return None
+        text = str(value) if isinstance(value, str) else ""
+        return redact_text(text, workspace) if text else None
+    return None
 
 
 class RingBuffer:
@@ -173,15 +232,18 @@ def _event_bytes(event: dict) -> int:
         return 0
 
 
-def sanitize_event(event: dict, workspace: str = "") -> dict:
+def sanitize_event(event: dict, workspace: str = "",
+                   include_device_names: bool = False) -> dict:
+    """Событие по allow-list: неизвестные поля отбрасываются."""
     out = {}
-    for key, value in (event or {}).items():
-        if key == "_bytes":
+    if not isinstance(event, dict):
+        return out
+    for key, value in event.items():
+        if not isinstance(key, str) or key == "_bytes":
             continue
-        if key == "traceback":
-            out[key] = redact_text(value, workspace, limit=4000)
-            continue
-        out[key] = _safe_value(key, value, workspace)
+        safe = _safe_value(key, value, workspace, include_device_names)
+        if safe is not None:
+            out[key] = safe
     return out
 
 
@@ -245,9 +307,14 @@ def summarize(events: list[dict]) -> dict:
         "incident": ({
             "stage": failed_stage,
             "error_class": str(failure.get("error_class") or ""),
-            "error": str(failure.get("error") or ""),
             "reason_code": str(failure.get("reason_code") or ""),
-            "traceback": str(failure.get("traceback") or ""),
+            "error_chars": int((failure.get("error") or {}).get("chars", 0)
+                               if isinstance(failure.get("error"), dict)
+                               else 0),
+            "traceback_chars": int(
+                (failure.get("traceback") or {}).get("chars", 0)
+                if isinstance(failure.get("traceback"), dict) else 0),
+            "errno": failure.get("errno"),
         } if failure else None),
         "last_successful_stage": last_success,
         "recovery_attempts": len(recovery),
@@ -374,6 +441,88 @@ def collect_environment(app_version: str = "", build_id: str = "",
     return env
 
 
+_CONFIG_BOOL = ("outgoing_enabled", "incoming_enabled", "bridge_running",
+                "mt_loaded", "include_device_names")
+_CONFIG_INT = ("sample_rate_capture", "sample_rate_tts")
+_CONFIG_TOKEN = ("mode", "ptt_or_continuous", "audio_route", "selected_asr",
+                 "selected_tts", "selected_mt_lang")
+
+
+def _safe_config(config: dict, include_device_names: bool) -> dict:
+    """Конфигурация отчёта: только известные ключи и безопасные типы."""
+    out: dict = {}
+    if not isinstance(config, dict):
+        return out
+    for key in _CONFIG_BOOL:
+        if key in config:
+            out[key] = bool(config.get(key))
+    for key in _CONFIG_INT:
+        value = config.get(key)
+        if isinstance(value, int) and not isinstance(value, bool):
+            out[key] = value
+    for key in _CONFIG_TOKEN:
+        value = config.get(key)
+        if isinstance(value, str) and _TOKEN_RE.match(value):
+            out[key] = value
+    if isinstance(config.get("engine_state"), str):
+        out["engine_state"] = _chars(config["engine_state"])
+    if include_device_names:
+        for key in ("input_device", "output_device"):
+            value = config.get(key)
+            if isinstance(value, str) and value:
+                out[key] = redact_text(value)
+    return out
+
+
+_ENV_APP = ("version", "build_id", "python", "pyside6")
+_ENV_ENGINE = ("python", "torch", "transformers", "faster_whisper",
+               "cuda_available", "cuda", "gpu", "vram_mb")
+_ENV_OS = ("system", "release", "version", "build", "architecture")
+_ENV_HARDWARE = ("cpu", "cpu_count", "ram_gb")
+_ENV_NVIDIA = ("gpu", "driver", "vram_mb")
+_ENV_PROCESS = ("state", "exit_code", "last_heartbeat", "protocol",
+                "engine_run_id", "loop_state", "last_pong", "active_cmd")
+
+
+def _pick(source, allowed) -> dict:
+    out = {}
+    if not isinstance(source, dict):
+        return out
+    for key in allowed:
+        value = source.get(key)
+        if isinstance(value, (str, int, float, bool)) or value is None:
+            out[key] = value
+    return out
+
+
+def _safe_environment(environment: dict,
+                      include_device_names: bool = False) -> dict:
+    """Окружение по allow-list: без произвольных вложенных словарей."""
+    environment = environment if isinstance(environment, dict) else {}
+    env = {
+        "schema": SCHEMA_VERSION,
+        "generated": str(environment.get("generated") or ""),
+        "app": _pick(environment.get("app"), _ENV_APP),
+        "engine": _pick(environment.get("engine"), _ENV_ENGINE),
+        "os": _pick(environment.get("os"), _ENV_OS),
+        "hardware": _pick(environment.get("hardware"), _ENV_HARDWARE),
+        "config": _safe_config(environment.get("config") or {},
+                               include_device_names),
+        "process": _pick(environment.get("process"), _ENV_PROCESS),
+    }
+    nvidia = _pick((environment.get("hardware") or {}).get("nvidia")
+                   if isinstance(environment.get("hardware"), dict) else {},
+                   _ENV_NVIDIA)
+    if nvidia:
+        env["hardware"]["nvidia"] = nvidia
+    if environment.get("_dropped") is not None:
+        try:
+            env["_dropped"] = int(environment.get("_dropped"))
+        except Exception:
+            pass
+    return env
+
+
 def read_log_tail(path: str, limit: int = MAX_LOG_BYTES,
                   workspace: str = "") -> str:
     try:
@@ -412,6 +561,9 @@ settings.json, паролей и токенов, абсолютных путей
 _REASONS = {
     "ENGINE_PROCESS_EXITED": "процесс движка завершился",
     "ENGINE_HUNG": "движок жив, но перестал отвечать",
+    "IPC_LOOP_HUNG": "основной IPC-цикл не отвечает на ping",
+    "OPERATION_STALLED": "операция не сообщает прогресс",
+    "MODEL_LOAD_STALLED": "загрузка моделей не сообщает прогресс",
     "PIPELINE_OPERATION_FAILED": "операция перевода завершилась ошибкой",
     "AUDIO_INPUT_OPEN_FAILED": "входной аудиопоток не открылся",
     "AUDIO_CAPTURE_NO_DATA": "микрофон не прислал ни одного кадра",
@@ -444,7 +596,8 @@ def _verdict(safe_events: list[dict], summary: dict, environment: dict) -> dict:
                    if e.get("stage") == "IPC"
                    and e.get("reason_code") == "process_exited"), None)
     hung = next((e for e in reversed(safe_events)
-                 if e.get("reason_code") == "engine_hung"), None)
+                 if e.get("reason_code") in ("engine_hung", "ipc_loop_hung")),
+                None)
 
     def result(verdict: str, reason: str, *, confidence: str = "high",
                failed_stage: str = "", evidence: str = "") -> dict:
@@ -462,7 +615,7 @@ def _verdict(safe_events: list[dict], summary: dict, environment: dict) -> dict:
                       evidence="событие завершения процесса/exit code")
     if hung:
         return result("FAIL", "ENGINE_HUNG",
-                      evidence="heartbeat не приходил дольше таймаута")
+                      evidence="основной IPC-цикл не ответил на ping")
     if export_failed:
         return result("FAIL", "DIAGNOSTIC_EXPORT_FAILED",
                       failed_stage="IPC", evidence="ошибка сборки ZIP")
@@ -513,13 +666,8 @@ def build_report(path: str, *, events: list[dict], environment: dict,
     `diagnostics.log` формируется из уже очищенных событий, а не из
     исходного журнала: в старых строках могли быть фразы и переводы.
     """
-    safe_events = [sanitize_event(event, workspace) for event in events]
-    if not include_device_names:
-        for event in safe_events:
-            for key in ("device", "device_name", "input_device",
-                        "output_device"):
-                if event.get(key):
-                    event[key] = "аудиоустройство"
+    safe_events = [sanitize_event(event, workspace, include_device_names)
+                   for event in events]
     summary = summarize(safe_events)
     verdict = _verdict(safe_events, summary, environment)
     summary["summary"] = _text_summary(safe_events)
@@ -550,7 +698,8 @@ def build_report(path: str, *, events: list[dict], environment: dict,
             "diagnostics_log": "diagnostics.log",
         },
     }
-    clean_env = {k: v for k, v in environment.items() if k != "_dropped"}
+    clean_env = _safe_environment(environment, include_device_names)
+    clean_env.pop("_dropped", None)
     redaction = {
         "schema": SCHEMA_VERSION,
         "removed": ["аудио", "полный текст фраз и переводов", "сырые логи",
@@ -614,6 +763,7 @@ def error_fields(exc: BaseException, workspace: str = "") -> dict:
         tb = ""
     return {
         "error_class": type(exc).__name__,
+        "errno": getattr(exc, "errno", None),
         "error": redact_text(exc, workspace),
         "traceback": redact_text(tb, workspace, limit=4000),
     }
