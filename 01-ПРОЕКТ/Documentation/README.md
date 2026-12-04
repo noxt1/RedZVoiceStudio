@@ -139,6 +139,7 @@ Auraloom/                    # корень проекта
 │   │   ├── voice_controller.py # запись образца, дубли, сравнение
 │   │   ├── models.py        # модели QML: подсказки, дубли, семплы, история
 │   │   └── qml/             # main.qml, pages/*.qml, Auraloom/ (дизайн-система), icons/
+│   ├── diagnostics.py       # кольцевой буфер событий и единый диагностический ZIP
 │   ├── studio_core.py       # Recorder, reference, запуск движка, раскладка файлов
 │   ├── studio_paths.py      # workspace, engine, профили, сидинг, single-instance lock
 │   ├── live_client.py       # клиент движка (subprocess + JSON-lines IPC)
@@ -154,7 +155,7 @@ Auraloom/                    # корень проекта
 │   └── qt_license_policy    # см. tools/qt_modules.py: какие Qt-модули можно
 │                            # ставить в бандл (GPLv3-only вырезаются)
 ├── tools/                   # CLI: движок перевода, озвучка, проверки, сборка
-├── tests/                   # unittest (561 тест, 1 пропущен)
+├── tests/                   # unittest (582 теста, 1 пропущен)
 ├── voices/ player/ html/ sounds/ out/   # ресурсы озвучки и плеера
 ├── lines.json               # 33 фразы: es/ru/en/ow/it, категории, клавиши
 ├── dist/beta/               # превью-сборки; рабочий ONEDIR-бандл — ../03-ТЕСТОВЫЙ-EXE/Auraloom
