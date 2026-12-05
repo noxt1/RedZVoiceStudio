@@ -19,12 +19,28 @@
 - **Лицензионное досье TTS:** Создан `SPRINT_17_TTS_LICENSE_EVIDENCE_AUDIT.md` с полной таблицей 8 компонентов, первичными источниками, SHA, лицензиями кода/весов/артефактов.
 - **Qwen3-TTS (0.6B/1.7B/tokenizer):** `VERIFIED` (Apache-2.0 код + веса). Подтверждено HF API.
 - **ZONOS3-Mini / ZONOS3-Mini-HF:** `VERIFIED_WITH_OBLIGATIONS` (Apache-2.0 веса + MIT код + third-party: AntSpeaker, Transformers, torchaudio).
-- **MOSS-TTS-Realtime / MOSS audio tokenizer:** `VERIFIED` (Apache-2.0) / `CONDITIONAL` (remote code + runtime package).
+- **MOSS-TTS-Realtime:** `VERIFIED` (Apache-2.0 код+веса) / `CONDITIONAL` (remote code + runtime package). **MOSS audio tokenizer:** `VERIFIED` (Apache-2.0 код+веса).
 - **XTTS-v2:** `BLOCKED` (CPML, non-commercial). Без изменений.
 - **Silero VAD v6:** `UNVERIFIED` — обнаружен конфликт: код MIT (LICENSE file), веса возможно CC BY-NC 4.0 (README badge). Потенциально `BLOCKED`. Профиль не изменялся.
 - **7 unknown binary artifacts:** Доказательств недостаточно. Лицензии пакетов известны, но data ≠ code. Не добавлены в профиль.
 - **Release Gate:** по-прежнему FAIL (21 замечание). Не изменялся.
 - **commercial_release_profile.json:** не изменялся.
+
+
+## Статус после Sprint 18 (2026-12-05)
+
+- **Сквозная сверка:** Документация, лицензионное досье, профиль и Gate сверены. Обнаружено 7 противоречий.
+- **Gate:** 21 замечание (подтверждено фактическим запуском с --unsafe-test-profile).
+- **Profile SHA mismatch:** PRODUCTION_PROFILE_SHA256 в commercial_profile.py не совпадает с фактическим SHA профиля (Sprint 16 изменил профиль, но не обновил SHA).
+- **Qwen3-TTS:** APPROVED в профиле, но без evidence-записей (conditions как строки, не dict).
+- **ZONOS3-Mini/HF:** CONDITIONAL, conditions не верифицированы.
+- **MOSS-TTS-Realtime:** CONDITIONAL (remote code, runtime package). Отдельно от MOSS audio tokenizer.
+- **MOSS audio tokenizer:** CONDITIONAL в профиле, VERIFIED в аудите Sprint 17. Расхождение.
+- **Silero VAD v6:** UNVERIFIED — код MIT, веса возможно CC BY-NC 4.0 (README badge). Конфликт не разрешён.
+- **7 unknown binary artifacts:** Не в профиле. Лицензии пакетов ≠ лицензии файлов.
+- **XTTS-v2:** BLOCKED (CPML). Без изменений.
+- **commercial_release_profile.json:** не изменялся.
+- **commercial_profile.py:** не изменялся (SHA mismatch задокументирован).
 
 
 ## Арифметика 22 vs 23 назначений
@@ -177,8 +193,8 @@
 **Что нужно для закрытия:** документальное подтверждение лицензии для каждого файла (LICENSE-файл, NOTICE, или явное указание в METADATA/README пакета).
 
 
-### B-3. Silero VAD (#11, #15) — **ОБНОВЛЕНО Sprint 17**
-**Предупреждение:** README badge Silero VAD указывает CC BY-NC 4.0 для весов. Код MIT (LICENSE file). Лицензия весов не подтверждена — потенциально BLOCKED. См. `SPRINT_17_TTS_LICENSE_EVIDENCE_AUDIT.md`, раздел 3.8.
+### B-3. Silero VAD (#11, #15) — **ОБНОВЛЕНО Sprint 18**
+**Предупреждение:** README badge Silero VAD указывает CC BY-NC 4.0 для весов. Код MIT (LICENSE file). Лицензия весов не подтверждена — потенциально BLOCKED. Источник предупреждения: README badge (https://github.com/snakers4/silero-vad#readme). SHA-256 файла зафиксирован: 4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2. См. `SPRINT_17_TTS_LICENSE_EVIDENCE_AUDIT.md`, раздел 3.8 и `SPRINT_18_PROFILE_EVIDENCE_CONSISTENCY_AUDIT.md`, раздел 4.5.
 
 - **ID:** #11, #15
 - **Категория:** P2 (evidence) + P1 (файл)

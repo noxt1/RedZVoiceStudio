@@ -122,7 +122,7 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
 - Устаревшая запись `piper-removed` — **решена в Sprint 16** (компонент удалён из профиля).
 - 7 unknown binary artifacts (librosa, qwen_tts, scipy, sentencepiece) — лицензии пакетов известны (ISC, Apache-2.0, BSD-3, Apache-2.0), но доказательств для каждого файла недостаточно (data ≠ code). Не добавлены в профиль.
 - Silero VAD: CONDITIONAL (MIT notice + pin revision не верифицированы). **Предупреждение Sprint 17:** README badge Silero VAD указывает CC BY-NC 4.0 для весов; код MIT. Лицензия весов не подтверждена — потенциально BLOCKED.
-- 8 TTS-движков: отсутствуют проверяемые evidence-записи (ZONOS3-Mini/HF, Qwen3 0.6B/1.7B, tokenizer, MOSS-TTS-Realtime, MOSS audio tokenizer).
+- 8 TTS-движков: отсутствуют проверяемые evidence-записи в профиле (ZONOS3-Mini/HF, Qwen3 0.6B/1.7B, tokenizer, MOSS-TTS-Realtime, MOSS audio tokenizer). Sprint 17: Qwen3 VERIFIED (Apache-2.0), ZONOS3 VERIFIED_WITH_OBLIGATIONS, MOSS Realtime VERIFIED/CONDITIONAL, MOSS tokenizer VERIFIED. Sprint 18: профиль не синхронизирован — Qwen3 APPROVED без evidence-записей, MOSS tokenizer CONDITIONAL (аудит says VERIFIED).
 
 ### Проверки, которые ещё не проводились
 
