@@ -41,7 +41,7 @@ PRODUCTION_PROFILE = os.path.join(
 # `tools/commercial_release_profile.json` обнаруживается как несовпадение и
 # блокирует коммерческую сборку до осознанного обновления этого значения.
 PRODUCTION_PROFILE_SHA256 = (
-    "dbceb88dcf79ecd0cb89c8632196751a20a420622169720d73e6ceda33f440fe")
+    "0ef9b91e2f29b00f06b2609c6a281d7c5c798f0f289fad25d7cbe51c3e2968b7")
 
 REQUIRED_FIELDS = [
     "id", "name", "type", "source_repo", "revision", "weights_id",
@@ -67,6 +67,11 @@ WEIGHT_EXTS = {".bin", ".pt", ".pth", ".ckpt", ".ckpt2", ".safetensors",
                ".tflite", ".pdparams", ".model", ".ftz", ".mar"}
 EXEC_EXTS = {".exe", ".dll", ".pyd", ".so", ".dylib", ".node", ".scr",
              ".com", ".msi", ".sys", ".bat", ".cmd", ".ps1"}
+# Архивы дистрибутивов (wheel/egg/tar) — не модели и не голос: их содержимое
+# не является артефактом, который надо лицензировать отдельно.
+ARCHIVE_EXTS = {".whl", ".egg", ".jar", ".tar", ".gz", ".tgz", ".bz2",
+                ".xz", ".rar", ".cab", ".zipx"}
+
 TEXT_EXTS = {".py", ".pyc", ".pyo", ".pyi", ".txt", ".md", ".json", ".qml",
              ".js", ".ts", ".css", ".html", ".htm", ".xml", ".yaml", ".yml",
              ".toml", ".ini", ".cfg", ".conf", ".csv", ".tsv", ".log",
@@ -386,6 +391,8 @@ def classify(entry) -> str:
         return "model_weights"
     if ext in EXEC_EXTS:
         return "runtime" if runtime else "executable"
+    if ext in ARCHIVE_EXTS:
+        return "runtime" if runtime else "data"
     if ext in TEXT_EXTS:
         return "runtime" if runtime else "data"
     sniff = _sniff(entry.head())

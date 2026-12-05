@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "profile": "commercial",
-  "generated_at": "2026-12-04",
+  "generated_at": "2026-12-05",
   "components": [
     {
       "id": "zonos3-mini-hf",
@@ -212,6 +212,111 @@
       "bundle_paths": [],
       "evidence_url": "Documentation/LEGAL/MODEL_LICENSES.md",
       "checked_at": "2026-12-04"
+    },
+    {
+      "id": "silero-vad-v6",
+      "name": "Silero VAD v6 (ONNX, в составе faster-whisper)",
+      "type": "asr_model",
+      "source_repo": "snakers4/silero-vad",
+      "revision": null,
+      "weights_id": "faster_whisper/assets/silero_vad_v6.onnx",
+      "sha256": "4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2",
+      "code_license": "MIT",
+      "weights_license": "MIT",
+      "commercial_use": "allowed",
+      "redistribution": "allowed",
+      "third_party_executable_code": false,
+      "attribution": "MIT, Copyright (c) 2020-present Silero Team — в THIRD_PARTY_NOTICES.md пока не внесён",
+      "status": "CONDITIONAL",
+      "conditions": [
+        {
+          "id": "add_mit_notice",
+          "evidence": "",
+          "verified_at": "",
+          "result": "pending",
+          "component": "silero-vad-v6"
+        },
+        {
+          "id": "pin_model_revision",
+          "evidence": "",
+          "verified_at": "",
+          "result": "pending",
+          "component": "silero-vad-v6"
+        }
+      ],
+      "conditions_verified": false,
+      "bundle_paths": [
+        "faster_whisper/assets/silero_vad_v6.onnx",
+        "engine/Lib/site-packages/faster_whisper/assets/silero_vad_v6.onnx"
+      ],
+      "evidence_url": "https://github.com/snakers4/silero-vad/blob/master/LICENSE",
+      "checked_at": "2026-12-05"
+    },
+    {
+      "id": "player-mp3-phrase-audio",
+      "name": "132 mp3 реплик звуковой панели (4 языка)",
+      "type": "voice_resource",
+      "source_repo": "Auraloom project (player/mp3)",
+      "revision": null,
+      "weights_id": "player/mp3/mx_*.mp3",
+      "sha256": null,
+      "code_license": "unknown",
+      "weights_license": "UNVERIFIED",
+      "commercial_use": "unverified",
+      "redistribution": "unverified",
+      "third_party_executable_code": false,
+      "attribution": "none confirmed",
+      "status": "UNVERIFIED",
+      "conditions": ["document_voice_rights_or_replace"],
+      "conditions_verified": false,
+      "bundle_paths": [
+        "player/mp3/*.mp3",
+        "player/index.html"
+      ],
+      "evidence_url": "Documentation/AUDIT/SPRINT_10_INVENTORY/COMPONENT_INVENTORY.md",
+      "checked_at": "2026-12-05"
+    },
+    {
+      "id": "tools-fixture-outgoing-ru-wav",
+      "name": "tools/fixtures/outgoing_ru.wav (XTTS-фикстура)",
+      "type": "test_fixture",
+      "source_repo": "Auraloom project (tools/bench_outgoing.py)",
+      "revision": null,
+      "weights_id": "tools/fixtures/outgoing_ru.wav",
+      "sha256": "cc5baa4d1dfa884ec756dee39cf4622833b8134aae040ba9bc4dfbd71a5d0b84",
+      "code_license": "unknown",
+      "weights_license": "CPML (выход XTTS-v2)",
+      "commercial_use": "prohibited",
+      "redistribution": "prohibited",
+      "third_party_executable_code": false,
+      "attribution": "Coqui Public Model License (XTTS-v2)",
+      "status": "BLOCKED",
+      "conditions": null,
+      "conditions_verified": null,
+      "bundle_paths": ["tools/fixtures/outgoing_ru.wav"],
+      "evidence_url": "tools/bench_outgoing.py",
+      "checked_at": "2026-12-05"
+    },
+    {
+      "id": "zonos3-tts-ref-reference",
+      "name": "voices/prompts/tts_ref/zonos3-mini_reference.wav",
+      "type": "voice_resource",
+      "source_repo": "Auraloom project (ZONOS3-Mini reference)",
+      "revision": null,
+      "weights_id": "voices/prompts/tts_ref/*_reference.wav",
+      "sha256": null,
+      "code_license": "unknown",
+      "weights_license": "UNVERIFIED",
+      "commercial_use": "unverified",
+      "redistribution": "unverified",
+      "third_party_executable_code": false,
+      "attribution": "none confirmed (голос-источник не задокументирован)",
+      "status": "UNVERIFIED",
+      "conditions": ["document_voice_rights_or_replace"],
+      "conditions_verified": false,
+      "bundle_paths": ["voices/prompts/tts_ref/*.wav"],
+      "evidence_url": "Documentation/AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md",
+      "checked_at": "2026-12-05"
     }
   ]
 }

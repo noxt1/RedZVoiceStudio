@@ -528,5 +528,90 @@ class BuildChainTests(TempCase):
         self.assertEqual(code, 0)
 
 
+# ---------------------------------------------------------------------------
+# Sprint 10: классификация архивов и связь профиля с инвентарём
+# ---------------------------------------------------------------------------
+class InventorySprint10Tests(TempCase):
+    class _Entry:
+        """Минимальная запись для classify(): путь и первые байты."""
+
+        def __init__(self, path, head=b"PK\x03\x04"):
+            self.path = path
+            self.container = ""
+            self.size = len(head)
+            self._head = head
+
+        def head(self):
+            return self._head
+
+    def _component(self, cid):
+        loaded = cp.load_profile(cp.PRODUCTION_PROFILE)
+        return {c["id"]: c for c in loaded["components"]}[cid]
+
+    def test_wheel_and_egg_are_not_model_weights(self):
+        # .whl/.egg/.tar.gz — архивы дистрибутивов, а не веса (Sprint 9 их
+        # ошибочно относил к model_weights из-за ZIP-сигнатуры).
+        for name in ("pip-25.0-py3-none-any.whl",
+                     "python_dotenv-1.0.1-py3-none-any.egg",
+                     "archive.tar.gz"):
+            entry = self._Entry("engine/Lib/test/" + name)
+            self.assertNotIn(cp.classify(entry), cp.CONTROLLED_CATEGORIES,
+                             name)
+
+    def test_zip_payload_with_dat_extension_is_still_weights(self):
+        # Переименование чекпойнта в .dat не должно обходить проверку.
+        self.assertEqual(
+            cp.classify(self._Entry("app/_internal/xtts/model.dat")),
+            "model_weights")
+
+    def test_profile_links_silero_with_hash_and_conditional_status(self):
+        comp = self._component("silero-vad-v6")
+        self.assertEqual(comp["status"], "CONDITIONAL")
+        self.assertEqual(len(comp["sha256"]), 64)
+        self.assertFalse(comp["conditions_verified"])
+
+    def test_silero_paths_resolve_to_single_component(self):
+        comp = self._component("silero-vad-v6")
+        for raw in (
+                "engine/Lib/site-packages/faster_whisper/assets/"
+                "silero_vad_v6.onnx",
+                "app/engine/Lib/site-packages/faster_whisper/assets/"
+                "silero_vad_v6.onnx"):
+            ids = [c["id"] for c in cp._covering([comp], self._Entry(raw))]
+            self.assertEqual(ids, ["silero-vad-v6"], raw)
+
+    def test_xtts_fixture_blocks_bundle(self):
+        root = self.bundle()
+        make_files(root, {"tools/fixtures/outgoing_ru.wav": b"RIFF....WAVE"})
+        ok, errors = cp.check_bundle(cp.load_profile(cp.PRODUCTION_PROFILE),
+                                     root)
+        self.assertFalse(ok)
+        self.assertTrue(
+            any("tools-fixture-outgoing-ru-wav" in e and "BLOCKED" in e
+                for e in errors), errors)
+
+    def test_identical_bytes_at_two_paths_are_checked_separately(self):
+        root = self.bundle()
+        data = b"ID3\x03\x00\x00\x00\x00\x00\x00"
+        make_files(root, {"player/mp3/mx_01.mp3": data,
+                          "player/mp3/mx_01_en.mp3": data})
+        ok, errors = cp.check_bundle(cp.load_profile(cp.PRODUCTION_PROFILE),
+                                     root)
+        self.assertFalse(ok)
+        for name in ("mx_01.mp3", "mx_01_en.mp3"):
+            self.assertTrue(any(name in e for e in errors), (name, errors))
+
+    def test_manifest_cannot_approve_component(self):
+        root = self.bundle()
+        make_files(root, {
+            "tools/fixtures/outgoing_ru.wav": b"RIFF....WAVE",
+            "payload/manifest.json": b'{"approved": true}',
+            "manifest.json": b'{"commercial": true}',
+        })
+        ok, errors = cp.check_bundle(cp.load_profile(cp.PRODUCTION_PROFILE),
+                                     root)
+        self.assertFalse(ok)
+
+
 if __name__ == "__main__":
     unittest.main()
