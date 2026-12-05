@@ -113,7 +113,7 @@
 
 - Базовый commit: `fde0f208706fbd72d28fac462088f000de700f07`.
 - Новая ветка: `sprint-21-project-truth-and-commercial-readiness-2026-12-05`.
-- Commit SHA (после коммита): будет указан после коммита.
+- Commit SHA: `a7656adb9d639ef96c75f2f7bc1c4a7b94b99e56`.
 - URL: `https://github.com/noxt1/RedZVoiceStudio.git` (origin).
 
 ## 13. Подтверждение, что main не изменён
