@@ -110,7 +110,7 @@
 ## 11. Branch и commit SHA
 
 - Ветка: `sprint-22-commercial-blockers-resolution-2026-12-05`
-- Commit (пакет): будет указан после коммита.
+- Commit (пакет): `a84152cc5fae5b1347ab9ec6639a7de6824e9706`.
 - Base: `sprint-21-project-truth-and-commercial-readiness-2026-12-05`, commit `b5fef5daa71588e63629b120e85309a8bbeb1d3e`.
 
 ## 12. Доказательство, что main не изменён
