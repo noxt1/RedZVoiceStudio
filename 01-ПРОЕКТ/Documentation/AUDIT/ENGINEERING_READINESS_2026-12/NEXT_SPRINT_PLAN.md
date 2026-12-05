@@ -14,6 +14,19 @@
 
 Источник замечаний: `FINAL_22_FINDINGS_AUDIT.md` + `SPRINT_14_REPORT.md`. Всего уникальных замечаний: **22**.
 
+## Статус после Sprint 17 (2026-12-05)
+
+- **Лицензионное досье TTS:** Создан `SPRINT_17_TTS_LICENSE_EVIDENCE_AUDIT.md` с полной таблицей 8 компонентов, первичными источниками, SHA, лицензиями кода/весов/артефактов.
+- **Qwen3-TTS (0.6B/1.7B/tokenizer):** `VERIFIED` (Apache-2.0 код + веса). Подтверждено HF API.
+- **ZONOS3-Mini / ZONOS3-Mini-HF:** `VERIFIED_WITH_OBLIGATIONS` (Apache-2.0 веса + MIT код + third-party: AntSpeaker, Transformers, torchaudio).
+- **MOSS-TTS-Realtime / MOSS audio tokenizer:** `VERIFIED` (Apache-2.0) / `CONDITIONAL` (remote code + runtime package).
+- **XTTS-v2:** `BLOCKED` (CPML, non-commercial). Без изменений.
+- **Silero VAD v6:** `UNVERIFIED` — обнаружен конфликт: код MIT (LICENSE file), веса возможно CC BY-NC 4.0 (README badge). Потенциально `BLOCKED`. Профиль не изменялся.
+- **7 unknown binary artifacts:** Доказательств недостаточно. Лицензии пакетов известны, но data ≠ code. Не добавлены в профиль.
+- **Release Gate:** по-прежнему FAIL (21 замечание). Не изменялся.
+- **commercial_release_profile.json:** не изменялся.
+
+
 ## Арифметика 22 vs 23 назначений
 
 В сводке Sprint 14 указано: P0 (6) + P1 (9) + P2 (8) = **23 назначения** при 22 уникальных замечаниях.
@@ -164,7 +177,8 @@
 **Что нужно для закрытия:** документальное подтверждение лицензии для каждого файла (LICENSE-файл, NOTICE, или явное указание в METADATA/README пакета).
 
 
-### B-3. Silero VAD (#11, #15)
+### B-3. Silero VAD (#11, #15) — **ОБНОВЛЕНО Sprint 17**
+**Предупреждение:** README badge Silero VAD указывает CC BY-NC 4.0 для весов. Код MIT (LICENSE file). Лицензия весов не подтверждена — потенциально BLOCKED. См. `SPRINT_17_TTS_LICENSE_EVIDENCE_AUDIT.md`, раздел 3.8.
 
 - **ID:** #11, #15
 - **Категория:** P2 (evidence) + P1 (файл)
@@ -294,4 +308,4 @@
 4. tts_ref: подтвердить права или заменить.
 5. XTTS fixture: удалить или заменить.
 6. Подтвердить лицензии Apache-2.0/MIT для ZONOS3-Mini, Qwen3-TTS, MOSS, Silero VAD весов (лицензия кода ≠ лицензия весов).
-7. Решить, удалять ли `piper-removed` из профиля (технически можно сделать без владельца, но желательно подтверждение).
+7. `piper-removed` удалён из профиля в Sprint 16 (#10 решён). Вопрос снят.

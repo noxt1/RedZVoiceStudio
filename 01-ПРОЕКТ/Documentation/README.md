@@ -98,7 +98,7 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
   - XTTS: только `app/_internal/tools/xtts_clone.py` (инструментальный модуль, не веса).
   - Piper: 0 файлов.
   - Импорты Engine: torch, torchaudio, transformers, faster_whisper, TTS, librosa, scipy, sentencepiece, qwen_tts — все OK.
-- Commercial Release Gate: **FAIL (3/4)** — 22 замечания (745 → 22, снижение 97%).
+- Commercial Release Gate: **FAIL (3/4)** — 21 замечание (745 → 22 в Sprint 14, → 21 в Sprint 16 после удаления piper-removed, снижение 97%).
 - SHA-256 артефактов: см. `AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_14_REPORT.md`.
 
 ### Известные ограничения
@@ -111,17 +111,17 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
 ### Юридические блокеры (P0)
 
 - XTTS-v2: CPML, BLOCKED — не входит в поставку.
-- 18 WAV prompts: UNVERIFIED — исключены из payload.
-- 132 MP3: UNVERIFIED — исключены из payload.
-- tts_ref: UNVERIFIED — исключены из payload.
-- XTTS fixture (outgoing_ru.wav): BLOCKED (CPML) — исключена из payload.
+- 18 WAV prompts: UNVERIFIED — исключены из commercial payload (packaging_rules), но исходные файлы присутствуют в репозитории (voices/prompts/).
+- 132 MP3: UNVERIFIED — исключены из commercial payload (packaging_rules), но исходные файлы присутствуют в репозитории.
+- tts_ref: UNVERIFIED — исключены из commercial payload (packaging_rules), но исходные файлы присутствуют в репозитории.
+- XTTS fixture (outgoing_ru.wav): BLOCKED (CPML) — исключена из commercial payload (packaging_rules), но исходный файл присутствует в репозитории.
 - Piper: удалён из продукта; запись `piper-removed` удалена из профиля в Sprint 16.
 
 ### Незавершённые технические задачи (P1)
 
-- Устаревшая запись `piper-removed` — **удалена в Sprint 16** (компонент отсутствует в профиле).
-- 7 unknown binary artifacts (librosa, qwen_tts, scipy, sentencepiece) — требуют покрытия в профиле.
-- Silero VAD: CONDITIONAL (MIT notice + pin revision не верифицированы).
+- Устаревшая запись `piper-removed` — **решена в Sprint 16** (компонент удалён из профиля).
+- 7 unknown binary artifacts (librosa, qwen_tts, scipy, sentencepiece) — лицензии пакетов известны (ISC, Apache-2.0, BSD-3, Apache-2.0), но доказательств для каждого файла недостаточно (data ≠ code). Не добавлены в профиль.
+- Silero VAD: CONDITIONAL (MIT notice + pin revision не верифицированы). **Предупреждение Sprint 17:** README badge Silero VAD указывает CC BY-NC 4.0 для весов; код MIT. Лицензия весов не подтверждена — потенциально BLOCKED.
 - 8 TTS-движков: отсутствуют проверяемые evidence-записи (ZONOS3-Mini/HF, Qwen3 0.6B/1.7B, tokenizer, MOSS-TTS-Realtime, MOSS audio tokenizer).
 
 ### Проверки, которые ещё не проводились
