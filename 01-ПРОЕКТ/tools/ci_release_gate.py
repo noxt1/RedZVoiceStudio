@@ -21,6 +21,18 @@
     python tools/ci_release_gate.py --policy-only         # без сборки
     python tools/ci_release_gate.py --json
 
+Commercial Release Gate (Sprint 9):
+
+    python tools/ci_release_gate.py --commercial --policy-only
+    python tools/ci_release_gate.py --commercial --bundle <payload>
+    python tools/ci_release_gate.py --commercial --bundle <payload> \\
+        --installer <Setup.exe>
+
+`--bundle` можно указывать несколько раз (app/engine/итоговый установщик).
+`--profile` в коммерческом режиме запрещён: используется только закреплённый
+производственный профиль `tools/commercial_release_profile.json`; внешний
+профиль доступен только с `--unsafe-test-profile` в изолированных тестах.
+
 Код возврата: 0 — все проверки прошли, 1 — есть провал, 2 — ошибка запуска.
 """
 
@@ -39,10 +51,6 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import release_policy as policy  # noqa: E402
 import tts_backends as tts  # noqa: E402
-try:
-    import commercial_profile as cprof  # noqa: E402
-except Exception:  # noqa: BLE001
-    cprof = None
 try:
     import commercial_profile as cprof  # noqa: E402
 except Exception:  # noqa: BLE001
@@ -244,19 +252,40 @@ def check_no_xtts_weights(bundle: str) -> Check:
     return chk.pass_(f"проверено файлов: {scanned}; XTTS-весов нет")
 
 
-DEFAULT_PROFILE = os.path.join(
+DEFAULT_PROFILE = cprof.PRODUCTION_PROFILE if cprof else os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "commercial_release_profile.json")
 
 
-def check_commercial_profile(profile_path: str) -> Check:
-    """Валидация машинно-читаемого Commercial Release Profile."""
+def _profile_path(profile_path: str | None, unsafe_test_profile: bool) -> str:
+    """Путь к профилю. Внешний профиль — только с явным тестовым флагом."""
+    if profile_path:
+        if not unsafe_test_profile:
+            raise PermissionError(
+                "--profile запрещён: коммерческий гейт использует только "
+                "производственный профиль (для изолированных тестов есть "
+                "--unsafe-test-profile)")
+        return os.path.abspath(profile_path)
+    return DEFAULT_PROFILE
+
+
+def _load_profile(path: str, unsafe_test_profile: bool):
+    if not unsafe_test_profile:
+        ok, errors = cprof.verify_production_profile(path)
+        if not ok:
+            raise PermissionError(errors[0])
+    return cprof.load_profile(path)
+
+
+def check_commercial_profile(profile_path: str | None = None,
+                             unsafe_test_profile: bool = False) -> Check:
+    """Валидация и целостность машинно-читаемого профиля."""
     chk = Check("commercial-profile", "Commercial Release Profile valid")
     if cprof is None:
         return chk.fail("модуль commercial_profile недоступен")
-    path = profile_path or DEFAULT_PROFILE
     try:
-        profile = cprof.load_profile(path)
+        path = _profile_path(profile_path, unsafe_test_profile)
+        profile = _load_profile(path, unsafe_test_profile)
     except Exception as exc:  # noqa: BLE001
         return chk.fail(f"cannot load profile: {exc}")
     ok, errors = cprof.validate_profile(profile)
@@ -266,17 +295,21 @@ def check_commercial_profile(profile_path: str) -> Check:
         return chk.fail(f"{len(errors)} issue(s): {shown}{more}")
     return chk.pass_(
         f"{len(profile.get('components', []))} components, "
-        f"profile={profile.get('profile')}")
+        f"profile={profile.get('profile')}, "
+        f"sha256={cprof.profile_sha256(path)[:12]}")
 
 
-def check_commercial_bundle(bundle: str, profile_path: str) -> Check:
-    """Состав bundle соответствует Commercial Release Profile."""
-    chk = Check("commercial-bundle", "bundle matches Commercial Release Profile")
+def check_commercial_bundle(bundle: str,
+                            profile_path: str | None = None,
+                            unsafe_test_profile: bool = False) -> Check:
+    """Фактический состав дистрибутива соответствует профилю."""
+    chk = Check("commercial-bundle",
+                "bundle matches Commercial Release Profile")
     if cprof is None:
         return chk.fail("модуль commercial_profile недоступен")
-    path = profile_path or DEFAULT_PROFILE
     try:
-        profile = cprof.load_profile(path)
+        path = _profile_path(profile_path, unsafe_test_profile)
+        profile = _load_profile(path, unsafe_test_profile)
     except Exception as exc:  # noqa: BLE001
         return chk.fail(f"cannot load profile: {exc}")
     ok, errors = cprof.check_bundle(profile, bundle)
@@ -284,16 +317,47 @@ def check_commercial_bundle(bundle: str, profile_path: str) -> Check:
         shown = "; ".join(errors[:5])
         more = f" (+{len(errors) - 5})" if len(errors) > 5 else ""
         return chk.fail(f"{len(errors)} issue(s): {shown}{more}")
-    return chk.pass_("bundle matches profile")
+    return chk.pass_(f"{bundle}: bundle matches profile")
+
+
+def check_commercial_installer(installer: str, payload: str,
+                               profile_path: str | None = None,
+                               unsafe_test_profile: bool = False) -> Check:
+    """Итоговый установщик: содержимое совпадает с проверенным payload."""
+    chk = Check("commercial-installer",
+                "installer content matches checked payload")
+    if cprof is None:
+        return chk.fail("модуль commercial_profile недоступен")
+    try:
+        path = _profile_path(profile_path, unsafe_test_profile)
+        profile = _load_profile(path, unsafe_test_profile)
+    except Exception as exc:  # noqa: BLE001
+        return chk.fail(f"cannot load profile: {exc}")
+    ok, errors = cprof.check_installer(profile, installer, payload)
+    if not ok:
+        shown = "; ".join(errors[:5])
+        more = f" (+{len(errors) - 5})" if len(errors) > 5 else ""
+        return chk.fail(f"{len(errors)} issue(s): {shown}{more}")
+    return chk.pass_(f"{os.path.basename(installer)}: content verified")
 
 
 def run(bundle: str, policy_only: bool, commercial: bool = False,
-       profile_path: str | None = None) -> list[Check]:
+        profile_path: str | None = None,
+        unsafe_test_profile: bool = False,
+        extra_bundles: tuple[str, ...] = (),
+        installers: tuple[str, ...] = ()) -> list[Check]:
     checks = [check_apache_default(), check_xtts_gate()]
     if commercial:
-        checks.append(check_commercial_profile(profile_path))
+        checks.append(check_commercial_profile(profile_path,
+                                               unsafe_test_profile))
         if not policy_only:
-            checks.append(check_commercial_bundle(bundle, profile_path))
+            targets = [bundle, *extra_bundles]
+            for target in targets:
+                checks.append(check_commercial_bundle(
+                    target, profile_path, unsafe_test_profile))
+            for installer in installers:
+                checks.append(check_commercial_installer(
+                    installer, bundle, profile_path, unsafe_test_profile))
     else:
         if not policy_only:
             checks.append(check_steam_marker(bundle))
@@ -306,25 +370,53 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="CI-гейт релизной схемы Auraloom (Steam)")
     parser.add_argument(
-        "--bundle", default=DEFAULT_BUNDLE,
-        help="папка ONEDIR-сборки (по умолчанию ../03-ТЕСТОВЫЙ-EXE/Auraloom)")
-    parser.add_argument(
         "--policy-only", action="store_true",
         help="только лицензионные проверки, без осмотра бандла")
     parser.add_argument(
         "--commercial", action="store_true",
         help="проверять Commercial Release Profile вместо обычного профиля")
     parser.add_argument(
+        "--bundle", action="append", dest="bundles", default=None,
+        metavar="PATH",
+        help="каталог или архив дистрибутива (по умолчанию "
+             "../03-ТЕСТОВЫЙ-EXE/Auraloom); можно указывать несколько раз")
+    parser.add_argument(
+        "--installer", action="append", dest="installers", default=[],
+        metavar="PATH",
+        help="итоговый установщик: содержимое обязано совпасть с --bundle")
+    parser.add_argument(
         "--profile", default=None,
-        help="путь к машинно-читаемому Commercial Release Profile (JSON)")
+        help="тестовый профиль (только вместе с --unsafe-test-profile)")
+    parser.add_argument(
+        "--unsafe-test-profile", action="store_true",
+        help="изолированные тесты: разрешить внешний профиль вместо "
+             "производственного (в сборке не используется)")
     parser.add_argument("--json", action="store_true",
                         help="вывести результат JSON-ом (для CI)")
     args = parser.parse_args(argv)
 
+    if args.profile and not args.unsafe_test_profile:
+        # Подмена производственного профиля — ошибка запуска, а не FAIL
+        # проверки: гейт не должен даже пытаться читать чужой профиль.
+        print("GATE ERROR: --profile запрещён: коммерческий гейт использует "
+              "только производственный профиль", file=sys.stderr)
+        return 2
+
+    if args.bundles:
+        bundle = os.path.abspath(args.bundles[0])
+        extra = tuple(os.path.abspath(p) for p in args.bundles[1:])
+    else:
+        bundle = os.path.abspath(DEFAULT_BUNDLE)
+        extra = ()
+    installers = tuple(os.path.abspath(p) for p in args.installers)
+
     try:
-        checks = run(os.path.abspath(args.bundle), args.policy_only,
+        checks = run(bundle, args.policy_only,
                      commercial=args.commercial,
-                     profile_path=args.profile)
+                     profile_path=args.profile,
+                     unsafe_test_profile=args.unsafe_test_profile,
+                     extra_bundles=extra,
+                     installers=installers)
     except Exception as exc:  # noqa: BLE001
         if args.json:
             print(json.dumps({"ok": False,
@@ -337,7 +429,7 @@ def main(argv: list[str] | None = None) -> int:
     ok = all(chk.ok for chk in checks)
     if args.json:
         print(json.dumps({"ok": ok, "bundle": None if args.policy_only
-                          else os.path.abspath(args.bundle),
+                          else bundle,
                           "checks": [chk.as_dict() for chk in checks]},
                          ensure_ascii=False, indent=2))
     else:

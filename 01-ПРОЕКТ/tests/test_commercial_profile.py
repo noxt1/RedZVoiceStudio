@@ -37,7 +37,7 @@ def _base_component(**overrides):
         "attribution": "none",
         "status": "APPROVED",
         "conditions": [],
-        "conditions_verified": True,
+        "conditions_verified": False,
         "bundle_paths": [],
         "evidence_url": "test",
         "checked_at": "2026-12-04",
@@ -197,15 +197,32 @@ class TestCommercialBundle(unittest.TestCase):
         self.assertTrue(any("CONDITIONAL" in e for e in errs))
 
     def test_10_conditional_with_verification(self):
-        comp = _base_component(id="cond", status="CONDITIONAL",
-                               commercial_use="conditional",
-                               conditions=["attribution"],
-                               conditions_verified=True,
-                               bundle_paths=["voices/prompts/cond.wav"])
+        # Sprint 9: булев флаг больше не заменяет доказательства — нужны
+        # записи с путём к проверяемому документу, датой и результатом.
+        d = self._make_bundle({"voices/prompts/cond.wav": b"RIFF"})
+        evidence = os.path.join(d, "evidence.md")
+        with open(evidence, "w", encoding="utf-8") as fh:
+            fh.write("attribution reviewed")
+        comp = _base_component(
+            id="cond", status="CONDITIONAL", commercial_use="conditional",
+            conditions=[{"id": "attribution", "evidence": evidence,
+                         "verified_at": "2026-12-05", "result": "pass"}],
+            conditions_verified=True, sha256=hashlib.sha256(b"RIFF").hexdigest(),
+            bundle_paths=["voices/prompts/cond.wav"])
+        prof = _profile([comp])
+        ok, errs = cp.check_bundle(prof, d)
+        self.assertTrue(ok, errs)
+
+    def test_16_conditional_with_declared_flag_only_still_blocked(self):
+        comp = _base_component(
+            id="cond", status="CONDITIONAL", commercial_use="conditional",
+            conditions=["attribution"], conditions_verified=True,
+            bundle_paths=["voices/prompts/cond.wav"])
         prof = _profile([comp])
         d = self._make_bundle({"voices/prompts/cond.wav": b"RIFF"})
         ok, errs = cp.check_bundle(prof, d)
-        self.assertTrue(ok, errs)
+        self.assertFalse(ok)
+        self.assertTrue(any("evidence" in e.lower() for e in errs), errs)
 
     def test_approved_pass(self):
         content = b"hello"

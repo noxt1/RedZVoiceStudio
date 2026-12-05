@@ -347,8 +347,25 @@ def reuse_engine(bundle: str, out_dir: str, source: str) -> dict:
             "unpacked": unpacked}
 
 
+def commercial_gate(target: str) -> None:
+    """Обязательный Commercial Gate комплекта: профиль и всё содержимое.
+
+    Проверяются payload/app.zip, payload/engine.zip, Auraloom-Setup.exe и
+    документы после фактической упаковки. Ненулевой код гейта останавливает
+    сборку до ротации: CURRENT/PREVIOUS не трогаются.
+    """
+    log("Commercial Gate: профиль, app.zip, engine.zip, Setup.exe")
+    code = subprocess.call(
+        [sys.executable, "tools/ci_release_gate.py", "--commercial",
+         "--bundle", target], cwd=APP)
+    if code != 0:
+        raise SystemExit(
+            f"Commercial Gate завершился с кодом {code}: "
+            "коммерческий комплект не собран")
+
+
 def build_payload(bundle: str, out_dir: str, version: str,
-                  reuse_from: str = "") -> dict:
+                  reuse_from: str = "", edition: str = "Test") -> dict:
     payload_dir = os.path.join(out_dir, "payload")
     os.makedirs(payload_dir, exist_ok=True)
     app_zip = os.path.join(payload_dir, "app.zip")
@@ -383,7 +400,7 @@ def build_payload(bundle: str, out_dir: str, version: str,
     manifest = {
         "product": "Auraloom",
         "version": version,
-        "edition": "Beta",
+        "edition": edition,
         "built": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "app": {"name": "app.zip", "size": os.path.getsize(app_zip),
                 "sha256": sha256(app_zip), "exe_sha256": exe_sha,
@@ -410,9 +427,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reuse-engine", default="", metavar="KIT",
                         help="переиспользовать engine.zip предыдущего "
                              "комплекта после пофайловой сверки с бандлом")
+    parser.add_argument(
+        "--edition", choices=("test", "commercial"), default="test",
+        help="test — обычный комплект; commercial — обязательный Commercial "
+             "Release Gate по готовому payload")
     parser.add_argument("--no-docs", action="store_true",
-                        help="не копировать документы тестера (для внутренней "
-                             "коммерческой сборки)")
+                        help="не копировать документы тестера (коммерческий "
+                             "комплект: Commercial Gate всё равно обязателен)")
     parser.add_argument("--ephemeral", default="", metavar="DIR",
                         help="тестовый режим: собрать в каталог внутри "
                              "системного temp и НЕ ротировать; постоянных "
@@ -420,6 +441,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true",
                         help="ротировать даже замороженный CURRENT")
     args = parser.parse_args(argv)
+    # "--no-docs" — документированный путь внутренней коммерческой сборки,
+    # поэтому он обязан пройти Commercial Gate, а не обходить его.
+    commercial = args.edition == "commercial" or args.no_docs
     bundle = os.path.abspath(args.bundle)
     if not os.path.isfile(os.path.join(bundle, "Auraloom.exe")):
         raise SystemExit(f"нет бандла: {bundle}")
@@ -437,12 +461,16 @@ def main(argv: list[str] | None = None) -> int:
         setup = build_setup(out_dir)
         log(f"Setup.exe: {setup} ({os.path.getsize(setup):,} Б)")
     if not args.skip_payload:
-        manifest = build_payload(bundle, out_dir, version, args.reuse_engine)
+        manifest = build_payload(
+            bundle, out_dir, version, args.reuse_engine,
+            "Commercial" if commercial else "Test")
         log(f"manifest: {manifest['version']}, "
             f"required {manifest['required_space'] / 1024 ** 3:.1f} ГБ")
         if not args.no_docs:
             copy_tester_docs(out_dir)
         write_kit_checksums(out_dir, manifest)
+        if commercial:
+            commercial_gate(out_dir)
     if not ephemeral:
         try:
             build_retention.rotate_kit(build_retention.KITS, out_dir,

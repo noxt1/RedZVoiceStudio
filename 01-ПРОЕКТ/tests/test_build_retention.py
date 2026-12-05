@@ -370,9 +370,10 @@ class KitPolicyEnforcementTest(unittest.TestCase):
                 fh.write(b"setup")
             return path
 
-        def fake_payload(bundle, out, version, reuse):
+        def fake_payload(bundle, out, version, reuse, edition="Test"):
             calls["payload"] = out
-            return {"version": version, "required_space": 1}
+            return {"version": version, "required_space": 1,
+                    "edition": edition}
 
         def fake_rotate(root, staging, force=False):
             calls["rotate"] = (root, staging)

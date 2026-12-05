@@ -31,3 +31,10 @@ jobs:
         run: python tools/run_tests.py ui -v
       - name: Release policy (без сборки)
         run: python tools/ci_release_gate.py --policy-only
+      # Структурная проверка и отпечаток Commercial Release Profile.
+      # Полный commercial-bundle gate (фактические архивы установщика и
+      # комплекта) — шаг сборки: build_installer.py --edition commercial и
+      # build_kit.py --edition commercial. Здесь он не запускается, потому
+      # что артефактов дистрибутива в репозитории нет.
+      - name: Commercial profile (структура и SHA-256)
+        run: python tools/ci_release_gate.py --commercial --policy-only

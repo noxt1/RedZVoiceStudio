@@ -251,7 +251,8 @@ def materialize_engine(engine_src: str, dst: str) -> int:
     return count
 
 
-def build_payload(stage: str, setup: str, uninstall: str, bundle: str) -> dict:
+def build_payload(stage: str, setup: str, uninstall: str, bundle: str,
+                  edition: str = "Test") -> dict:
     payload = os.path.join(stage, "payload")
     if os.path.isdir(payload):
         shutil.rmtree(payload)
@@ -277,6 +278,7 @@ def build_payload(stage: str, setup: str, uninstall: str, bundle: str) -> dict:
 
     exe = os.path.join(payload, "app", "Auraloom.exe")
     sums = {
+        "edition": edition,
         "Auraloom.exe": sha256(exe),
         "app/Auraloom.exe": sha256(exe),
         "setup.exe": sha256(os.path.join(payload, "setup.exe")),
@@ -289,13 +291,31 @@ def build_payload(stage: str, setup: str, uninstall: str, bundle: str) -> dict:
     return {"payload": payload, "sums": sums, "exe_sha": sums["Auraloom.exe"]}
 
 
-def release_gate(payload: str) -> None:
-    """Гейт по готовому payload/app: политика движков и лицензии поставки."""
+def release_gate(payload: str, commercial: bool = False) -> None:
+    """Гейт по готовому payload: политика движков и лицензии поставки.
+
+    Для коммерческой сборки Commercial Gate обязателен и проверяет весь
+    payload: профиль, app, engine и вложенные архивы. Любая ошибка гейта
+    останавливает сборку до упаковки SFX.
+    """
     app_dir = os.path.join(payload, "app")
+    if commercial:
+        run([sys.executable, "tools/ci_release_gate.py", "--commercial",
+             "--bundle", payload])
+        # check_distribution проверяет фактические файлы (Qt GPLv3-only,
+        # piper, веса XTTS, LICENSES) по всему payload, включая engine.
+        run([sys.executable, "tools/check_distribution.py", "--dist", payload])
+        return
     run([sys.executable, "tools/ci_release_gate.py", "--bundle", app_dir])
     # check_distribution проверяет фактические файлы (Qt GPLv3-only, piper,
     # веса XTTS, LICENSES), а не только .spec.
     run([sys.executable, "tools/check_distribution.py", "--dist", app_dir])
+
+
+def gate_installer(payload: str, sfx: str) -> None:
+    """Проверить итоговый установщик: содержимое совпадает с payload."""
+    run([sys.executable, "tools/ci_release_gate.py", "--commercial",
+         "--bundle", payload, "--installer", sfx])
 
 
 # --------------------------------------------------------------------------
@@ -415,7 +435,12 @@ def main(argv: list[str] | None = None) -> int:
                         help="распаковать SFX и проверить установку/удаление")
     parser.add_argument("--bundle", default="",
                         help="готовый ONEDIR (по умолчанию staging, иначе active)")
+    parser.add_argument(
+        "--edition", choices=("test", "commercial"), default="test",
+        help="test — обычная сборка; commercial — обязательный Commercial "
+             "Release Gate по профилю, app, engine и установщику")
     args = parser.parse_args(argv)
+    commercial = args.edition == "commercial"
     try:
         require_tools()
         if args.check:
@@ -428,8 +453,9 @@ def main(argv: list[str] | None = None) -> int:
         log(f"бандл: {bundle}")
         exe = verify_bundle(bundle)
         setup, uninstall = build_installer_core()
-        built = build_payload(STAGE, setup, uninstall, bundle)
-        release_gate(built["payload"])
+        built = build_payload(STAGE, setup, uninstall, bundle,
+                              "Commercial" if commercial else "Test")
+        release_gate(built["payload"], commercial)
         tmp_sfx = build_sfx(built["payload"])
         # Проверки — только по временному файлу. Целевой установщик
         # подменяется последним шагом, после полного PASS.
@@ -439,6 +465,10 @@ def main(argv: list[str] | None = None) -> int:
                      "app/Auraloom.exe", "engine/python/python.exe"):
             if need not in names:
                 raise BuildError(f"в SFX нет {need}")
+        if commercial:
+            # Итоговый установщик проверяется после упаковки и до замены
+            # целевого файла: SFX не может нести того, чего нет в payload.
+            gate_installer(built["payload"], tmp_sfx)
         if args.install_test:
             install_test(tmp_sfx)
         os.replace(tmp_sfx, SFX_PATH)
