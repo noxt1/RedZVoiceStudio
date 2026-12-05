@@ -18,15 +18,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from tools import build_kit  # noqa: E402
+from tools import build_kit, packaging_rules  # noqa: E402
 
 
 def make_engine(root: str) -> str:
     engine = os.path.join(root, "engine")
     os.makedirs(os.path.join(engine, "python"))
     os.makedirs(os.path.join(engine, "Lib", "site-packages", "torch"))
-    with open(os.path.join(engine, "python", "python.exe"), "wb") as fh:
-        fh.write(b"python-binary")
+    # Сборка требует наличия обязательных файлов движка (Sprint 11):
+    # без них проверка состава не даёт отличить потерю от фикстуры.
+    for rel in packaging_rules.ENGINE_REQUIRED:
+        path = os.path.join(engine, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if not os.path.isfile(path):
+            with open(path, "wb") as fh:
+                fh.write(b"required")
     with open(os.path.join(engine, "Lib", "site-packages", "torch",
                            "version.py"), "w", encoding="utf-8") as fh:
         fh.write("__version__ = '2.11.0'\n")

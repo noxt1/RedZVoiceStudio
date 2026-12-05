@@ -43,9 +43,10 @@ APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(APP)
 
 try:  # запуск как tools/build_installer.py
-    from tools import build_retention
+    from tools import build_retention, packaging_rules
 except ImportError:  # pragma: no cover
     import build_retention
+    import packaging_rules
 
 BUILDS = os.path.join(REPO, "03-ТЕСТОВЫЙ-EXE")
 STAGING = os.path.join(BUILDS, ".Auraloom-staging")
@@ -235,19 +236,26 @@ def materialize_app(dst: str, bundle: str) -> int:
 def materialize_engine(engine_src: str, dst: str) -> int:
     """Положить реальные файлы движка в payload.
 
-    Junction — не содержимое: os.walk идёт по нему, но каждый файл
-    линкуется/копируется в payload, поэтому внутри SFX окажутся настоящие
-    python.exe и site-packages, а не ссылка на папку разработчика.
+    Junction — не содержимое: файлы линкуются/копируются в payload, поэтому
+    внутри SFX окажутся настоящие python.exe и site-packages, а не ссылка на
+    папку разработчика.
+
+    Состав — по единым правилам `packaging_rules.iter_engine_files` (те же,
+    что у engine.zip): тестовые данные сторонних пакетов, заголовки и
+    отладочные символы в поставку не попадают.
     """
     count = 0
-    for root, dirs, files in os.walk(engine_src):
-        rel = os.path.relpath(root, engine_src)
-        out_dir = dst if rel == "." else os.path.join(dst, rel)
-        os.makedirs(out_dir, exist_ok=True)
-        for name in files:
-            _link_or_copy(os.path.join(root, name),
-                          os.path.join(out_dir, name))
-            count += 1
+    rels: list[str] = []
+    for path, rel in packaging_rules.iter_engine_files(engine_src):
+        out = os.path.join(dst, rel.replace("/", os.sep))
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        _link_or_copy(path, out)
+        count += 1
+        rels.append(rel)
+    missing = packaging_rules.check_engine_required(rels)
+    if missing:
+        raise BuildError("в payload/engine не хватает обязательных файлов: "
+                         + ", ".join(missing))
     return count
 
 

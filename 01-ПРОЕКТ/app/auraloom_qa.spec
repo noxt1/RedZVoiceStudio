@@ -33,12 +33,15 @@ qa_dist = os.path.normpath(os.path.join(
     ROOT, "..", "04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ", "ManualQA"))
 print(">>> QA DIST =", qa_dist)
 
+# Правила состава — один источник истины (tools/packaging_rules.py).
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from packaging_rules import app_tool_missing, app_tool_files  # noqa: E402
+
 datas = []
 for src, dest in (
     (os.path.join(ROOT, "lines.json"), "."),
     (os.path.join(ROOT, "player"), "player"),
     (os.path.join(ROOT, "voices"), "voices"),
-    (os.path.join(ROOT, "tools"), "tools"),
     # Qt/QML-интерфейс: qml/main.qml, qml/Auraloom (компоненты + иконки), qml/pages
     (os.path.join(ROOT, "app", "qtapp", "qml"), "qtapp/qml"),
     (os.path.join(ROOT, "app", "studio.ico"), "."),
@@ -72,6 +75,18 @@ for src, dest in (
         print(">>> data:", src, "->", dest)
     else:
         print(">>> MISSING:", src)
+
+# tools/ — только allowlist runtime-модулей. Раньше каталог копировался
+# целиком, и в app.zip попадали бенчмарки, проверочные скрипты и тестовые
+# данные, включая WAV, синтезированный XTTS (CPML).
+_missing_tools = app_tool_missing(ROOT)
+if _missing_tools:
+    raise SystemExit("нет runtime-модулей tools/: " + ", ".join(_missing_tools))
+_tool_files = app_tool_files(ROOT)
+if len(_tool_files) < 1:
+    raise SystemExit("tools/: allowlist пуст, сборка без движка бессмысленна")
+datas += _tool_files
+print(">>> data: tools (allowlist):", len(_tool_files), "файл(ов)")
 
 # Включаем UI-модули (Liquid Glass)
 ui_src = os.path.join(ROOT, "app", "ui")

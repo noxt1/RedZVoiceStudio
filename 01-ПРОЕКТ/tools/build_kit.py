@@ -30,9 +30,10 @@ APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(APP)
 
 try:  # запуск и как tools/build_kit.py, и как tools.build_kit из тестов
-    from tools import build_retention
+    from tools import build_retention, packaging_rules
 except ImportError:  # pragma: no cover
     import build_retention
+    import packaging_rules
 
 # Документы тестера кладутся в корень комплекта: человек, который не знает
 # проекта, должен найти инструкцию рядом с Setup.exe, а не в Git.
@@ -113,12 +114,23 @@ def build_setup(out_dir: str) -> str:
 
 
 def zip_tree(zip_path: str, root: str, arc_prefix: str,
-             skip_dirs=(), skip_ext=()) -> tuple[int, int]:
-    """Упаковать каталог без сжатия (ZIP64), вернуть (файлов, байт)."""
+             skip_dirs=(), skip_ext=(), entries=None) -> tuple[int, int]:
+    """Упаковать каталог без сжатия (ZIP64), вернуть (файлов, байт).
+
+    `entries` — готовый список `(абсолютный путь, путь внутри архива)`.
+    Движок передаёт его из `packaging_rules.iter_engine_files()`: состав
+    архива определяется правилами, а не содержимым каталога.
+    """
     count = 0
     size = 0
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_STORED,
                          allowZip64=True) as zf:
+        if entries is not None:
+            for src, rel in entries:
+                zf.write(src, arc_prefix + "/" + rel)
+                count += 1
+                size += os.path.getsize(src)
+            return count, size
         for base, dirs, files in os.walk(root):
             rel = os.path.relpath(base, root)
             dirs[:] = [d for d in dirs if d not in skip_dirs]
@@ -263,6 +275,7 @@ def verify_engine_zip(zip_path: str, engine_dir: str,
             raise SystemExit(f"движок в бандле другой: {sig} != {expected_sig}")
     problems: list[str] = []
     seen: set[str] = set()
+    seen_rel: set[str] = set()
     total = 0
     with zipfile.ZipFile(zip_path) as zf:
         for info in zf.infolist():
@@ -276,6 +289,13 @@ def verify_engine_zip(zip_path: str, engine_dir: str,
             if not rel or rel.startswith("/") or ".." in rel.split("/"):
                 problems.append(f"небезопасный путь: {name}")
                 continue
+            excluded = packaging_rules.engine_skip_reason(rel, engine_dir)
+            if excluded:
+                # Архив, собранный старыми правилами (весь site-packages,
+                # тестовые данные, __pycache__), не переиспользуем.
+                problems.append(f"engine.zip собран по старым правилам: "
+                                f"{rel} ({excluded})")
+                continue
             path = os.path.join(engine_dir, *rel.split("/"))
             if not os.path.isfile(path):
                 problems.append(f"в движке нет файла: {rel}")
@@ -285,18 +305,22 @@ def verify_engine_zip(zip_path: str, engine_dir: str,
                 problems.append(f"другое содержимое: {rel}")
             else:
                 seen.add(os.path.normcase(os.path.realpath(path)))
+                seen_rel.add(rel)
                 total += info.file_size
             if len(problems) >= 6:
                 break
     if not problems:
-        on_disk: set[str] = set()
-        for base, _dirs, files in os.walk(engine_dir):
-            for name in files:
-                on_disk.add(os.path.normcase(os.path.realpath(
-                    os.path.join(base, name))))
-        if len(on_disk) != len(seen):
+        # Сверяем не со всем каталогом, а с ожидаемым составом по правилам
+        # упаковки: тестовые данные остаются на диске, но в архив не идут.
+        expected = {rel for _src, rel in
+                    packaging_rules.iter_engine_files(engine_dir)}
+        if expected != seen_rel:
+            extra = sorted(seen_rel - expected)[:3]
+            absent = sorted(expected - seen_rel)[:3]
             problems.append(
-                f"в движке {len(on_disk)} файлов, в архиве {len(seen)}")
+                f"состав архива не совпадает с правилами: "
+                f"в архиве {len(seen_rel)}, ожидается {len(expected)}; "
+                f"лишние {extra}; нет {absent}")
     if problems:
         raise SystemExit("движок не идентичен архиву:\n  "
                          + "\n  ".join(problems))
@@ -388,8 +412,15 @@ def build_payload(bundle: str, out_dir: str, version: str,
     if reuse_from:
         engine_meta = reuse_engine(bundle, out_dir, reuse_from)
     else:
-        log("payload/engine.zip (56k файлов, самый долгий шаг)")
-        files, unpacked_engine = zip_tree(engine_zip, engine, "engine")
+        log("payload/engine.zip (состав по tools/packaging_rules.py)")
+        entries = list(packaging_rules.iter_engine_files(engine))
+        missing = packaging_rules.check_engine_required(
+            [rel for _src, rel in entries])
+        if missing:
+            raise SystemExit("в engine.zip не хватает обязательных файлов: "
+                             + ", ".join(missing))
+        files, unpacked_engine = zip_tree(
+            engine_zip, engine, "engine", entries=entries)
         log(f"  {files} файлов, {unpacked_engine / 1024 ** 3:.2f} ГБ")
         engine_meta = {"name": "engine.zip",
                        "size": os.path.getsize(engine_zip),

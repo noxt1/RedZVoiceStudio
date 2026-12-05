@@ -30,12 +30,16 @@ print(">>> ROOT =", ROOT)
 qa_dist = os.path.join(ROOT, "release", "ManualQA")
 print(">>> QA DIST =", qa_dist)
 
+# Правила состава — общие с основным EXE (tools/packaging_rules.py):
+# тестовые фикстуры и dev-скрипты tools/ в поставку не идут.
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from packaging_rules import app_tool_files  # noqa: E402
+
 datas = []
 for src, dest in (
     (os.path.join(ROOT, "lines.json"), "."),
     (os.path.join(ROOT, "player"), "player"),
     (os.path.join(ROOT, "voices"), "voices"),
-    (os.path.join(ROOT, "tools"), "tools"),
     (os.path.join(ROOT, "installers"), "installers"),
     (os.path.join(ROOT, "fxmanifest.lua"), "."),
     (os.path.join(ROOT, "client.lua"), "."),
@@ -61,6 +65,9 @@ for src, dest in (
         print(">>> data:", src, "->", dest)
     else:
         print(">>> MISSING:", src)
+
+datas += app_tool_files(ROOT)
+print(">>> data: tools (allowlist):", len(app_tool_files(ROOT)), "файл(ов)")
 
 # Включаем app/ (включая legacy_entry.py и все модули старого UI)
 app_src = os.path.join(ROOT, "app")
