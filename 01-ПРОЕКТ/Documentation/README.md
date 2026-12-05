@@ -1,7 +1,7 @@
 # Auraloom — документация
 
 Единая точка входа в документацию проекта. Актуальное состояние на
-**2026-12-03** сводят: **`AI_HANDOFF.md`** (состояние и архитектура, раздел
+**2026-12-05** сводят (Sprint 14/15, Engineering Readiness): **`AI_HANDOFF.md`** (состояние и архитектура, раздел
 «СОСТОЯНИЕ НА 2026-12-03»), **`ROADMAP.md`** (единственный актуальный план
 работ), **`AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md`** (объём
 рабочей папки), **`AUDIT/AURALOOM_REPOSITORY_CLEANUP_REPORT_2026-12-03.md`**
@@ -87,6 +87,55 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
   произношения, которые проигрываются без Piper; если файла нет, подсказка
   просто не звучит (`app/voice_prompts.py`), а не падает.
 
+## Состояние на 2026-12-05 (Sprint 14/15 — Engineering Readiness)
+
+### Подтверждённое состояние
+
+- Тесты: **732 OK, 1 skip** (unittest discover, 2026-12-05). compileall PASS.
+- Коммерческая сборка (Sprint 14): `python tools/build_installer.py --edition commercial` выполнена.
+  - app.zip: 3001 записей, 290 МБ. Исключённые ресурсы: 0 (player/mp3, prompt_*.wav, tts_ref).
+  - engine.zip: 21696 записей, 4.9 ГБ. Тестовые данные: 0 (только 3 легитимных исходника).
+  - XTTS: только `app/_internal/tools/xtts_clone.py` (инструментальный модуль, не веса).
+  - Piper: 0 файлов.
+  - Импорты Engine: torch, torchaudio, transformers, faster_whisper, TTS, librosa, scipy, sentencepiece, qwen_tts — все OK.
+- Commercial Release Gate: **FAIL (3/4)** — 22 замечания (745 → 22, снижение 97%).
+- SHA-256 артефактов: см. `AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_14_REPORT.md`.
+
+### Известные ограничения
+
+- Setup.exe (SFX) не собран — Gate заблокировал до упаковки (корректное поведение).
+- Аппаратное тестирование не выполнялось.
+- Полноценное E2E-тестирование приложения не выполнялось (только импорты и статические проверки).
+- `check_distribution.py`: notices FAIL (pre-existing path issue: LICENSES/ лежит в `app/_internal/LICENSES`).
+
+### Юридические блокеры (P0)
+
+- XTTS-v2: CPML, BLOCKED — не входит в поставку.
+- 18 WAV prompts: UNVERIFIED — исключены из payload.
+- 132 MP3: UNVERIFIED — исключены из payload.
+- tts_ref: UNVERIFIED — исключены из payload.
+- XTTS fixture (outgoing_ru.wav): BLOCKED (CPML) — исключена из payload.
+- Piper: удалён из продукта (RESEARCH_ONLY, неактуальная запись в профиле).
+
+### Незавершённые технические задачи (P1)
+
+- Устаревшая запись `piper-removed` в профиле.
+- 7 unknown binary artifacts (librosa, qwen_tts, scipy, sentencepiece) — требуют покрытия в профиле.
+- Silero VAD: CONDITIONAL (MIT notice + pin revision не верифицированы).
+- 8 TTS-движков: отсутствуют проверяемые evidence-записи (ZONOS3-Mini/HF, Qwen3 0.6B/1.7B, tokenizer, MOSS-TTS-Realtime, MOSS audio tokenizer).
+
+### Проверки, которые ещё не проводились
+
+- Аппаратное тестирование (микрофон, VB-CABLE, игра, PTT).
+- E2E-тестирование приложения.
+- Коммерческий выпуск заблокирован юридически до разрешения P0-блокеров.
+
+### Подробные отчёты
+
+- `AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_14_REPORT.md` — верификация коммерческой сборки.
+- `AUDIT/ENGINEERING_READINESS_2026-12/FINAL_22_FINDINGS_AUDIT.md` — аудит 22 замечаний.
+- `AUDIT/ENGINEERING_READINESS_2026-12/NEXT_SPRINT_PLAN.md` — план устранения (Sprint 15).
+
 ## Документы
 
 | Документ | О чём |
@@ -105,6 +154,9 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
 | [AUDIT/AURALOOM_REPOSITORY_CLEANUP_REPORT_2026-12-03.md](AUDIT/AURALOOM_REPOSITORY_CLEANUP_REPORT_2026-12-03.md) | **очистка 03.12**: что оставлено, перенесено в архив, удалено и чем проверено |
 | [ARCHIVE/AURALOOM_ARCHIVE_INDEX.md](ARCHIVE/AURALOOM_ARCHIVE_INDEX.md) | **облачная страховка** исторических сборок: локальная копия `B:\Auraloom-Archive\2026-12-03` удалена 03.12; это не рабочий архив |
 | [AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md](AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md) | **распространение 18 WAV**: происхождение, статус `UNVERIFIED`, вхождение в коммерческий комплект |
+| [AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_14_REPORT.md](AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_14_REPORT.md) | **Sprint 14**: верификация коммерческой сборки, SHA-256 артефактов, Gate 745→22 |
+| [AUDIT/ENGINEERING_READINESS_2026-12/FINAL_22_FINDINGS_AUDIT.md](AUDIT/ENGINEERING_READINESS_2026-12/FINAL_22_FINDINGS_AUDIT.md) | **аудит 22 замечаний**: P0 (6), P1 (9), P2 (8), критерии закрытия |
+| [AUDIT/ENGINEERING_READINESS_2026-12/NEXT_SPRINT_PLAN.md](AUDIT/ENGINEERING_READINESS_2026-12/NEXT_SPRINT_PLAN.md) | **план устранения 22 замечаний**: 3 направления, критерии закрытия |
 | [AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md) | технический и лицензионный разбор 01.12: доказательства, блокеры, план действий |
 | [AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md) | итог аудита 02.12: что исправлено, что осталось, проверки и SHA |
 | [AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md](AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md) | **сборки и комплект тестера 02.12**: версии, SHA-256, проверки, ограничения |
@@ -155,7 +207,7 @@ Auraloom/                    # корень проекта
 │   └── qt_license_policy    # см. tools/qt_modules.py: какие Qt-модули можно
 │                            # ставить в бандл (GPLv3-only вырезаются)
 ├── tools/                   # CLI: движок перевода, озвучка, проверки, сборка
-├── tests/                   # unittest (645 тестов, 1 пропущен; проверка 2026-12-04:
+├── tests/                   # unittest (732 теста, 1 пропущен; проверка 2026-12-05:
 │                            # core 341 OK + 1 skip, ui 304 OK, models 0 + 1 skip)
 ├── voices/ player/ html/ sounds/ out/   # ресурсы озвучки и плеера
 ├── lines.json               # 33 фразы: es/ru/en/ow/it, категории, клавиши
