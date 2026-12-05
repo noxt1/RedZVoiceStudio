@@ -340,3 +340,13 @@
 - **Release Gate (диагностический):** FAIL (3/4) — 18 замечаний.
 - **Тесты:** 70 тестов commercial profile + gate adversarial — PASS. compileall PASS. git diff --check PASS.
 - **Gate PASS не объявляется.** Merge в main не выполнялся.
+
+## Статус после Sprint 20 (2026-12-05)
+
+- **Findings `commercial-bundle`:** 18 замечаний полностью классифицированы (`SPRINT_20_FINDINGS_MATRIX.md`). Доказуемых технических дефектов (неправильные пути, неверные SHA, расхождения профиля/payload) не обнаружено. Все 18 — лицензионные/статусные блокеры, требующие решения владельца или правообладателя.
+- **7 unknown binary artifacts:** исследованы upstream и происхождение; обновлён `THIRD_PARTY_NOTICES.md` (раздел «Embedded data files») с атрибуциями и оговорками. В профиль не добавлены (нет достаточных доказательств).
+- **Release Gate (штатный):** FAIL (3/4) — 18 замечаний. Без изменений.
+- **Release Gate (диагностический):** FAIL (3/4) — 18 замечаний.
+- **Тесты:** 733 (1 skip), OK. compileall PASS. git diff --check PASS.
+- **Gate PASS не объявляется.** Merge в main не выполнялся.
+- **Следующие шаги (владелец):** XTTS/CPML, голосовые ресурсы, Silero VAD веса, ZONOS3/MOSS evidence, 7 unknown binary artifacts.

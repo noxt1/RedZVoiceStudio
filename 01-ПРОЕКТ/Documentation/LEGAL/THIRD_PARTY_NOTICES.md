@@ -85,6 +85,31 @@ The exception applies to the bootloader embedded in this executable.
 - **librosa** — ISC; **scipy** — BSD-3-Clause; **numba / llvmlite** — BSD;
   **onnxruntime** — MIT; **pandas** — BSD-3-Clause.
 
+## Embedded data files (license review in progress)
+
+The following data files ship inside the engine `site-packages` and are required
+at run time. Their licensing status is being verified separately from the
+Python package licences above (a package licence is not automatically proof
+for every nested data file):
+
+- `librosa/core/intervals.msgpack` — generated interval lookup table shipped
+  with librosa (ISC). No separate dataset attribution found in the package.
+- `qwen_tts/core/tokenizer_25hz/vq/assets/mel_filters.npz` — Whisper-style
+  mel filterbank. Qwen declares Apache-2.0; the array recipe matches OpenAI
+  Whisper (MIT). Provenance of the bundled `.npz` is not documented by Qwen.
+- `scipy/stats/_sobol_direction_numbers.npz` — derived from the Joe & Kuo
+  (2008) Sobol' direction-number table, which is distributed under a
+  3-clause BSD-style licence with notice retention (not public domain).
+  Attribution to Joe & Kuo must be retained.
+- `sentencepiece/package_data/nfkc.bin`, `nfkc_cf.bin`, `nmt_nfkc.bin`,
+  `nmt_nfkc_cf.bin` — compiled Unicode NFKC normalisation tables. SentencePiece
+  is Apache-2.0; the tables are derived from Unicode Consortium data, whose
+  own terms are the Unicode License v3. Whether the Unicode License applies to
+  these compiled binaries is not documented by SentencePiece.
+
+These files remain blocked from commercial release until their licensing is
+confirmed or the resources are replaced.
+
 ## Speech models
 
 Models are **not** bundled. Auraloom downloads them from their official

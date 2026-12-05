@@ -87,18 +87,20 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
   произношения, которые проигрываются без Piper; если файла нет, подсказка
   просто не звучит (`app/voice_prompts.py`), а не падает.
 
-## Состояние на 2026-12-05 (Sprint 14/15 — Engineering Readiness)
+## Состояние на 2026-12-05 (Sprint 19/20 — Production Profile & Bundle Findings)
 
 ### Подтверждённое состояние
 
-- Тесты: **732 OK, 1 skip** (unittest discover, 2026-12-05). compileall PASS.
+- Актуальные тесты Sprint 19/20: **733 OK, 1 skip** (unittest discover, 2026-12-05). compileall PASS. git diff --check PASS.
+- Исторический полный тестовый прогон (Sprint 14/15): 732 OK, 1 skip (2026-12-05) — зафиксирован в `AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_14_REPORT.md`.
 - Коммерческая сборка (Sprint 14): `python tools/build_installer.py --edition commercial` выполнена.
   - app.zip: 3001 записей, 290 МБ. Исключённые ресурсы: 0 (player/mp3, prompt_*.wav, tts_ref).
   - engine.zip: 21696 записей, 4.9 ГБ. Тестовые данные: 0 (только 3 легитимных исходника).
   - XTTS: только `app/_internal/tools/xtts_clone.py` (инструментальный модуль, не веса).
   - Piper: 0 файлов.
   - Импорты Engine: torch, torchaudio, transformers, faster_whisper, TTS, librosa, scipy, sentencepiece, qwen_tts — все OK.
-- Commercial Release Gate: **FAIL (3/4)** — после Sprint 19: 18 замечаний в `commercial-bundle` (было 21). SHA-блокер production profile устранён (`commercial-profile` PASS). Qwen3 evidence исправлен. Silero VAD переведён в UNVERIFIED. Gate PASS не объявляется.
+- Commercial Release Gate (штатный, без unsafe-флагов): **FAIL (3/4)** — 18 замечаний в `commercial-bundle` (после Sprint 20 без изменений). `commercial-profile` PASS (SHA `a009dc03...`). `apache-default` PASS, `xtts-gate` PASS. Gate PASS не объявляется.
+- Диагностический Gate (`--unsafe-test-profile`): FAIL (3/4), 18 замечаний (для сравнения).
 - SHA-256 артефактов: см. `AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_14_REPORT.md`.
 
 ### Известные ограничения
@@ -207,7 +209,7 @@ Auraloom/                    # корень проекта
 │   └── qt_license_policy    # см. tools/qt_modules.py: какие Qt-модули можно
 │                            # ставить в бандл (GPLv3-only вырезаются)
 ├── tools/                   # CLI: движок перевода, озвучка, проверки, сборка
-├── tests/                   # unittest (732 теста, 1 пропущен; проверка 2026-12-05:
+├── tests/                   # unittest (733 теста, 1 пропущен; проверка 2026-12-05 (Sprint 19/20):
 │                            # core 341 OK + 1 skip, ui 304 OK, models 0 + 1 skip)
 ├── voices/ player/ html/ sounds/ out/   # ресурсы озвучки и плеера
 ├── lines.json               # 33 фразы: es/ru/en/ow/it, категории, клавиши
