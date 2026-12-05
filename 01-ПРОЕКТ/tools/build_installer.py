@@ -207,10 +207,11 @@ def _link_or_copy(src: str, dst: str) -> None:
         shutil.copy2(src, dst)
 
 
-def materialize_app(dst: str, bundle: str) -> int:
+def materialize_app(dst: str, bundle: str, commercial: bool = False) -> int:
     """Скопировать бандл в payload/app без engine — жёсткими ссылками."""
     count = 0
     skipped = 0
+    excluded = 0
     for root, dirs, files in os.walk(bundle):
         rel = os.path.relpath(root, bundle)
         if rel == "engine" or rel.startswith("engine" + os.sep):
@@ -225,11 +226,19 @@ def materialize_app(dst: str, bundle: str) -> int:
             if name.endswith(".log"):
                 skipped += 1
                 continue
+            rel_file = (name if rel == "." else
+                        os.path.join(rel, name).replace(os.sep, "/"))
+            if commercial and packaging_rules.commercial_excluded(rel_file):
+                excluded += 1
+                continue
             _link_or_copy(os.path.join(root, name),
                           os.path.join(out_dir, name))
             count += 1
     if skipped:
         log(f"payload/app: пропущено логов: {skipped}")
+    if excluded:
+        log(f"payload/app: исключено из коммерческой поставки "
+            f"(UNVERIFIED/BLOCKED): {excluded}")
     return count
 
 
@@ -267,7 +276,7 @@ def build_payload(stage: str, setup: str, uninstall: str, bundle: str,
     os.makedirs(payload)
     app_dir = os.path.join(payload, "app")
     os.makedirs(app_dir)
-    files = materialize_app(app_dir, bundle)
+    files = materialize_app(app_dir, bundle, commercial=commercial)
     log(f"payload/app: {files} файлов (жёсткие ссылки)")
 
     engine_src = os.path.realpath(os.path.join(bundle, "engine"))

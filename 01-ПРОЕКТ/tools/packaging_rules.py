@@ -89,6 +89,8 @@ ENGINE_SKIP_PREFIXES = (
     "Lib/site-packages/joblib/test/",
     "Lib/site-packages/onnxruntime/datasets/",
     "Lib/site-packages/pkg_resources/tests/",
+    "Lib/site-packages/gradio/media_assets/",
+    "Lib/site-packages/TTS/vocoder/pqmf_output.wav",
 )
 
 ENGINE_SKIP_EXTENSIONS = frozenset({
@@ -206,3 +208,24 @@ def check_engine_required(rels) -> list[str]:
     """Отсутствующие обязательные файлы движка (пустой список — всё на месте)."""
     present = set(rels)
     return [rel for rel in ENGINE_REQUIRED if rel not in present]
+
+# --- коммерческая поставка: голосовые ресурсы без подтверждённых прав ---
+# Исключаются из payload только в коммерческом режиме сборки. В dev/test
+# остаются доступными (приложение корректно работает без них: prompt_library
+# возвращает None, player/mp3 просто пуст).
+# Источник статусов: commercial_release_profile.json (UNVERIFIED/BLOCKED).
+APP_COMMERCIAL_EXCLUDE_PREFIXES = (
+    "voices/prompts/prompt_",      # 18 legacy WAV prompts (UNVERIFIED)
+    "voices/prompts/tts_ref/",     # tts_ref reference WAV (UNVERIFIED)
+    "player/mp3/",                # 132 MP3 реплик (UNVERIFIED)
+)
+
+
+def commercial_excluded(rel: str) -> bool:
+    """Исключается ли файл из коммерческой поставки по правилам лицензий.
+
+    `rel` — путь относительно корня бандла, с прямыми слэшами.
+    """
+    rel = rel.replace("\\", "/").lstrip("./ ")
+    return any(rel.startswith(prefix) for prefix in
+               APP_COMMERCIAL_EXCLUDE_PREFIXES)

@@ -36,6 +36,7 @@ print(">>> QA DIST =", qa_dist)
 # Правила состава — один источник истины (tools/packaging_rules.py).
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from packaging_rules import app_tool_missing, app_tool_files  # noqa: E402
+import packaging_rules  # noqa: E402
 
 datas = []
 for src, dest in (
@@ -66,6 +67,12 @@ for src, dest in (
                 for fn in filenames:
                     full = os.path.join(dirpath, fn)
                     rel = os.path.relpath(full, src)
+                    # Коммерческая поставка: исключаем UNVERIFIED/BLOCKED
+                    # голосовые ресурсы (packaging_rules.commercial_excluded).
+                    if os.environ.get("AURALOOM_EDITION", "").lower() == "commercial":
+                        rel_full = os.path.join(dest, rel).replace(os.sep, "/")
+                        if packaging_rules.commercial_excluded(rel_full):
+                            continue
                     sub = os.path.dirname(rel)
                     dest_dir = os.path.join(dest, sub) if sub else dest
                     files.append((full, dest_dir))
