@@ -56,7 +56,8 @@ CABLE_PY = os.path.join(ROOT, "app", "cable.py")
 # PyInstaller 6 в ONEDIR кладёт datas в `_internal/`, поэтому лицензии
 # оказываются в `_internal/LICENSES/`. Гейт принимает оба места: и корень
 # комплекта (если поставка копирует их рядом с EXE), и `_internal/`.
-LICENSE_DIRS = ("LICENSES", "_internal/LICENSES")
+LICENSE_DIRS = ("LICENSES", "_internal/LICENSES",
+                "app/LICENSES", "app/_internal/LICENSES")
 NOTICES_NAME = "THIRD_PARTY_NOTICES.md"
 LGPL_NAME = "LGPL-3.0.txt"
 GPL_NAME = "GPL-3.0.txt"

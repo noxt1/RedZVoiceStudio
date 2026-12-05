@@ -441,6 +441,9 @@ def _add_pyinstaller_exe(path: str, label: str, inv: Inventory) -> None:
 def _add_file(path: str, label: str, inv: Inventory, depth: int,
               max_depth: int) -> None:
     """Добавить файл: контейнеры раскрываются, остальные — листовые записи."""
+    if is_sfx(path):
+        _expand_seven_zip(path, label, inv)
+        return
     if label.lower().endswith(".zip") and is_zip(path):
         _expand_zip(_disk_opener(path), label, inv, depth, max_depth)
         return
@@ -448,9 +451,6 @@ def _add_file(path: str, label: str, inv: Inventory, depth: int,
         _expand_seven_zip(path, label, inv)
         return
     if label.lower().endswith(".exe"):
-        if is_sfx(path):
-            _expand_seven_zip(path, label, inv)
-            return
         if pyinstaller_toc(path) is not None:
             _add_pyinstaller_exe(path, label, inv)
             return

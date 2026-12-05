@@ -604,17 +604,18 @@ def check_installer(profile, installer, bundle, base_dir=None):
             f"{installer}: содержимое установщика не удалось проверить")
         return False, errors
 
-    payload = archive_inventory.inspect(bundle)
-    errors.extend(payload.problems)
-    expected = {
-        entry.path: entry.size
-        for entry in payload.entries
-        if not entry.container
-        and not archive_inventory._is_container_name(entry.path)
-    }
+    # Установщик хранит файлы payload как есть (включая PyInstaller-EXE
+    # как единый файл), поэтому сравниваем на уровне файловой системы, не
+    # раскрывая PyInstaller-контейнеры payload.
+    expected = {}
+    for root, _dirs, files in os.walk(bundle):
+        for name in files:
+            full = os.path.join(root, name)
+            rel = os.path.relpath(full, bundle).replace(os.sep, "/")
+            expected[rel] = os.path.getsize(full)
     errors.extend(archive_inventory.compare_container(inv, expected))
 
-    ok, checked = check_bundle(profile, installer, base_dir=base_dir or
+    ok, checked = check_bundle(profile, bundle, base_dir=base_dir or
                                os.path.dirname(os.path.abspath(__file__)))
     if not ok:
         errors.extend(checked)
