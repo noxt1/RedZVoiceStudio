@@ -238,7 +238,7 @@ class PackagingGateTest(unittest.TestCase):
         profile = cp.load_profile(cp.PRODUCTION_PROFILE)
         ok, errors = cp.check_bundle(profile, self.tmp)
         self.assertFalse(ok)
-        self.assertTrue(any("tools-fixture-outgoing-ru-wav" in e
+        self.assertTrue(any("unknown voice resource" in e
                             for e in errors), errors)
 
 

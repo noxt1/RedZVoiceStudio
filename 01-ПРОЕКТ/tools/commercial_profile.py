@@ -41,7 +41,7 @@ PRODUCTION_PROFILE = os.path.join(
 # `tools/commercial_release_profile.json` обнаруживается как несовпадение и
 # блокирует коммерческую сборку до осознанного обновления этого значения.
 PRODUCTION_PROFILE_SHA256 = (
-    "a009dc03589501a0226b2bd87eec798d5c0735d0bf65cf1710176ab495eafaf1")
+    "607135cbe6f4476d1250df45ed4438b35ed5e570a8d5a678c0ca1af7e0f88cb7")
 
 REQUIRED_FIELDS = [
     "id", "name", "type", "source_repo", "revision", "weights_id",

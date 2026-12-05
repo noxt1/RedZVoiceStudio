@@ -170,9 +170,9 @@ ENGINE_SPECS: dict[str, dict] = {
     },
 }
 
-# Apache-2.0 идут первыми: это дефолтный набор релиза. XTTS остаётся
-# последним и включается только после принятия CPML.
-ENGINE_IDS = tuple(k for k in ENGINE_SPECS if k != "xtts") + ("xtts",)
+# Apache-2.0 идут первыми: это дефолтный набор релиза.
+# XTTS-v2 удалён из коммерческого продукта (CPML, некоммерческая лицензия).
+ENGINE_IDS = tuple(k for k in ENGINE_SPECS if k != "xtts")
 
 # Языки Auraloom -> названия языков в API Qwen3-TTS.
 QWEN_LANGS = {

@@ -58,7 +58,8 @@ PySide6 + QML (GUI, app/qtapp)  ──►  app/*.py (ядро, аудио, хо�
 ```
 
 `tools/tts_backends.py` — единый слой синтеза: ZONOS3-Mini (дефолт),
-Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после принятия CPML).
+Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime (экспериментально). XTTS-v2 удалён
+из коммерческого продукта (CPML, некоммерческая лицензия).
 
 Тяжёлый стек (torch + transformers + coqui-tts) в EXE **не входит**, живёт
 отдельно в `%LOCALAPPDATA%\Auraloom\engine`. Подробности —
@@ -76,7 +77,7 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
 | Тестовая сборка RC4 | ZONOS3-Mini + выбор Qwen3-TTS 0.6B/1.7B | Apache-2.0 | активны |
 | Коммерческий профиль (`steam_release.flag`) | тот же Apache-дефолт | Apache-2.0 | активен |
 | Экспериментальный | MOSS-TTS-Realtime (`moss-tts-realtime`) | Apache-2.0 | доступен, отдельный процесс, ~11 ГБ VRAM |
-| Отключён по умолчанию | XTTS-v2 (`xtts`, coqui-tts) | CPML, некоммерческая | скрыт, пока не принята CPML; в поставку не входит |
+| Удалён из коммерческого продукта | XTTS-v2 (`xtts`, coqui-tts) | CPML, некоммерческая | не входит в каталог и в поставку (Sprint 25 remediation) |
 | Историческое, не действующая функциональность | Piper и голос `es_MX-claude-high` | — | удалено из продукта 2026-11-24; остались только готовые `voices/prompts/*.wav` |
 
 Отсюда два следствия, которые важно не путать:
@@ -124,8 +125,10 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
 ### Подтверждённые лицензионные сведения
 
 - Qwen3-TTS (0.6B/1.7B/tokenizer): Apache-2.0, attribution → `Documentation/LEGAL/THIRD_PARTY_NOTICES.md` (Copyright Alibaba Cloud). `conditions_verified=true`, статус APPROVED (Sprint 19).
-- XTTS-v2: CPML, BLOCKED — не входит в поставку (commercial payload исключает веса).
-- XTTS fixture (outgoing_ru.wav): CPML, BLOCKED — исключена из commercial payload, но исходный файл присутствует в репозитории.
+- XTTS-v2: CPML, удалён из коммерческого продукта — не входит в каталог
+  и в поставку; backend-код сохранён для истории.
+- XTTS fixture (outgoing_ru.wav): CPML, исключена из commercial payload;
+  исходный файл в репозитории — исторический артефакт, не распространяется.
 - Silero VAD: код MIT (подтверждено). Веса: UNVERIFIED (README badge CC BY-NC 4.0 не является доказательством для конкретного ONNX-файла). `weights_license: UNVERIFIED`, статус `UNVERIFIED` (Sprint 19).
 - ZONOS3-Mini/HF, MOSS-TTS-Realtime, MOSS audio tokenizer: CONDITIONAL (условия не верифицированы). MOSS-TTS-Realtime и MOSS audio tokenizer — отдельные компоненты.
 

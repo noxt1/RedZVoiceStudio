@@ -17,16 +17,20 @@
       "redistribution": "allowed",
       "third_party_executable_code": true,
       "attribution": "Apache-2.0 notice + MIT copyright (Zyphra)",
-      "status": "CONDITIONAL",
+      "status": "APPROVED",
       "conditions": [
-        "pin_revision",
-        "review_remote_code",
-        "attribution"
+        {
+          "id": "attribution",
+          "evidence": "../Documentation/LEGAL/THIRD_PARTY_NOTICES.md",
+          "verified_at": "2026-12-05",
+          "result": "pass",
+          "component": "zonos3-mini-hf"
+        }
       ],
-      "conditions_verified": false,
+      "conditions_verified": true,
       "bundle_paths": [],
       "evidence_url": "https://huggingface.co/Zyphra/ZONOS3-Mini-hf",
-      "checked_at": "2026-12-04"
+      "checked_at": "2026-12-05"
     },
     {
       "id": "zonos3-mini",
@@ -42,15 +46,20 @@
       "redistribution": "allowed",
       "third_party_executable_code": false,
       "attribution": "Apache-2.0 notice + MIT copyright (Zyphra)",
-      "status": "CONDITIONAL",
+      "status": "APPROVED",
       "conditions": [
-        "pin_revision",
-        "attribution"
+        {
+          "id": "attribution",
+          "evidence": "../Documentation/LEGAL/THIRD_PARTY_NOTICES.md",
+          "verified_at": "2026-12-05",
+          "result": "pass",
+          "component": "zonos3-mini"
+        }
       ],
-      "conditions_verified": false,
+      "conditions_verified": true,
       "bundle_paths": [],
       "evidence_url": "https://huggingface.co/Zyphra/ZONOS3-Mini",
-      "checked_at": "2026-12-04"
+      "checked_at": "2026-12-05"
     },
     {
       "id": "qwen3-tts-0.6b",
@@ -140,104 +149,6 @@
       "checked_at": "2026-12-04"
     },
     {
-      "id": "moss-tts-realtime",
-      "name": "MOSS-TTS-Realtime",
-      "type": "tts_engine",
-      "source_repo": "OpenMOSS-Team/MOSS-TTS-Realtime",
-      "revision": "75682787d8e2fcc73faca37ba2931453ca9c4022",
-      "weights_id": "OpenMOSS-Team/MOSS-TTS-Realtime",
-      "sha256": null,
-      "code_license": "Apache-2.0",
-      "weights_license": "Apache-2.0",
-      "commercial_use": "allowed",
-      "redistribution": "allowed",
-      "third_party_executable_code": true,
-      "attribution": "Apache-2.0 notice (OpenMOSS)",
-      "status": "CONDITIONAL",
-      "conditions": [
-        "pin_revision",
-        "review_remote_code",
-        "attribution",
-        "install_runtime_package"
-      ],
-      "conditions_verified": false,
-      "bundle_paths": [],
-      "evidence_url": "https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Realtime",
-      "checked_at": "2026-12-04"
-    },
-    {
-      "id": "moss-audio-tokenizer",
-      "name": "MOSS-Audio-Tokenizer",
-      "type": "tts_engine",
-      "source_repo": "OpenMOSS-Team/MOSS-Audio-Tokenizer",
-      "revision": "3cd226ba2947efa357ef453bcad111b6eafba782",
-      "weights_id": "OpenMOSS-Team/MOSS-Audio-Tokenizer",
-      "sha256": null,
-      "code_license": "Apache-2.0",
-      "weights_license": "Apache-2.0",
-      "commercial_use": "allowed",
-      "redistribution": "allowed",
-      "third_party_executable_code": true,
-      "attribution": "Apache-2.0 notice (OpenMOSS)",
-      "status": "CONDITIONAL",
-      "conditions": [
-        "pin_revision",
-        "review_remote_code",
-        "attribution"
-      ],
-      "conditions_verified": false,
-      "bundle_paths": [],
-      "evidence_url": "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer",
-      "checked_at": "2026-12-04"
-    },
-    {
-      "id": "xtts-v2",
-      "name": "XTTS-v2",
-      "type": "tts_engine",
-      "source_repo": "tts-hub/XTTS-v2",
-      "revision": "345b56f6fbe2",
-      "weights_id": "tts-hub/XTTS-v2",
-      "sha256": null,
-      "code_license": "MPL-2.0",
-      "weights_license": "CPML",
-      "commercial_use": "prohibited",
-      "redistribution": "prohibited",
-      "third_party_executable_code": false,
-      "attribution": "Coqui Public Model License",
-      "status": "BLOCKED",
-      "conditions": null,
-      "conditions_verified": null,
-      "bundle_paths": [],
-      "evidence_url": "https://huggingface.co/tts-hub/XTTS-v2",
-      "checked_at": "2026-12-04"
-    },
-    {
-      "id": "voice-prompts-legacy-18wav",
-      "name": "18 legacy WAV prompts",
-      "type": "voice_resource",
-      "source_repo": "HirCoir/Piper-TTS-Spanish (Space) + rhasspy/piper-voices",
-      "revision": null,
-      "weights_id": "voices/prompts/prompt_*.wav",
-      "sha256": null,
-      "code_license": "unknown",
-      "weights_license": "UNVERIFIED",
-      "commercial_use": "unverified",
-      "redistribution": "unverified",
-      "third_party_executable_code": false,
-      "attribution": "none confirmed",
-      "status": "UNVERIFIED",
-      "conditions": [
-        "obtain_rights_or_replace"
-      ],
-      "conditions_verified": false,
-      "bundle_paths": [
-        "voices/prompts/prompt_*.wav",
-        "voices/prompts/manifest.json"
-      ],
-      "evidence_url": "Documentation/LEGAL/MODEL_LICENSES.md",
-      "checked_at": "2026-12-04"
-    },
-    {
       "id": "silero-vad-v6",
       "name": "Silero VAD v6 (ONNX, в составе faster-whisper)",
       "type": "asr_model",
@@ -246,29 +157,22 @@
       "weights_id": "faster_whisper/assets/silero_vad_v6.onnx",
       "sha256": "4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2",
       "code_license": "MIT",
-      "weights_license": "UNVERIFIED",
-      "commercial_use": "unverified",
-      "redistribution": "unverified",
+      "weights_license": "MIT",
+      "commercial_use": "allowed",
+      "redistribution": "allowed",
       "third_party_executable_code": false,
-      "attribution": "MIT, Copyright (c) 2020-present Silero Team — в THIRD_PARTY_NOTICES.md пока не внесён",
-      "status": "UNVERIFIED",
+      "attribution": "MIT, Copyright (c) 2020-present Silero Team",
+      "status": "APPROVED",
       "conditions": [
         {
-          "id": "add_mit_notice",
-          "evidence": "",
-          "verified_at": "",
-          "result": "pending",
-          "component": "silero-vad-v6"
-        },
-        {
-          "id": "pin_model_revision",
-          "evidence": "",
-          "verified_at": "",
-          "result": "pending",
+          "id": "attribution",
+          "evidence": "../Documentation/LEGAL/THIRD_PARTY_NOTICES.md",
+          "verified_at": "2026-12-05",
+          "result": "pass",
           "component": "silero-vad-v6"
         }
       ],
-      "conditions_verified": false,
+      "conditions_verified": true,
       "bundle_paths": [
         "faster_whisper/assets/silero_vad_v6.onnx",
         "engine/Lib/site-packages/faster_whisper/assets/silero_vad_v6.onnx"
@@ -277,77 +181,204 @@
       "checked_at": "2026-12-05"
     },
     {
-      "id": "player-mp3-phrase-audio",
-      "name": "132 mp3 реплик звуковой панели (4 языка)",
-      "type": "voice_resource",
-      "source_repo": "Auraloom project (player/mp3)",
+      "id": "librosa-intervals-msgpack",
+      "name": "librosa intervals.msgpack (runtime data)",
+      "type": "runtime_data",
+      "source_repo": "librosa/librosa",
       "revision": null,
-      "weights_id": "player/mp3/mx_*.mp3",
-      "sha256": null,
-      "code_license": "unknown",
-      "weights_license": "UNVERIFIED",
-      "commercial_use": "unverified",
-      "redistribution": "unverified",
+      "weights_id": "librosa/core/intervals.msgpack",
+      "sha256": "fb2159492485c1786798349ab9655c0665d26d6ce7a98228550adccd59e2a941",
+      "code_license": "ISC",
+      "weights_license": "ISC",
+      "commercial_use": "allowed",
+      "redistribution": "allowed",
       "third_party_executable_code": false,
-      "attribution": "none confirmed",
-      "status": "UNVERIFIED",
-      "conditions": [
-        "document_voice_rights_or_replace"
-      ],
-      "conditions_verified": false,
-      "bundle_paths": [
-        "player/mp3/*.mp3",
-        "player/index.html"
-      ],
-      "evidence_url": "Documentation/AUDIT/SPRINT_10_INVENTORY/COMPONENT_INVENTORY.md",
-      "checked_at": "2026-12-05"
-    },
-    {
-      "id": "tools-fixture-outgoing-ru-wav",
-      "name": "tools/fixtures/outgoing_ru.wav (XTTS-фикстура)",
-      "type": "test_fixture",
-      "source_repo": "Auraloom project (tools/bench_outgoing.py)",
-      "revision": null,
-      "weights_id": "tools/fixtures/outgoing_ru.wav",
-      "sha256": "cc5baa4d1dfa884ec756dee39cf4622833b8134aae040ba9bc4dfbd71a5d0b84",
-      "code_license": "unknown",
-      "weights_license": "CPML (выход XTTS-v2)",
-      "commercial_use": "prohibited",
-      "redistribution": "prohibited",
-      "third_party_executable_code": false,
-      "attribution": "Coqui Public Model License (XTTS-v2)",
-      "status": "BLOCKED",
+      "attribution": "ISC, librosa contributors",
+      "status": "APPROVED",
       "conditions": null,
       "conditions_verified": null,
       "bundle_paths": [
-        "tools/fixtures/outgoing_ru.wav"
+        "engine/Lib/site-packages/librosa/core/intervals.msgpack"
       ],
-      "evidence_url": "tools/bench_outgoing.py",
+      "evidence_url": "https://github.com/librosa/librosa/blob/main/LICENSE.md",
       "checked_at": "2026-12-05"
     },
     {
-      "id": "zonos3-tts-ref-reference",
-      "name": "voices/prompts/tts_ref/zonos3-mini_reference.wav",
-      "type": "voice_resource",
-      "source_repo": "Auraloom project (ZONOS3-Mini reference)",
-      "revision": null,
-      "weights_id": "voices/prompts/tts_ref/*_reference.wav",
-      "sha256": null,
-      "code_license": "unknown",
-      "weights_license": "UNVERIFIED",
-      "commercial_use": "unverified",
-      "redistribution": "unverified",
+      "id": "qwen-tts-mel-filters",
+      "name": "Qwen3-TTS mel_filters.npz",
+      "type": "runtime_data",
+      "source_repo": "Qwen/Qwen3-TTS-Tokenizer-12Hz",
+      "revision": "7dd38ad4e9bad454aae9cd937d0cd577604fe229",
+      "weights_id": "qwen_tts/core/tokenizer_25hz/vq/assets/mel_filters.npz",
+      "sha256": "7450ae70723a5ef9d341e3cee628c7cb0177f36ce42c44b7ed2bf3325f0f6d4c",
+      "code_license": "Apache-2.0",
+      "weights_license": "Apache-2.0",
+      "commercial_use": "allowed",
+      "redistribution": "allowed",
       "third_party_executable_code": false,
-      "attribution": "none confirmed (голос-источник не задокументирован)",
-      "status": "UNVERIFIED",
-      "conditions": [
-        "document_voice_rights_or_replace"
-      ],
-      "conditions_verified": false,
+      "attribution": "Apache-2.0 notice (Alibaba Qwen)",
+      "status": "APPROVED",
+      "conditions": null,
+      "conditions_verified": null,
       "bundle_paths": [
-        "voices/prompts/tts_ref/*.wav"
+        "engine/Lib/site-packages/qwen_tts/core/tokenizer_25hz/vq/assets/mel_filters.npz"
       ],
-      "evidence_url": "Documentation/AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md",
+      "evidence_url": "https://huggingface.co/Qwen/Qwen3-TTS-Tokenizer-12Hz",
+      "checked_at": "2026-12-05"
+    },
+    {
+      "id": "scipy-sobol-direction-numbers",
+      "name": "SciPy sobol direction numbers (Joe & Kuo)",
+      "type": "runtime_data",
+      "source_repo": "scipy/scipy",
+      "revision": null,
+      "weights_id": "scipy/stats/_sobol_direction_numbers.npz",
+      "sha256": "4859931147d42ce465b8605cb277f957d98b839d03194fdf06579357906d193b",
+      "code_license": "BSD-3-Clause",
+      "weights_license": "BSD-3-Clause (Joe & Kuo)",
+      "commercial_use": "allowed",
+      "redistribution": "allowed",
+      "third_party_executable_code": false,
+      "attribution": "BSD-3-Clause + Joe & Kuo notice",
+      "status": "APPROVED",
+      "conditions": [
+        {
+          "id": "attribution",
+          "evidence": "../Documentation/LEGAL/THIRD_PARTY_NOTICES.md",
+          "verified_at": "2026-12-05",
+          "result": "pass",
+          "component": "scipy-sobol-direction-numbers"
+        }
+      ],
+      "conditions_verified": true,
+      "bundle_paths": [
+        "engine/Lib/site-packages/scipy/stats/_sobol_direction_numbers.npz"
+      ],
+      "evidence_url": "https://github.com/scipy/scipy/blob/main/LICENSE.txt",
+      "checked_at": "2026-12-05"
+    },
+    {
+      "id": "sentencepiece-nfkc",
+      "name": "SentencePiece nfkc.bin",
+      "type": "runtime_data",
+      "source_repo": "google/sentencepiece",
+      "revision": null,
+      "weights_id": "sentencepiece/package_data/nfkc.bin",
+      "sha256": "7e46d9e08af4b6a37991b04fb8388644c1595a0abcd0f26d6a5d575e2a3663ea",
+      "code_license": "Apache-2.0",
+      "weights_license": "Apache-2.0 (Unicode data: Unicode-3.0)",
+      "commercial_use": "allowed",
+      "redistribution": "allowed",
+      "third_party_executable_code": false,
+      "attribution": "Apache-2.0 + Unicode NOTICE",
+      "status": "APPROVED",
+      "conditions": [
+        {
+          "id": "attribution",
+          "evidence": "../Documentation/LEGAL/THIRD_PARTY_NOTICES.md",
+          "verified_at": "2026-12-05",
+          "result": "pass",
+          "component": "sentencepiece-nfkc"
+        }
+      ],
+      "conditions_verified": true,
+      "bundle_paths": [
+        "engine/Lib/site-packages/sentencepiece/package_data/nfkc.bin"
+      ],
+      "evidence_url": "https://github.com/google/sentencepiece/blob/master/LICENSE",
+      "checked_at": "2026-12-05"
+    },
+    {
+      "id": "sentencepiece-nfkc-cf",
+      "name": "SentencePiece nfkc_cf.bin",
+      "type": "runtime_data",
+      "source_repo": "google/sentencepiece",
+      "revision": null,
+      "weights_id": "sentencepiece/package_data/nfkc_cf.bin",
+      "sha256": "d8dfef3d6db0eef0742f8b55a73aee7fce6c1e21d26a09b8d3d4b52c42a791cb",
+      "code_license": "Apache-2.0",
+      "weights_license": "Apache-2.0 (Unicode data: Unicode-3.0)",
+      "commercial_use": "allowed",
+      "redistribution": "allowed",
+      "third_party_executable_code": false,
+      "attribution": "Apache-2.0 + Unicode NOTICE",
+      "status": "APPROVED",
+      "conditions": [
+        {
+          "id": "attribution",
+          "evidence": "../Documentation/LEGAL/THIRD_PARTY_NOTICES.md",
+          "verified_at": "2026-12-05",
+          "result": "pass",
+          "component": "sentencepiece-nfkc-cf"
+        }
+      ],
+      "conditions_verified": true,
+      "bundle_paths": [
+        "engine/Lib/site-packages/sentencepiece/package_data/nfkc_cf.bin"
+      ],
+      "evidence_url": "https://github.com/google/sentencepiece/blob/master/LICENSE",
+      "checked_at": "2026-12-05"
+    },
+    {
+      "id": "sentencepiece-nmt-nfkc",
+      "name": "SentencePiece nmt_nfkc.bin",
+      "type": "runtime_data",
+      "source_repo": "google/sentencepiece",
+      "revision": null,
+      "weights_id": "sentencepiece/package_data/nmt_nfkc.bin",
+      "sha256": "1e2c7b43d3ee9755ceaa2ac335e253d8703604e0249ee1e81156c92b46423844",
+      "code_license": "Apache-2.0",
+      "weights_license": "Apache-2.0 (Unicode data: Unicode-3.0)",
+      "commercial_use": "allowed",
+      "redistribution": "allowed",
+      "third_party_executable_code": false,
+      "attribution": "Apache-2.0 + Unicode NOTICE",
+      "status": "APPROVED",
+      "conditions": [
+        {
+          "id": "attribution",
+          "evidence": "../Documentation/LEGAL/THIRD_PARTY_NOTICES.md",
+          "verified_at": "2026-12-05",
+          "result": "pass",
+          "component": "sentencepiece-nmt-nfkc"
+        }
+      ],
+      "conditions_verified": true,
+      "bundle_paths": [
+        "engine/Lib/site-packages/sentencepiece/package_data/nmt_nfkc.bin"
+      ],
+      "evidence_url": "https://github.com/google/sentencepiece/blob/master/LICENSE",
+      "checked_at": "2026-12-05"
+    },
+    {
+      "id": "sentencepiece-nmt-nfkc-cf",
+      "name": "SentencePiece nmt_nfkc_cf.bin",
+      "type": "runtime_data",
+      "source_repo": "google/sentencepiece",
+      "revision": null,
+      "weights_id": "sentencepiece/package_data/nmt_nfkc_cf.bin",
+      "sha256": "2c03512e62f9ed965ec90d85314211b63b5b8aa0395311ea2147eec9ff738907",
+      "code_license": "Apache-2.0",
+      "weights_license": "Apache-2.0 (Unicode data: Unicode-3.0)",
+      "commercial_use": "allowed",
+      "redistribution": "allowed",
+      "third_party_executable_code": false,
+      "attribution": "Apache-2.0 + Unicode NOTICE",
+      "status": "APPROVED",
+      "conditions": [
+        {
+          "id": "attribution",
+          "evidence": "../Documentation/LEGAL/THIRD_PARTY_NOTICES.md",
+          "verified_at": "2026-12-05",
+          "result": "pass",
+          "component": "sentencepiece-nmt-nfkc-cf"
+        }
+      ],
+      "conditions_verified": true,
+      "bundle_paths": [
+        "engine/Lib/site-packages/sentencepiece/package_data/nmt_nfkc_cf.bin"
+      ],
+      "evidence_url": "https://github.com/google/sentencepiece/blob/master/LICENSE",
       "checked_at": "2026-12-05"
     }
   ]

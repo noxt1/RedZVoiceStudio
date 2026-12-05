@@ -19,14 +19,14 @@ import release_policy as policy  # noqa: E402
 class EngineCatalogTests(unittest.TestCase):
     def test_engine_order_apache_first(self):
         ids = tb.engine_ids()
-        self.assertEqual(ids[-1], "xtts")
+        self.assertNotIn("xtts", ids)
         self.assertEqual(ids[:4], ["qwen3-tts-0.6b", "qwen3-tts-1.7b",
                                    "zonos3-mini", "moss-tts-realtime"])
 
     def test_registry_has_tts_without_piper(self):
         models = mreg.models_for_kind("tts")
         ids = {m["id"] for m in models}
-        self.assertEqual(ids, {"xtts", "qwen3-tts-0.6b", "qwen3-tts-1.7b",
+        self.assertEqual(ids, {"qwen3-tts-0.6b", "qwen3-tts-1.7b",
                                "zonos3-mini", "moss-tts-realtime"})
         for item in models:
             self.assertNotIn("piper", (item["name"] + item["repo"]).lower())

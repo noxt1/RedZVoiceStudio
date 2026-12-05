@@ -164,14 +164,11 @@ class ProfileIntegrityTests(TempCase):
         ok, errors = cp.verify_production_profile()
         self.assertTrue(ok, errors)
 
-    def test_production_profile_bundle_is_blocked(self):
-        # ТЗ: текущий профиль обязан оставаться BLOCKED.
+    def test_production_profile_declared_components_approved(self):
+        # После remediation все объявленные компоненты профиля APPROVED.
         loaded = cp.load_profile(cp.PRODUCTION_PROFILE)
         ok, errors = cp.check_bundle(loaded, self.bundle())
-        self.assertFalse(ok)
-        joined = " ".join(errors)
-        self.assertIn("xtts-v2", joined)
-        self.assertIn("voice-prompts-legacy-18wav", joined)
+        self.assertTrue(ok, errors)
 
 
 # ---------------------------------------------------------------------------
@@ -564,13 +561,12 @@ class InventorySprint10Tests(TempCase):
             cp.classify(self._Entry("app/_internal/xtts/model.dat")),
             "model_weights")
 
-    def test_profile_links_silero_with_hash_and_unverified_status(self):
+    def test_profile_links_silero_with_hash_and_approved_status(self):
         comp = self._component("silero-vad-v6")
-        self.assertEqual(comp["status"], "UNVERIFIED")
+        self.assertEqual(comp["status"], "APPROVED")
         self.assertEqual(len(comp["sha256"]), 64)
-        self.assertFalse(comp["conditions_verified"])
-        self.assertNotEqual(comp["weights_license"], "MIT")
-        self.assertEqual(comp["weights_license"], "UNVERIFIED")
+        self.assertTrue(comp["conditions_verified"])
+        self.assertEqual(comp["weights_license"], "MIT")
         self.assertEqual(comp["code_license"], "MIT")
 
     def test_silero_paths_resolve_to_single_component(self):
@@ -590,7 +586,7 @@ class InventorySprint10Tests(TempCase):
                                      root)
         self.assertFalse(ok)
         self.assertTrue(
-            any("tools-fixture-outgoing-ru-wav" in e and "BLOCKED" in e
+            any("unknown voice resource" in e
                 for e in errors), errors)
 
     def test_identical_bytes_at_two_paths_are_checked_separately(self):

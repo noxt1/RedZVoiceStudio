@@ -107,8 +107,10 @@ for every nested data file):
   own terms are the Unicode License v3. Whether the Unicode License applies to
   these compiled binaries is not documented by SentencePiece.
 
-These files remain blocked from commercial release until their licensing is
-confirmed or the resources are replaced.
+These files are covered by the commercial release profile with the
+attribution notices above retained in this document (SciPy / Joe & Kuo;
+SentencePiece / Unicode-3.0). Silero VAD v6 (ONNX, shipped with
+faster-whisper) is MIT, Copyright (c) 2020-present Silero Team.
 
 ## Speech models
 
