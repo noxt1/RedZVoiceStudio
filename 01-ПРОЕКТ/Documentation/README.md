@@ -115,11 +115,11 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
 - 132 MP3: UNVERIFIED — исключены из payload.
 - tts_ref: UNVERIFIED — исключены из payload.
 - XTTS fixture (outgoing_ru.wav): BLOCKED (CPML) — исключена из payload.
-- Piper: удалён из продукта (RESEARCH_ONLY, неактуальная запись в профиле).
+- Piper: удалён из продукта; запись `piper-removed` удалена из профиля в Sprint 16.
 
 ### Незавершённые технические задачи (P1)
 
-- Устаревшая запись `piper-removed` в профиле.
+- Устаревшая запись `piper-removed` — **удалена в Sprint 16** (компонент отсутствует в профиле).
 - 7 unknown binary artifacts (librosa, qwen_tts, scipy, sentencepiece) — требуют покрытия в профиле.
 - Silero VAD: CONDITIONAL (MIT notice + pin revision не верифицированы).
 - 8 TTS-движков: отсутствуют проверяемые evidence-записи (ZONOS3-Mini/HF, Qwen3 0.6B/1.7B, tokenizer, MOSS-TTS-Realtime, MOSS audio tokenizer).

@@ -193,27 +193,6 @@
       "checked_at": "2026-12-04"
     },
     {
-      "id": "piper-removed",
-      "name": "Piper (removed)",
-      "type": "removed_component",
-      "source_repo": "rhasspy/piper",
-      "revision": null,
-      "weights_id": "es_MX-claude-high",
-      "sha256": null,
-      "code_license": "MIT",
-      "weights_license": "UNVERIFIED",
-      "commercial_use": "not_applicable",
-      "redistribution": "not_applicable",
-      "third_party_executable_code": false,
-      "attribution": "none",
-      "status": "RESEARCH_ONLY",
-      "conditions": null,
-      "conditions_verified": null,
-      "bundle_paths": [],
-      "evidence_url": "Documentation/LEGAL/MODEL_LICENSES.md",
-      "checked_at": "2026-12-04"
-    },
-    {
       "id": "silero-vad-v6",
       "name": "Silero VAD v6 (ONNX, в составе faster-whisper)",
       "type": "asr_model",
