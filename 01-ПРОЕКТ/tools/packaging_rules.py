@@ -225,7 +225,10 @@ def commercial_excluded(rel: str) -> bool:
     """Исключается ли файл из коммерческой поставки по правилам лицензий.
 
     `rel` — путь относительно корня бандла, с прямыми слэшами.
+    Путь внутри PyInstaller-бандла (`_internal/...`) нормализуется.
     """
     rel = rel.replace("\\", "/").lstrip("./ ")
+    if rel.startswith("_internal/"):
+        rel = rel[len("_internal/"):]
     return any(rel.startswith(prefix) for prefix in
                APP_COMMERCIAL_EXCLUDE_PREFIXES)

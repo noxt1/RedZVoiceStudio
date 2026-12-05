@@ -270,6 +270,7 @@ def materialize_engine(engine_src: str, dst: str) -> int:
 
 def build_payload(stage: str, setup: str, uninstall: str, bundle: str,
                   edition: str = "Test") -> dict:
+    commercial = str(edition).strip().lower() == "commercial"
     payload = os.path.join(stage, "payload")
     if os.path.isdir(payload):
         shutil.rmtree(payload)
@@ -458,6 +459,10 @@ def main(argv: list[str] | None = None) -> int:
              "Release Gate по профилю, app, engine и установщику")
     args = parser.parse_args(argv)
     commercial = args.edition == "commercial"
+    if commercial:
+        os.environ["AURALOOM_EDITION"] = "commercial"
+    else:
+        os.environ.pop("AURALOOM_EDITION", None)
     try:
         require_tools()
         if args.check:
