@@ -14,7 +14,8 @@ Findings): **`AI_HANDOFF.md`** (состояние и архитектура),
 **`AUDIT/COMMERCIAL_BLOCKERS_RESOLUTION_2026-12-05/`** (Sprint 22:
 BLOCKERS_STATUS, LICENSE_EVIDENCE_RESULTS, OWNER_DECISIONS,
 PRODUCT_COMMERCIAL_SCOPE, E2E_READINESS_MATRIX, EXECUTION_ROADMAP,
-SPRINT_22_REPORT).
+SPRINT_22_REPORT) и
+**`AUDIT/FREEBUFF_MEMORY_OBSIDIAN_2026-12-05/`** (диагностика Freebuff Memory + Obsidian).
 Исторические документы (Sprint 14/15, 02.12) сохранены в `AUDIT/` и
 `ARCHIVE/` как исторические источники, не как текущее состояние.
 

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "obsidian-auraloom": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "C:/Users/cyril/Documents/Obsidian/HermesVault/HermesVault/Projects/Auraloom"
+      ],
+      "env": {}
+    }
+  }
+}
