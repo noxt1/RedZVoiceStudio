@@ -18,7 +18,11 @@
       "third_party_executable_code": true,
       "attribution": "Apache-2.0 notice + MIT copyright (Zyphra)",
       "status": "CONDITIONAL",
-      "conditions": ["pin_revision", "review_remote_code", "attribution"],
+      "conditions": [
+        "pin_revision",
+        "review_remote_code",
+        "attribution"
+      ],
       "conditions_verified": false,
       "bundle_paths": [],
       "evidence_url": "https://huggingface.co/Zyphra/ZONOS3-Mini-hf",
@@ -39,7 +43,10 @@
       "third_party_executable_code": false,
       "attribution": "Apache-2.0 notice + MIT copyright (Zyphra)",
       "status": "CONDITIONAL",
-      "conditions": ["pin_revision", "attribution"],
+      "conditions": [
+        "pin_revision",
+        "attribution"
+      ],
       "conditions_verified": false,
       "bundle_paths": [],
       "evidence_url": "https://huggingface.co/Zyphra/ZONOS3-Mini",
@@ -60,7 +67,15 @@
       "third_party_executable_code": false,
       "attribution": "Apache-2.0 notice (Alibaba Qwen)",
       "status": "APPROVED",
-      "conditions": ["attribution"],
+      "conditions": [
+        {
+          "id": "attribution",
+          "evidence": "../Documentation/LEGAL/THIRD_PARTY_NOTICES.md",
+          "verified_at": "2026-12-05",
+          "result": "pass",
+          "component": "qwen3-tts-0.6b"
+        }
+      ],
       "conditions_verified": true,
       "bundle_paths": [],
       "evidence_url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base",
@@ -81,7 +96,15 @@
       "third_party_executable_code": false,
       "attribution": "Apache-2.0 notice (Alibaba Qwen)",
       "status": "APPROVED",
-      "conditions": ["attribution"],
+      "conditions": [
+        {
+          "id": "attribution",
+          "evidence": "../Documentation/LEGAL/THIRD_PARTY_NOTICES.md",
+          "verified_at": "2026-12-05",
+          "result": "pass",
+          "component": "qwen3-tts-1.7b"
+        }
+      ],
       "conditions_verified": true,
       "bundle_paths": [],
       "evidence_url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base",
@@ -102,7 +125,15 @@
       "third_party_executable_code": false,
       "attribution": "Apache-2.0 notice (Alibaba Qwen)",
       "status": "APPROVED",
-      "conditions": ["attribution"],
+      "conditions": [
+        {
+          "id": "attribution",
+          "evidence": "../Documentation/LEGAL/THIRD_PARTY_NOTICES.md",
+          "verified_at": "2026-12-05",
+          "result": "pass",
+          "component": "qwen3-tts-tokenizer-12hz"
+        }
+      ],
       "conditions_verified": true,
       "bundle_paths": [],
       "evidence_url": "https://huggingface.co/Qwen/Qwen3-TTS-Tokenizer-12Hz",
@@ -123,7 +154,12 @@
       "third_party_executable_code": true,
       "attribution": "Apache-2.0 notice (OpenMOSS)",
       "status": "CONDITIONAL",
-      "conditions": ["pin_revision", "review_remote_code", "attribution", "install_runtime_package"],
+      "conditions": [
+        "pin_revision",
+        "review_remote_code",
+        "attribution",
+        "install_runtime_package"
+      ],
       "conditions_verified": false,
       "bundle_paths": [],
       "evidence_url": "https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Realtime",
@@ -144,7 +180,11 @@
       "third_party_executable_code": true,
       "attribution": "Apache-2.0 notice (OpenMOSS)",
       "status": "CONDITIONAL",
-      "conditions": ["pin_revision", "review_remote_code", "attribution"],
+      "conditions": [
+        "pin_revision",
+        "review_remote_code",
+        "attribution"
+      ],
       "conditions_verified": false,
       "bundle_paths": [],
       "evidence_url": "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer",
@@ -186,9 +226,14 @@
       "third_party_executable_code": false,
       "attribution": "none confirmed",
       "status": "UNVERIFIED",
-      "conditions": ["obtain_rights_or_replace"],
+      "conditions": [
+        "obtain_rights_or_replace"
+      ],
       "conditions_verified": false,
-      "bundle_paths": ["voices/prompts/prompt_*.wav", "voices/prompts/manifest.json"],
+      "bundle_paths": [
+        "voices/prompts/prompt_*.wav",
+        "voices/prompts/manifest.json"
+      ],
       "evidence_url": "Documentation/LEGAL/MODEL_LICENSES.md",
       "checked_at": "2026-12-04"
     },
@@ -201,12 +246,12 @@
       "weights_id": "faster_whisper/assets/silero_vad_v6.onnx",
       "sha256": "4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2",
       "code_license": "MIT",
-      "weights_license": "MIT",
-      "commercial_use": "allowed",
-      "redistribution": "allowed",
+      "weights_license": "UNVERIFIED",
+      "commercial_use": "unverified",
+      "redistribution": "unverified",
       "third_party_executable_code": false,
       "attribution": "MIT, Copyright (c) 2020-present Silero Team — в THIRD_PARTY_NOTICES.md пока не внесён",
-      "status": "CONDITIONAL",
+      "status": "UNVERIFIED",
       "conditions": [
         {
           "id": "add_mit_notice",
@@ -246,7 +291,9 @@
       "third_party_executable_code": false,
       "attribution": "none confirmed",
       "status": "UNVERIFIED",
-      "conditions": ["document_voice_rights_or_replace"],
+      "conditions": [
+        "document_voice_rights_or_replace"
+      ],
       "conditions_verified": false,
       "bundle_paths": [
         "player/mp3/*.mp3",
@@ -272,7 +319,9 @@
       "status": "BLOCKED",
       "conditions": null,
       "conditions_verified": null,
-      "bundle_paths": ["tools/fixtures/outgoing_ru.wav"],
+      "bundle_paths": [
+        "tools/fixtures/outgoing_ru.wav"
+      ],
       "evidence_url": "tools/bench_outgoing.py",
       "checked_at": "2026-12-05"
     },
@@ -291,9 +340,13 @@
       "third_party_executable_code": false,
       "attribution": "none confirmed (голос-источник не задокументирован)",
       "status": "UNVERIFIED",
-      "conditions": ["document_voice_rights_or_replace"],
+      "conditions": [
+        "document_voice_rights_or_replace"
+      ],
       "conditions_verified": false,
-      "bundle_paths": ["voices/prompts/tts_ref/*.wav"],
+      "bundle_paths": [
+        "voices/prompts/tts_ref/*.wav"
+      ],
       "evidence_url": "Documentation/AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md",
       "checked_at": "2026-12-05"
     }

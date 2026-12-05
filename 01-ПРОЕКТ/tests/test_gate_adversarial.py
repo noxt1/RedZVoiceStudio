@@ -564,11 +564,14 @@ class InventorySprint10Tests(TempCase):
             cp.classify(self._Entry("app/_internal/xtts/model.dat")),
             "model_weights")
 
-    def test_profile_links_silero_with_hash_and_conditional_status(self):
+    def test_profile_links_silero_with_hash_and_unverified_status(self):
         comp = self._component("silero-vad-v6")
-        self.assertEqual(comp["status"], "CONDITIONAL")
+        self.assertEqual(comp["status"], "UNVERIFIED")
         self.assertEqual(len(comp["sha256"]), 64)
         self.assertFalse(comp["conditions_verified"])
+        self.assertNotEqual(comp["weights_license"], "MIT")
+        self.assertEqual(comp["weights_license"], "UNVERIFIED")
+        self.assertEqual(comp["code_license"], "MIT")
 
     def test_silero_paths_resolve_to_single_component(self):
         comp = self._component("silero-vad-v6")

@@ -325,3 +325,18 @@
 5. XTTS fixture: удалить или заменить.
 6. Подтвердить лицензии Apache-2.0/MIT для ZONOS3-Mini, Qwen3-TTS, MOSS, Silero VAD весов (лицензия кода ≠ лицензия весов).
 7. `piper-removed` удалён из профиля в Sprint 16 (#10 решён). Вопрос снят.
+
+
+## Статус после Sprint 19 (2026-12-05)
+
+- **Production Profile Integrity:** PRODUCTION_PROFILE_SHA256 обновлён на фактический SHA производственного профиля. Причина расхождения: Sprint 16 изменил профиль (удалил `piper-removed`), но не обновил закреплённый SHA. Проверка целостности не ослаблена, fail-closed сохранён.
+- **Qwen3-TTS (0.6B/1.7B/tokenizer):** conditions переведены из строк в структурированные evidence-записи; evidence указывает на реальный локальный документ `Documentation/LEGAL/THIRD_PARTY_NOTICES.md` (attribution Apache-2.0, Copyright Alibaba Cloud). `conditions_verified=true`. Статус остаётся APPROVED, но теперь подтверждён проверяемыми доказательствами.
+- **MOSS Audio Tokenizer:** остаётся CONDITIONAL. Лицензия Apache-2.0 подтверждена (Sprint 17), но условия (`pin_revision`, `review_remote_code`, `attribution`) не оформлены структурированными evidence-записями. Remote code отсутствует (по аудиту Sprint 17). Статус и условия не повышены до APPROVED.
+- **MOSS-TTS-Realtime:** остаётся CONDITIONAL (remote code + runtime package). Отдельно от audio tokenizer.
+- **Silero VAD v6:** код MIT (подтверждено), лицензия весов не подтверждена. Заявление `weights_license: MIT` убрано; установлено `weights_license: UNVERIFIED`, `commercial_use: unverified`, `redistribution: unverified`, `status: UNVERIFIED`. Компонент остаётся блокирующим.
+- **ZONOS3-Mini/HF:** остаются CONDITIONAL (условия не верифицированы). Без изменений.
+- **7 unknown binary artifacts, XTTS-v2, legacy WAV/MP3, tts_ref:** вне scope Sprint 19. Без изменений.
+- **Release Gate (штатный):** FAIL (3/4) — `commercial-profile` PASS, `commercial-bundle` FAIL (18 замечаний). SHA-блокер устранён.
+- **Release Gate (диагностический):** FAIL (3/4) — 18 замечаний.
+- **Тесты:** 70 тестов commercial profile + gate adversarial — PASS. compileall PASS. git diff --check PASS.
+- **Gate PASS не объявляется.** Merge в main не выполнялся.

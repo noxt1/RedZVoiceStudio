@@ -213,6 +213,23 @@ class TestCommercialBundle(unittest.TestCase):
         ok, errs = cp.check_bundle(prof, d)
         self.assertTrue(ok, errs)
 
+    def test_conditional_with_invalid_result_blocks(self):
+        d = self._make_bundle({"voices/prompts/cond.wav": b"RIFF"})
+        evidence = os.path.join(d, "evidence.md")
+        with open(evidence, "w", encoding="utf-8") as fh:
+            fh.write("attribution reviewed")
+        comp = _base_component(
+            id="cond", status="CONDITIONAL", commercial_use="conditional",
+            conditions=[{"id": "attribution", "evidence": evidence,
+                         "verified_at": "2026-12-05", "result": "fail"}],
+            conditions_verified=True, sha256=hashlib.sha256(b"RIFF").hexdigest(),
+            bundle_paths=["voices/prompts/cond.wav"])
+        prof = _profile([comp])
+        ok, errs = cp.check_bundle(prof, d)
+        self.assertFalse(ok)
+        self.assertTrue(any("result" in e.lower() or "pass" in e.lower()
+                        for e in errs), errs)
+
     def test_16_conditional_with_declared_flag_only_still_blocked(self):
         comp = _base_component(
             id="cond", status="CONDITIONAL", commercial_use="conditional",

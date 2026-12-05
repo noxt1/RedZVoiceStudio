@@ -98,7 +98,7 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
   - XTTS: только `app/_internal/tools/xtts_clone.py` (инструментальный модуль, не веса).
   - Piper: 0 файлов.
   - Импорты Engine: torch, torchaudio, transformers, faster_whisper, TTS, librosa, scipy, sentencepiece, qwen_tts — все OK.
-- Commercial Release Gate: **FAIL (3/4)** — 21 замечание (745 → 22 в Sprint 14, → 21 в Sprint 16 после удаления piper-removed, снижение 97%).
+- Commercial Release Gate: **FAIL (3/4)** — после Sprint 19: 18 замечаний в `commercial-bundle` (было 21). SHA-блокер production profile устранён (`commercial-profile` PASS). Qwen3 evidence исправлен. Silero VAD переведён в UNVERIFIED. Gate PASS не объявляется.
 - SHA-256 артефактов: см. `AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_14_REPORT.md`.
 
 ### Известные ограничения
@@ -121,8 +121,8 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
 
 - Устаревшая запись `piper-removed` — **решена в Sprint 16** (компонент удалён из профиля).
 - 7 unknown binary artifacts (librosa, qwen_tts, scipy, sentencepiece) — лицензии пакетов известны (ISC, Apache-2.0, BSD-3, Apache-2.0), но доказательств для каждого файла недостаточно (data ≠ code). Не добавлены в профиль.
-- Silero VAD: CONDITIONAL (MIT notice + pin revision не верифицированы). **Предупреждение Sprint 17:** README badge Silero VAD указывает CC BY-NC 4.0 для весов; код MIT. Лицензия весов не подтверждена — потенциально BLOCKED.
-- 8 TTS-движков: отсутствуют проверяемые evidence-записи в профиле (ZONOS3-Mini/HF, Qwen3 0.6B/1.7B, tokenizer, MOSS-TTS-Realtime, MOSS audio tokenizer). Sprint 17: Qwen3 VERIFIED (Apache-2.0), ZONOS3 VERIFIED_WITH_OBLIGATIONS, MOSS Realtime VERIFIED/CONDITIONAL, MOSS tokenizer VERIFIED. Sprint 18: профиль не синхронизирован — Qwen3 APPROVED без evidence-записей, MOSS tokenizer CONDITIONAL (аудит says VERIFIED).
+- Silero VAD: UNVERIFIED (Sprint 19) — код MIT (подтверждено), лицензия весов не подтверждена (README badge указывает CC BY-NC 4.0). Заявление `weights_license: MIT` убрано из профиля; `weights_license: UNVERIFIED`, статус `UNVERIFIED`. Компонент остаётся блокирующим. README badge не является окончательным доказательством лицензии используемого ONNX-файла.
+- TTS-движки: Sprint 19 — Qwen3 (0.6B/1.7B/tokenizer) переведены на структурированные evidence-записи (attribution → `Documentation/LEGAL/THIRD_PARTY_NOTICES.md`), `conditions_verified=true`, статус APPROVED подтверждён. ZONOS3-Mini/HF, MOSS-TTS-Realtime, MOSS audio tokenizer остаются CONDITIONAL (условия не верифицированы). MOSS-TTS-Realtime и MOSS audio tokenizer разделены в документации.
 
 ### Проверки, которые ещё не проводились
 
