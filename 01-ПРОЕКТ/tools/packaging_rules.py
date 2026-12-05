@@ -219,6 +219,7 @@ APP_COMMERCIAL_EXCLUDE_PREFIXES = (
     "voices/prompts/tts_ref/",     # tts_ref reference WAV (UNVERIFIED)
     "player/mp3/",                # 132 MP3 реплик (UNVERIFIED)
     "tools/xtts_clone.py",        # XTTS-v2 удалён из коммерческого продукта
+    "tools/fixtures/",            # тестовые голосовые фикстуры (UNVERIFIED)
 )
 
 

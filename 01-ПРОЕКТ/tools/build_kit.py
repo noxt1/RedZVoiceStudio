@@ -114,7 +114,8 @@ def build_setup(out_dir: str) -> str:
 
 
 def zip_tree(zip_path: str, root: str, arc_prefix: str,
-             skip_dirs=(), skip_ext=(), entries=None) -> tuple[int, int]:
+             skip_dirs=(), skip_ext=(), entries=None,
+             skip_if=None) -> tuple[int, int]:
     """Упаковать каталог без сжатия (ZIP64), вернуть (файлов, байт).
 
     `entries` — готовый список `(абсолютный путь, путь внутри архива)`.
@@ -127,6 +128,8 @@ def zip_tree(zip_path: str, root: str, arc_prefix: str,
                          allowZip64=True) as zf:
         if entries is not None:
             for src, rel in entries:
+                if skip_if is not None and skip_if(rel):
+                    continue
                 zf.write(src, arc_prefix + "/" + rel)
                 count += 1
                 size += os.path.getsize(src)
@@ -140,6 +143,9 @@ def zip_tree(zip_path: str, root: str, arc_prefix: str,
                 arc_dir = arc_prefix + "/" + rel.replace(os.sep, "/")
             for name in files:
                 if name.endswith(skip_ext):
+                    continue
+                rel_file = name if rel == "." else rel.replace(os.sep, "/") + "/" + name
+                if skip_if is not None and skip_if(rel_file):
                     continue
                 src = os.path.join(base, name)
                 arc = arc_dir + "/" + name
@@ -395,12 +401,15 @@ def build_payload(bundle: str, out_dir: str, version: str,
     app_zip = os.path.join(payload_dir, "app.zip")
     engine_zip = os.path.join(payload_dir, "engine.zip")
 
+    commercial = str(edition).strip().lower() == "commercial"
     log("payload/app.zip")
+    skip_if = packaging_rules.commercial_excluded if commercial else None
     files, unpacked_app = zip_tree(
         app_zip, bundle, "app",
         # engine в бандле — junction на архив: его кладём отдельным архивом
         skip_dirs=("__pycache__", "logs", "engine"),
-        skip_ext=(".log",))
+        skip_ext=(".log",),
+        skip_if=skip_if)
     log(f"  {files} файлов, {unpacked_app / 1024 ** 2:.0f} МБ")
     verify_app_zip(app_zip)
     exe = os.path.join(bundle, "Auraloom.exe")
