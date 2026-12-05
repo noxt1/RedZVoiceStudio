@@ -1,19 +1,19 @@
 # Auraloom — документация
 
 Единая точка входа в документацию проекта. Актуальное состояние на
-**2026-12-05** сводят (Sprint 14/15, Engineering Readiness): **`AI_HANDOFF.md`** (состояние и архитектура, раздел
-«СОСТОЯНИЕ НА 2026-12-03»), **`ROADMAP.md`** (единственный актуальный план
-работ), **`AUDIT/AURALOOM_WORKSPACE_SIZE_AUDIT_2026-12-03.md`** (объём
-рабочей папки), **`AUDIT/AURALOOM_REPOSITORY_CLEANUP_REPORT_2026-12-03.md`**
-(что оставлено, архивировано и удалено), **`BUILD_RETENTION.md`**
-(постоянная политика: одна CURRENT, одна PREVIOUS, временный STAGING),
-**`AUDIT/AURALOOM_BUILD_RETENTION_2026-12-03.md`** (финальная очистка и
-ротация) и отчёты 02.12: **`AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md`**
-(сборки, тесты, комплект тестера),
-**`AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md`** (итог аудита),
-**`AUDIT/AURALOOM_DOCS_AND_VOICE_LICENSE_AUDIT_2026-12-02.md`** и
-**`AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md`**
-(сверка документации с кодом, лицензия голоса и распространение WAV).
+**2026-12-05** сводят (Sprint 19/20/20.1, Production Profile & Bundle
+Findings): **`AI_HANDOFF.md`** (состояние и архитектура),
+**`ROADMAP.md`** (единственный актуальный план работ),
+**`AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_19_PRODUCTION_PROFILE_EVIDENCE_REMEDIATION.md`**
+(production profile integrity, SHA, Qwen3/Silero evidence),
+**`AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_20_FINDINGS_MATRIX.md`**
+(матрица 18 findings с классификацией по ответственным),
+**`AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_20_REPORT.md`** (отчёт Sprint 20),
+**`AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_20_1_REPORT.md`** (Sprint 20.1,
+этот спринт) и
+**`AUDIT/ENGINEERING_READINESS_2026-12/NEXT_SPRINT_PLAN.md`** (план работ).
+Исторические документы (Sprint 14/15, 02.12) сохранены в `AUDIT/` и
+`ARCHIVE/` как исторические источники, не как текущее состояние.
 
 Документы для внешних тестировщиков — каталог **[TESTING/](TESTING/)**:
 чек-лист, quick start и форма отчёта об ошибке. Они не требуют знания
@@ -110,21 +110,49 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
 - Полноценное E2E-тестирование приложения не выполнялось (только импорты и статические проверки).
 - `check_distribution.py`: notices FAIL (pre-existing path issue: LICENSES/ лежит в `app/_internal/LICENSES`).
 
-### Юридические блокеры (P0)
+### Подтверждённые технические факты
 
-- XTTS-v2: CPML, BLOCKED — не входит в поставку.
-- 18 WAV prompts: UNVERIFIED — исключены из commercial payload (packaging_rules), но исходные файлы присутствуют в репозитории (voices/prompts/).
-- 132 MP3: UNVERIFIED — исключены из commercial payload (packaging_rules), но исходные файлы присутствуют в репозитории.
-- tts_ref: UNVERIFIED — исключены из commercial payload (packaging_rules), но исходные файлы присутствуют в репозитории.
-- XTTS fixture (outgoing_ru.wav): BLOCKED (CPML) — исключена из commercial payload (packaging_rules), но исходный файл присутствует в репозитории.
-- Piper: удалён из продукта; запись `piper-removed` удалена из профиля в Sprint 16.
+- Production profile SHA: `a009dc03589501a0226b2bd87eec798d5c0735d0bf65cf1710176ab495eafaf1` (Sprint 19). `verify_production_profile()` PASS, `validate_profile()` PASS.
+- `piper-removed` удалён из профиля в Sprint 16; задача закрыта, не является незавершённой.
+- Коммерческая сборка (Sprint 14): app.zip 3001 записей / 290 МБ, engine.zip 21696 записей / 4.9 ГБ. XTTS: только `app/_internal/tools/xtts_clone.py` (инструментальный модуль, не веса). Piper: 0 файлов. Импорты Engine OK.
+- Embedded binary artifacts (7 файлов) присутствуют в engine site-packages и включены в `ENGINE_REQUIRED` (intervals.msgpack, mel_filters.npz). Остальные (sobol, nfkc*) также в поставке. Их лицензии пакетов известны (ISC, Apache-2.0, BSD-3, Apache-2.0), но доказательств для каждого файла недостаточно (data ≠ code). Не добавлены в профиль.
 
-### Незавершённые технические задачи (P1)
+### Подтверждённые лицензионные сведения
 
-- Устаревшая запись `piper-removed` — **решена в Sprint 16** (компонент удалён из профиля).
-- 7 unknown binary artifacts (librosa, qwen_tts, scipy, sentencepiece) — лицензии пакетов известны (ISC, Apache-2.0, BSD-3, Apache-2.0), но доказательств для каждого файла недостаточно (data ≠ code). Не добавлены в профиль.
-- Silero VAD: UNVERIFIED (Sprint 19) — код MIT (подтверждено), лицензия весов не подтверждена (README badge указывает CC BY-NC 4.0). Заявление `weights_license: MIT` убрано из профиля; `weights_license: UNVERIFIED`, статус `UNVERIFIED`. Компонент остаётся блокирующим. README badge не является окончательным доказательством лицензии используемого ONNX-файла.
-- TTS-движки: Sprint 19 — Qwen3 (0.6B/1.7B/tokenizer) переведены на структурированные evidence-записи (attribution → `Documentation/LEGAL/THIRD_PARTY_NOTICES.md`), `conditions_verified=true`, статус APPROVED подтверждён. ZONOS3-Mini/HF, MOSS-TTS-Realtime, MOSS audio tokenizer остаются CONDITIONAL (условия не верифицированы). MOSS-TTS-Realtime и MOSS audio tokenizer разделены в документации.
+- Qwen3-TTS (0.6B/1.7B/tokenizer): Apache-2.0, attribution → `Documentation/LEGAL/THIRD_PARTY_NOTICES.md` (Copyright Alibaba Cloud). `conditions_verified=true`, статус APPROVED (Sprint 19).
+- XTTS-v2: CPML, BLOCKED — не входит в поставку (commercial payload исключает веса).
+- XTTS fixture (outgoing_ru.wav): CPML, BLOCKED — исключена из commercial payload, но исходный файл присутствует в репозитории.
+- Silero VAD: код MIT (подтверждено). Веса: UNVERIFIED (README badge CC BY-NC 4.0 не является доказательством для конкретного ONNX-файла). `weights_license: UNVERIFIED`, статус `UNVERIFIED` (Sprint 19).
+- ZONOS3-Mini/HF, MOSS-TTS-Realtime, MOSS audio tokenizer: CONDITIONAL (условия не верифицированы). MOSS-TTS-Realtime и MOSS audio tokenizer — отдельные компоненты.
+
+### Неподтверждённые сведения
+
+- Лицензия весов Silero VAD v6 (ONNX) — не установлена.
+- Права на 18 WAV prompts, 132 MP3, tts_ref — не подтверждены (исключены из commercial payload, но исходные файлы в репозитории).
+- Лицензии вложенных данных 7 binary artifacts — не подтверждены (data ≠ code).
+- Условия ZONOS3/MOSS (pin_revision, attribution, review_remote_code, remote code, runtime package) — не оформлены evidence.
+
+### Вопросы, требующие решения владельца продукта
+
+- Исключить или заменить XTTS-v2 и XTTS fixture (CPML).
+- Исключить или подтвердить права на 18 WAV prompts, 132 MP3, tts_ref.
+- Определить, какие компоненты должны присутствовать в коммерческом продукте.
+- Принять решение о замене Silero VAD, если лицензия весов не установлена.
+
+### Вопросы, требующие подтверждения правообладателя
+
+- Письменное разрешение на XTTS-v2 / CPML (или замена).
+- Лицензия именно используемого ONNX-файла Silero VAD v6.
+- Права на голосовые записи (18 WAV, 132 MP3, tts_ref).
+- Применимость Unicode License v3 к скомпилированным таблицам SentencePiece.
+- Применимость Joe & Kuo 3-clause BSD (с сохранением уведомления) к scipy sobol таблице.
+
+### Классификация 18 findings Sprint 20
+
+Не все 18 findings являются исключительно юридическими блокерами: часть допускает инженерное получение доказательств (upstream, revision, SHA, происхождение) — см. `SPRINT_20_FINDINGS_MATRIX.md`, раздел 1.1 (категории A/B/C). Полная матрица: 18 Gate findings, из них:
+- Silero VAD #7 и #11 — один объект (один файл), два Gate finding ID (компонентный статус и bundle-покрытие).
+- SentencePiece #15–#18 — четыре разных файла с индивидуальными SHA-256.
+- ZONOS3/MOSS #1–#4 — четыре отдельных компонента (код/веса/runtime/remote code).
 
 ### Проверки, которые ещё не проводились
 
@@ -135,8 +163,8 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
 ### Подробные отчёты
 
 - `AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_14_REPORT.md` — верификация коммерческой сборки.
-- `AUDIT/ENGINEERING_READINESS_2026-12/FINAL_22_FINDINGS_AUDIT.md` — аудит 22 замечаний.
-- `AUDIT/ENGINEERING_READINESS_2026-12/NEXT_SPRINT_PLAN.md` — план устранения (Sprint 15).
+- `AUDIT/ENGINEERING_READINESS_2026-12/FINAL_22_FINDINGS_AUDIT.md` — **исторический** аудит 22 замечаний (Sprint 14/15).
+- `AUDIT/ENGINEERING_READINESS_2026-12/NEXT_SPRINT_PLAN.md` — план работ (актуальный, Sprint 19/20/20.1).
 
 ## Документы
 

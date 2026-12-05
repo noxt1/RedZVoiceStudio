@@ -38,4 +38,41 @@
 | 15 | commercial-bundle #15 | unknown binary (model_weights) | engine/Lib/site-packages/sentencepiece/package_data/nfkc.bin | 7e46d9e08af4b6a37991b04fb8388644c1595a0abcd0f26d6a5d575e2a3663ea | Apache-2.0 (пакет) | UNVERIFIED (вложенные данные) | не покрыт профилем | sentencepiece 0.2.3, Apache-2.0; таблицы Unicode NFKC | Применяется ли Unicode License v3 к скомпилированным бинарникам | Freebuff + Unicode Consortium | Оформить компонент или оставить блокером | Остаётся блокирующим |
 | 16 | commercial-bundle #16 | unknown binary (model_weights) | engine/Lib/site-packages/sentencepiece/package_data/nfkc_cf.bin | d8dfef3d6db0eef0742f8b55a73aee7fce6c1e21d26a09b8d3d4b52c42a791cb | Apache-2.0 (пакет) | UNVERIFIED (вложенные данные) | не покрыт профилем | то же | то же | Freebuff + Unicode Consortium | то же | Остаётся блокирующим |
 | 17 | commercial-bundle #17 | unknown binary (model_weights) | engine/Lib/site-packages/sentencepiece/package_data/nmt_nfkc.bin | 1e2c7b43d3ee9755ceaa2ac335e253d8703604e0249ee1e81156c92b46423844 | Apache-2.0 (пакет) | UNVERIFIED (вложенные данные) | не покрыт профилем | то же | то же | Freebuff + Unicode Consortium | то же | Остаётся блокирующим |
-| 18 | commercial-bundle #18 | unknown binary (model_weights) | engine/Lib/site-packages/sentencepiece/package_data/nmt_nfkc_cf.bin | 2c03512e62f9ed965ec90d85314211b63b5b8aa039531
+| 18 | commercial-bundle #18 | unknown binary (model_weights) | engine/Lib/site-packages/sentencepiece/package_data/nmt_nfkc_cf.bin | 2c03512e62f9ed965ec90d85314211b63b5b8aa0395311ea2147eec9ff738907 | Apache-2.0 (package) | UNVERIFIED (nested data) | не покрыт профилем | то же | то же | Freebuff + Unicode Consortium | то же | Остаётся блокирующим |
+
+## 1.1 Классификация по ответственным сторонам (Sprint 20.1)
+
+Категории: **A** — решение владельца продукта; **B** — подтверждение правообладателя или первичный лицензионный документ; **C** — инженерное исследование и оформление evidence.
+
+| # | Gate finding | Объект | Категории | Обоснование |
+|---|---|---|---|---|
+| 1 | #1 | zonos3-mini-hf | A, C | Условия (pin_revision, attribution, review_remote_code) не оформлены evidence; решение о замене — владельца |
+| 2 | #2 | zonos3-mini | A, C | То же, что #1 (отдельный компонент, те же условия) |
+| 3 | #3 | moss-tts-realtime | A, C | remote code + runtime package; оформление или замена |
+| 4 | #4 | moss-audio-tokenizer | A, C | Условия не оформлены; не повышать до APPROVED без evidence |
+| 5 | #5 | xtts-v2 | A, B | CPML: требуется разрешение правообладателя или исключение |
+| 6 | #6 | voice-prompts-legacy-18wav | A, B | Права на голосовые записи (свой голос) |
+| 7 | #7 | silero-vad-v6 (weights) | B, C | Лицензия именно ONNX; код MIT подтверждён (C не нужен для кода) |
+| 8 | #8 | player-mp3-phrase-audio | A, B | Права на 132 аудио-реплики |
+| 9 | #9 | tools-fixture-outgoing-ru-wav | A, B | CPML-производный fixture: удалить/заменить |
+| 10 | #10 | zonos3-tts-ref-reference | A, B | Права на reference WAV |
+| 11 | #11 | silero-vad-v6 (bundle file) | B, C | Тот же объект, что #7 (см. 1.2) |
+| 12 | #12 | librosa intervals.msgpack | C (A опционально) | Вложенные данные; подтвердить покрытие ISC или оформить компонент |
+| 13 | #13 | qwen mel_filters.npz | C (A опционально) | Происхождение .npz (Whisper MIT vs отдельная генерация) |
+| 14 | #14 | scipy sobol direction numbers | C, B | Joe & Kuo 3-clause BSD: сохранить уведомление (B); оформить evidence (C) |
+| 15 | #15 | sentencepiece nfkc.bin | C, B | Unicode License v3 может применяться к скомпилированным таблицам |
+| 16 | #16 | sentencepiece nfkc_cf.bin | C, B | То же, что #15 |
+| 17 | #17 | sentencepiece nmt_nfkc.bin | C, B | То же, что #15 |
+| 18 | #18 | sentencepiece nmt_nfkc_cf.bin | C, B | То же, что #15 |
+
+## 1.2 Повторные срабатывания по одному объекту
+
+- **Silero VAD v6**: findings #7 и #11 относятся к **одному файлу** `engine/Lib/site-packages/faster_whisper/assets/silero_vad_v6.onnx` (SHA-256 `4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2`). Оба Gate finding ID сохранены, поскольку генерируются разными проверками (компонентный статус UNVERIFIED и bundle-покрытие), но это **не два независимых лицензионных объекта**.
+- **SentencePiece**: findings #15–#18 — четыре разных файла (nfkc.bin, nfkc_cf.bin, nmt_nfkc.bin, nmt_nfkc_cf.bin), каждый со своим SHA-256. Общий вопрос лицензирования (Unicode License v3), но это **четыре отдельных артефакта** с индивидуальными хешами.
+- **ZONOS3/MOSS**: findings #1–#4 — четыре отдельных компонента (код, веса, runtime, remote code — разные объекты). Статусы не переносятся между ними.
+
+## 1.3 Примечания к классификации
+
+- Не все 18 findings являются задачами правообладателя: #12, #13, #14 (и частично #15–#18) допускают инженерное получение доказательств (upstream, revision, SHA, происхождение).
+- Отсутствие лицензии не считается доказательством запрета; отсутствие запрета не считается доказательством разрешения.
+- Статусы UNVERIFIED/CONDITIONAL не повышаются без достаточного evidence.
