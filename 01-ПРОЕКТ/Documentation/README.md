@@ -1,17 +1,19 @@
 # Auraloom — документация
 
 Единая точка входа в документацию проекта. Актуальное состояние на
-**2026-12-05** сводят (Sprint 19/20/20.1, Production Profile & Bundle
+**2026-12-05** сводят (Sprint 19/20/20.1/20.2/21, Production Profile & Bundle
 Findings): **`AI_HANDOFF.md`** (состояние и архитектура),
 **`ROADMAP.md`** (единственный актуальный план работ),
-**`AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_19_PRODUCTION_PROFILE_EVIDENCE_REMEDIATION.md`**
-(production profile integrity, SHA, Qwen3/Silero evidence),
 **`AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_20_FINDINGS_MATRIX.md`**
 (матрица 18 findings с классификацией по ответственным),
-**`AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_20_REPORT.md`** (отчёт Sprint 20),
-**`AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_20_1_REPORT.md`** (Sprint 20.1,
-этот спринт) и
-**`AUDIT/ENGINEERING_READINESS_2026-12/NEXT_SPRINT_PLAN.md`** (план работ).
+**`AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_20_1_REPORT.md`** (Sprint 20.1),
+**`AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_20_2_REPORT.md`** (Sprint 20.2),
+**`AUDIT/ENGINEERING_READINESS_2026-12/NEXT_SPRINT_PLAN.md`** (план работ),
+и новый доказательный пакет
+**`AUDIT/PROJECT_TRUTH_AND_READINESS_2026-12-05/`** (Sprint 21:
+MASTER_PROJECT_STATE, EVIDENCE_REGISTER, LICENSE_AND_DISTRIBUTION_MATRIX,
+ROOT_CAUSE_AND_BLOCKERS, OWNER_DECISIONS, FINAL_EXECUTION_ROADMAP,
+EXECUTIVE_SUMMARY, SPRINT_21_REPORT).
 Исторические документы (Sprint 14/15, 02.12) сохранены в `AUDIT/` и
 `ARCHIVE/` как исторические источники, не как текущее состояние.
 
