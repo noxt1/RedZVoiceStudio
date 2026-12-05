@@ -54,12 +54,12 @@
 | 6 | #6 | voice-prompts-legacy-18wav | A, B | Права на голосовые записи (свой голос) |
 | 7 | #7 | silero-vad-v6 (weights) | B, C | Лицензия именно ONNX; код MIT подтверждён (C не нужен для кода) |
 | 8 | #8 | player-mp3-phrase-audio | A, B | Права на 132 аудио-реплики |
-| 9 | #9 | tools-fixture-outgoing-ru-wav | A, B | CPML-производный fixture: удалить/заменить |
+| 9 | #9 | tools-fixture-outgoing-ru-wav | A | CPML-производный fixture: удалить/заменить (B только если файл сохраняется) |
 | 10 | #10 | zonos3-tts-ref-reference | A, B | Права на reference WAV |
 | 11 | #11 | silero-vad-v6 (bundle file) | B, C | Тот же объект, что #7 (см. 1.2) |
 | 12 | #12 | librosa intervals.msgpack | C (A опционально) | Вложенные данные; подтвердить покрытие ISC или оформить компонент |
 | 13 | #13 | qwen mel_filters.npz | C (A опционально) | Происхождение .npz (Whisper MIT vs отдельная генерация) |
-| 14 | #14 | scipy sobol direction numbers | C, B | Joe & Kuo 3-clause BSD: сохранить уведомление (B); оформить evidence (C) |
+| 14 | #14 | scipy sobol direction numbers | C | Joe & Kuo 3-clause BSD: сохранить уведомление (инженерная задача); оформить evidence |
 | 15 | #15 | sentencepiece nfkc.bin | C, B | Unicode License v3 может применяться к скомпилированным таблицам |
 | 16 | #16 | sentencepiece nfkc_cf.bin | C, B | То же, что #15 |
 | 17 | #17 | sentencepiece nmt_nfkc.bin | C, B | То же, что #15 |

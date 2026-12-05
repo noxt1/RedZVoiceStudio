@@ -1,4 +1,87 @@
-# Next Sprint Plan — Remediation of 22 Commercial Release Gate Findings (Auraloom)
+# Next Sprint Plan — Auraloom (актуальное состояние после Sprint 20.2)
+
+> Этот документ содержит одну актуальную часть (ниже) и одну явно обозначенную
+> историческую часть (Sprint 14–20.1). Числа 22/21 findings и классификация
+> P0/P1/P2 относятся только к исторической части и не являются актуальным планом.
+> Актуальное состояние: 18 Gate findings (`commercial-bundle`), Gate FAIL (3/4).
+
+## 1. Текущее состояние (после Sprint 20.2)
+
+- Ветка: `sprint-20.2-final-documentation-alignment-2026-12-05`.
+- Базовый commit Sprint 20.1: `cf9fa4ab636175e6c9d08fade545f02c5d9a5978`.
+- Production profile SHA-256: `a009dc03589501a0226b2bd87eec798d5c0735d0bf65cf1710176ab495eafaf1` (не изменялся).
+- `commercial_profile.py` SHA-256: `b05110ddd7451b720225f72bb2751f4fabd003ff7a198591bc9c5ef366c12391` (не изменялся).
+- Gate (штатный): FAIL (3/4) — `commercial-profile` PASS, `commercial-bundle` FAIL (18 findings).
+- Тесты: 733 (1 skip), OK. `git diff --check` PASS. Gate PASS не объявляется.
+- Коммерческая сборка не планируется до прохождения штатного Gate.
+
+## 2. Оставшиеся 18 findings (актуальный список)
+
+Полная матрица: `SPRINT_20_FINDINGS_MATRIX.md`. Все 18 — `commercial-bundle`.
+
+| # | Компонент | Статус | Категории A/B/C |
+|---:|---|---|---|
+| 1 | ZONOS3-Mini-HF | CONDITIONAL | A, C |
+| 2 | ZONOS3-Mini | CONDITIONAL | A, C |
+| 3 | Qwen3-TTS 0.6B | APPROVED (без evidence) | C |
+| 4 | Qwen3-TTS 1.7B | APPROVED (без evidence) | C |
+| 5 | Qwen3 tokenizer | APPROVED (без evidence) | C |
+| 6 | MOSS-TTS-Realtime | CONDITIONAL | A, C |
+| 7 | MOSS audio tokenizer | CONDITIONAL | A, C |
+| 8 | 18 WAV prompts | UNVERIFIED | A, B |
+| 9 | XTTS fixture (outgoing_ru.wav) | BLOCKED (CPML) | A |
+| 10 | 132 MP3 | UNVERIFIED | A, B |
+| 11 | Silero VAD v6 веса | UNVERIFIED | B, C (один лицензионный объект с #7 матрицы? см. примечание) |
+| 12 | librosa intervals.msgpack | не покрыт | C (A опционально) |
+| 13 | qwen_tts mel_filters.npz | не покрыт | C |
+| 14 | scipy sobol npz | не покрыт | C |
+| 15 | sentencepiece nfkc.bin | не покрыт | C, B |
+| 16 | sentencepiece nfkc_cf.bin | не покрыт | C, B |
+| 17 | sentencepiece nmt_nfkc.bin | не покрыт | C, B |
+| 18 | sentencepiece nmt_nfkc_cf.bin | не покрыт | C, B |
+
+Примечание: Silero VAD представлен двумя Gate ID (#7 и #11 в матрице Sprint 20), но это один лицензионный объект (один SHA-256 файла). Не считать двумя независимыми блокерами.
+
+## 3. Группы ответственных действий (категории A/B/C)
+
+- **A — решение владельца продукта:** XTTS-v2/fixture (заменить или исключить), голосовые ресурсы (WAV/MP3/tts_ref), состав коммерческого продукта, замена Silero VAD при отсутствии лицензии весов.
+- **B — подтверждение правообладателя или первичный лицензионный документ:** XTTS/CPML, лицензия ONNX-файла Silero VAD v6, права на голосовые записи, применимость Unicode License v3 к таблицам SentencePiece, Joe & Kuo 3-clause BSD к scipy sobol.
+- **C — инженерное исследование и оформление evidence:** upstream/revision/SHA/происхождение для librosa, Qwen, SciPy, SentencePiece; evidence-записи ZONOS3/MOSS/Qwen; MIT-notice + pin revision Silero VAD.
+
+Категории назначаются по необходимым действиям, а не по типу компонента. Один finding может иметь несколько категорий с обоснованием.
+
+## 4. Зависимости и необходимые решения
+
+- XTTS-v2 (#5 в матрице Sprint 20) и fixture (#9): разделять решение о замене движка и необходимость письменного разрешения на коммерческое использование.
+- WAV/MP3/tts_ref (#6, #8, #10): отдельно — проверка происхождения и прав, решение о замене/исключении, внешнее разрешение только если действительно необходимо.
+- Silero #7/#11: общий путь проверки (код MIT подтверждён; лицензия весов не подтверждена).
+- SentencePiece #15–#18: общий вопрос Unicode License не смешивать с доказательством происхождения каждого файла; четыре файла с индивидуальными SHA.
+- librosa, Qwen, SciPy: не требовать обращения к правообладателю там, где вопрос решается исследованием upstream, revision, notices и точного происхождения данных.
+
+## 5. Критерии закрытия блокеров
+
+- `check_bundle` не выдаёт строку для компонента.
+- Компонент отсутствует в профиле либо переведён в APPROVED с evidence-записями.
+- Все условия компонента имеют `verified` evidence.
+- Все пути payload покрыты APPROVED-компонентами.
+- `commercial-profile` PASS и `commercial-bundle` PASS → Gate 0 замечаний.
+- Gate PASS объявляется только при фактическом штатном PASS.
+
+## 6. Что пока запрещено делать
+
+- Коммерческая сборка / Setup.exe до Gate PASS.
+- Изменение production profile SHA или Gate правил.
+- Изменение лицензионных статусов без новых доказательств.
+- Удаление/замена моделей, аудио, fixtures без решения владельца.
+- Merge в `main`.
+- Объявление Gate PASS без фактического штатного PASS.
+
+---
+
+## Историческая часть (Sprint 14–20.1)
+
+> Ниже сохранены исторические сведения (включая числа 22/21 findings и
+> классификацию P0/P1/P2) для аудита. Они не являются актуальным планом.
 
 ## Статус после Sprint 16 (2026-12-05)
 

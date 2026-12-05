@@ -158,7 +158,7 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
 
 - Аппаратное тестирование (микрофон, VB-CABLE, игра, PTT).
 - E2E-тестирование приложения.
-- Коммерческий выпуск заблокирован юридически до разрешения P0-блокеров.
+- Коммерческий выпуск заблокирован штатным Gate (FAIL 3/4, 18 findings); характер оставшихся действий различается и указан в матрице (категории A/B/C).
 
 ### Подробные отчёты
 
@@ -185,8 +185,8 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime и XTTS-v2 (только после пр�
 | [ARCHIVE/AURALOOM_ARCHIVE_INDEX.md](ARCHIVE/AURALOOM_ARCHIVE_INDEX.md) | **облачная страховка** исторических сборок: локальная копия `B:\Auraloom-Archive\2026-12-03` удалена 03.12; это не рабочий архив |
 | [AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md](AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md) | **распространение 18 WAV**: происхождение, статус `UNVERIFIED`, вхождение в коммерческий комплект |
 | [AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_14_REPORT.md](AUDIT/ENGINEERING_READINESS_2026-12/SPRINT_14_REPORT.md) | **Sprint 14**: верификация коммерческой сборки, SHA-256 артефактов, Gate 745→22 |
-| [AUDIT/ENGINEERING_READINESS_2026-12/FINAL_22_FINDINGS_AUDIT.md](AUDIT/ENGINEERING_READINESS_2026-12/FINAL_22_FINDINGS_AUDIT.md) | **аудит 22 замечаний**: P0 (6), P1 (9), P2 (8), критерии закрытия |
-| [AUDIT/ENGINEERING_READINESS_2026-12/NEXT_SPRINT_PLAN.md](AUDIT/ENGINEERING_READINESS_2026-12/NEXT_SPRINT_PLAN.md) | **план устранения 22 замечаний**: 3 направления, критерии закрытия |
+| [AUDIT/ENGINEERING_READINESS_2026-12/FINAL_22_FINDINGS_AUDIT.md](AUDIT/ENGINEERING_READINESS_2026-12/FINAL_22_FINDINGS_AUDIT.md) | **исторический** аудит 22 замечаний (Sprint 14/15): P0/P1/P2 — историческая классификация |
+| [AUDIT/ENGINEERING_READINESS_2026-12/NEXT_SPRINT_PLAN.md](AUDIT/ENGINEERING_READINESS_2026-12/NEXT_SPRINT_PLAN.md) | **план работ после Sprint 20.2**: 18 актуальных Gate findings, категории A/B/C, критерии закрытия |
 | [AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md) | технический и лицензионный разбор 01.12: доказательства, блокеры, план действий |
 | [AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md) | итог аудита 02.12: что исправлено, что осталось, проверки и SHA |
 | [AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md](AUDIT/AURALOOM_TESTING_RELEASE_HANDOFF_2026-12-02.md) | **сборки и комплект тестера 02.12**: версии, SHA-256, проверки, ограничения |
