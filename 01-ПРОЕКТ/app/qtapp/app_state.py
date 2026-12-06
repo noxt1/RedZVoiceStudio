@@ -183,6 +183,33 @@ class AppState(QObject):
         self._setup_done = bool(cfg.get("setup_done", False))
         self._setup_skip = os.environ.get(
             "AURALOOM_SKIP_SETUP", "").strip().lower() in ("1", "true", "yes")
+        # Регрессия после UPDATE: иногда ui_settings.json не читается или
+        # отсутствует setup_done, хотя профили/настройки на месте. Если есть
+        # признаки завершённой настройки, не показываем мастер повторно.
+        if (not self._setup_done and not self._setup_skip):
+            try:
+                import studio_paths as _sp
+                done = False
+                apf = _sp.active_profile_file()
+                if os.path.isfile(apf):
+                    try:
+                        if open(apf, encoding="utf-8").read().strip():
+                            done = True
+                    except Exception:
+                        pass
+                profs = _sp.profiles_dir()
+                if os.path.isdir(profs) and any(
+                        os.path.isdir(os.path.join(profs, n))
+                        for n in os.listdir(profs)):
+                    done = True
+                ref = _sp.active_reference()
+                if ref and os.path.isfile(ref) and os.path.getsize(ref) > 1000:
+                    done = True
+                if done:
+                    self._setup_done = True
+                    self._save_settings()
+            except Exception:
+                pass
         # глобальная клавиша push-to-talk (меняется в Настройках)
         self._hotkey = str(cfg.get("hotkey", "alt+capslock") or "alt+capslock")
         # при старте всё уже включено: хоткеи, мост к кабелю, движок.

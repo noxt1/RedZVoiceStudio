@@ -1273,7 +1273,9 @@ class Engine:
             import numpy as np
             _segs, _info = self.asr.transcribe(
                 np.zeros(SR_ASR, dtype=np.float32),
-                language=self.src_lang, beam_size=1, vad_filter=False)
+                language=self.src_lang, beam_size=1, vad_filter=False,
+                temperature=0.0, compression_ratio_threshold=2.4,
+                no_speech_threshold=0.6, log_prob_threshold=-1.0)
             # transcribe() возвращает ленивый генератор сегментов;
             # без list() он не выполняет работу и прогрев не происходит.
             list(_segs)
@@ -3496,6 +3498,7 @@ class Engine:
                 audio, task="translate", beam_size=self.beam_size,
                 vad_filter=False,
                 condition_on_previous_text=False,
+                temperature=0.0, compression_ratio_threshold=2.4,
                 no_speech_threshold=0.6, log_prob_threshold=-1.0)
             items = list(segs)
             if not items:
@@ -3567,6 +3570,7 @@ class Engine:
             audio, language=self.src_lang, beam_size=self.beam_size,
             vad_filter=False,
             condition_on_previous_text=False,
+            temperature=0.0, compression_ratio_threshold=2.4,
             no_speech_threshold=0.6, log_prob_threshold=-1.0)
         # faster-whisper отдаёт генератор — собираем ОДИН раз
         items = list(segs)
@@ -3954,6 +3958,7 @@ class Engine:
             audio, language=lang,
             beam_size=1 if partial else self.beam_size, vad_filter=False,
             condition_on_previous_text=False,
+            temperature=0.0, compression_ratio_threshold=2.4,
             no_speech_threshold=0.6, log_prob_threshold=-1.0)
         items = list(segs)
         if not items:
