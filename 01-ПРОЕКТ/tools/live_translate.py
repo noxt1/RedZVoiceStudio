@@ -3421,6 +3421,11 @@ class Engine:
             log(f"[engine] перевод {src}->{dst} не удался: "
                 f"{type(exc).__name__}: {exc}")
             return ""
+        # Сохраняем вопросительную форму: opus-mt часто превращает
+        # испанский вопрос в утверждение. Восстанавливаем «?» по исходнику,
+        # но не добавляем его, если исходная реплика не вопрос.
+        if "?" in text and not out.rstrip().endswith("?"):
+            out = out.rstrip() + "?"
         self._cache_put(key, out, {"partial": False, "translated": 1,
                                    "total": 1, "failed_indices": [],
                                    "reason": ""})
