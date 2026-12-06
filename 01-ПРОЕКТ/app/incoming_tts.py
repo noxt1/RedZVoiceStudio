@@ -189,7 +189,8 @@ class IncomingTTSProvider:
 
         try:
             t0 = time.time()
-            ok = self._live_client.incoming_speak(text, req_id, voice_profile)
+            ok = self._live_client.incoming_speak(text, req_id, voice_profile,
+                                                     lang=lang)
             if not ok:
                 self._on_status("ошибка отправки на синтез")
                 with self._lock:

@@ -2266,6 +2266,18 @@ class LiveEngine(QObject):
         ok = self._loopback.start()
         self._capture_on = bool(ok)
         self.captureChanged.emit(self._capture_on)
+        if ok:
+            # Захват и входящий перевод — одно и то же действие: если
+            # пользователь запустил захват, озвучка входящего должна быть
+            # включена, иначе текст появляется, а звука в наушниках нет.
+            st = getattr(self, "_state_obj", None)
+            if st is not None:
+                try:
+                    st.setIncomingEnabled(True)
+                except Exception:
+                    self._incoming_on = True
+            else:
+                self._incoming_on = True
         if not ok:
             self.errorMessage.emit(self._loopback.get_status_message())
         return self._capture_on

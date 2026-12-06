@@ -1267,6 +1267,15 @@ class Engine:
                 log(f"[engine] не удалось загрузить {name}: {exc}")
         if self.asr is None:
             raise RuntimeError("не удалось загрузить модель распознавания")
+        # Прогрев ASR: первый реальный вызов transcribe() иначе тратит
+        # 8-10 с на компиляцию CUDA-ядер. Прогреваем тишиной на src_lang.
+        try:
+            import numpy as np
+            list(self.asr.transcribe(
+                np.zeros(SR_ASR, dtype=np.float32),
+                language=self.src_lang, beam_size=1, vad_filter=False))
+        except Exception as exc:  # noqa: BLE001
+            log(f"[engine] прогрев ASR не удался: {exc}")
 
         # перевод: по умолчанию на CPU — освобождаем видеопамять для игры
         self._mt_for(self.lang)
@@ -3447,13 +3456,18 @@ class Engine:
             self._load_chain("rev:en", _reverse_mt_names("en"))
             if target == "ru" else [])
         if not chain:
-            return en
+            # Нет MT-цепочки en->target: нельзя озвучивать английский
+            # текст как результат входящего перевода — это приводит к
+            # «переводу на английский» при отсутствии русской модели.
+            log(f"[engine] {src}->{target}: нет цепочки en->{target}, "
+                f"озвучивание отменено")
+            return ""
         try:
             return self._run_chain(en, chain, beam=MT_BEAMS_REVERSE,
                                    dst=target, use_glossary=False)
         except Exception as exc:  # noqa: BLE001
             log(f"[engine] en->{target} не удался: {exc}")
-            return en
+            return ""
 
     def _translate_peer_to_ru(self, text: str, src: str,
                               pcm_bytes: bytes, sr: int) -> str:
@@ -4384,7 +4398,7 @@ class Engine:
         """
         if not text.strip():
             emit({"event": "incoming_done", "seq": seq, "ms": 0})
-            return
+            return True
         # Синтез в отдельном потоке (не блокирует IPC), но СТРОГО по
         # очереди: голос один. Раньше на каждую фразу стартовал свой
         # поток, фраза N+1 запускалась, пока N ещё звучала, и GUI
@@ -4410,6 +4424,7 @@ class Engine:
                 return
             self._incoming_worker_on = True
         threading.Thread(target=self._incoming_worker, daemon=True).start()
+        return True
 
     def _incoming_worker(self) -> None:
         """Озвучивать входящие фразы по одной, в порядке поступления."""

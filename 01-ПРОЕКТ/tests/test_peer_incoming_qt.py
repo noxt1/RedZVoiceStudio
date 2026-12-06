@@ -297,5 +297,32 @@ class SettingsPersistenceTests(unittest.TestCase):
             state.shutdown()
 
 
+
+
+class TranslatePeerFallbackTests(unittest.TestCase):
+    """Регрессия: входящий перевод не должен возвращать английский fallback."""
+
+    def setUp(self):
+        self.engine = live_translate.Engine()
+
+    def test_no_english_fallback_when_no_chain(self):
+        self.engine._transcribe_as_english = lambda pcm, sr: "hello"
+        self.engine._mt_between = lambda src, dst: []
+        self.engine._load_chain = lambda key, names: []
+        with mock.patch.object(live_translate, "mreg", None):
+            result = self.engine._translate_peer("Hola", "es", "ru",
+                                                  bytes(100), 16000)
+        self.assertNotEqual(result, "hello")
+        self.assertEqual(result, "")
+
+    def test_target_en_returns_english(self):
+        self.engine._transcribe_as_english = lambda pcm, sr: "hello"
+        self.engine._mt_between = lambda src, dst: []
+        self.engine._load_chain = lambda key, names: []
+        with mock.patch.object(live_translate, "mreg", None):
+            result = self.engine._translate_peer("Hola", "es", "en",
+                                                  bytes(100), 16000)
+        self.assertEqual(result, "hello")
+
 if __name__ == "__main__":
     unittest.main()
