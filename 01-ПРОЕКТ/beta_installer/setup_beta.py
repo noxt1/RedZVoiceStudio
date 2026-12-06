@@ -239,6 +239,27 @@ def main() -> int:
         except Exception:
             pass
 
+    # Встроенный Health Check новой установки (быстрый, с timeout).
+    tools_dir = os.path.join(app_dir, "_internal", "tools")
+    if not os.path.isdir(tools_dir):
+        tools_dir = os.path.join(app_dir, "tools")
+    hc_script = os.path.join(tools_dir, "health_check.py")
+    hc_python = os.path.join(engine_dir, "python", "python.exe")
+    if os.path.isfile(hc_script) and os.path.isfile(hc_python):
+        print("\n[Health Check] проверка установленной версии…")
+        try:
+            subprocess.run(
+                [hc_python, hc_script,
+                 "--app-dir", app_dir,
+                 "--engine-dir", engine_dir,
+                 "--workspace", workspace,
+                 "--quick"],
+                timeout=120, check=False)
+        except subprocess.TimeoutExpired:
+            print("  ! Health Check превысил timeout 120 с")
+        except Exception as exc:  # noqa: BLE001
+            print(f"  ! Health Check не запустился: {exc}")
+
     print("\nГотово.")
     print(f"  Программа: {exe}")
     print("  Модели ставятся в приложении: «Модели» -> карточка -> «Установить».")
