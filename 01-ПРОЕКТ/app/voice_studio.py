@@ -2457,6 +2457,34 @@ def _install_crash_handlers() -> None:
         pass
 
 
+def _warn_already_running() -> None:
+    """Объяснить пользователю, что экземпляр уже запущен.
+
+    В собранном EXE есть только `_tkinter.pyd`, а пакета `tkinter` нет,
+    поэтому прежний `import tkinter.messagebox` падал, ошибка молча
+    проглатывалась, и второй запуск (в том числе с ярлыка рабочего стола)
+    закрывался без окна — выглядело как «ярлык не работает».
+    MessageBoxW есть в любой Windows и не требует Python-пакетов.
+    """
+    text = ("Приложение уже запущено." + chr(10) + chr(10)
+            + "Второй экземпляр не может работать с той же рабочей"
+            " папкой." + chr(10)
+            + "Закройте предыдущее окно Auraloom и запустите снова.")
+    try:
+        import ctypes
+        # MB_ICONWARNING (0x30) | MB_TOPMOST (0x40000)
+        ctypes.windll.user32.MessageBoxW(None, text, "Auraloom",
+                                         0x00040030)
+        return
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        sys.stderr.write(chr(10) + text + chr(10))
+        sys.stderr.flush()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def main() -> None:
     global _CURRENT_STUDIO
     # Диагностика крашей: любое необработанное исключение (в главном потоке
@@ -2507,15 +2535,7 @@ def main() -> None:
             return
     # два экземпляра делят рабочую папку -> PermissionError и порча файлов
     if not sp.single_instance_lock():
-        try:
-            import tkinter.messagebox as mb
-            mb.showwarning(
-                "Auraloom Voice Studio",
-                "Приложение уже запущено.\n"
-                "Два экземпляра не могут работать с одной рабочей папкой — "
-                "закрой предыдущий и открой снова.")
-        except Exception:
-            pass
+        _warn_already_running()
         return
     if "--diag-voice-all" in sys.argv:
         _diag_voice_all()

@@ -12,15 +12,31 @@ except Exception:
     pass
 
 hf = os.path.expanduser(r"~\.cache\huggingface\hub")
-snaps = glob.glob(os.path.join(hf, "models--tts-hub--XTTS-v2",
-                               "snapshots", "*"))
+base = os.path.join(hf, "models--tts-hub--XTTS-v2")
+# Сначала ревизия refs/main, затем остальные; неполный снапшот (без
+# config.json) моделью не считается — именно он валил загрузку.
+order = []
+try:
+    with open(os.path.join(base, "refs", "main"), encoding="utf-8") as fh:
+        main = fh.read().strip()
+    if main:
+        order.append(main)
+except OSError:
+    pass
+snaps = [p for p in glob.glob(os.path.join(base, "snapshots", "*"))
+         if os.path.isdir(p)]
+order.extend(os.path.basename(p) for p in
+             sorted(snaps, key=os.path.getmtime, reverse=True)
+             if os.path.basename(p) not in order)
+snaps = [os.path.join(base, "snapshots", rev) for rev in order]
 print("snapshot-папок:", len(snaps))
 
-if not snaps:
-    print("МОДЕЛЬ НЕ НАЙДЕНА")
+ready = [p for p in snaps if os.path.exists(os.path.join(p, "config.json"))]
+if not ready:
+    print("МОДЕЛЬ НЕ НАЙДЕНА (нет снапшота с config.json)")
     raise SystemExit(1)
 
-snap = snaps[0]
+snap = ready[0]
 print("путь:", snap)
 print()
 

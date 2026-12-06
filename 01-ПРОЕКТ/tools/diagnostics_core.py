@@ -127,6 +127,35 @@ def redact_text(value, workspace: str = "", limit: int = MAX_FIELD_CHARS):
     return text
 
 
+_TB_FRAME = re.compile(
+    r'File "([^"]+)", line (\d+)(?:, in (\S+))?')
+_TB_MAX_FRAMES = 12
+
+
+def _tb_frames(value) -> list:
+    """Кадры traceback как структура: файл, строка, функция.
+
+    Текст исключения в диагностику не попадает: в нём бывает речь и пути
+    пользователя (это закреплено тестом test_privacy_allowlist). Но место
+    в коде нужно — без него от отказа остаётся только длина. Поэтому
+    каталоги выбрасываются, а имя файла, номер строки и функция остаются.
+    """
+    try:
+        text = str(value)
+    except Exception:
+        return []
+    frames = []
+    for name, line, func in _TB_FRAME.findall(text)[-_TB_MAX_FRAMES:]:
+        base = name.replace(chr(92), "/").split("/")[-1]
+        try:
+            number = int(line)
+        except Exception:
+            continue
+        frames.append({"file": base, "line": number,
+                      "func": (func or "")[:60]})
+    return frames
+
+
 def _chars(value) -> dict:
     try:
         return {"chars": len(str(value))}
@@ -146,8 +175,12 @@ def _safe_value(key: str, value, workspace: str,
             return round(float(value), 3)
         except Exception:
             return None
+    if key == "traceback":
+        # Текст traceback не сохраняем (в нём бывают речь и пути), но
+        # сохраняем кадры: файл, строка, функция — по ним видно место.
+        return {"chars": len(str(value)), "frames": _tb_frames(value)}
     if key in TEXT_FIELDS or key.endswith("_text"):
-        # Тексты фраз и ошибок — только длина, никогда содержимое.
+        # Тексты фраз и переводов — только длина, никогда содержимое.
         return _chars(value)
     if key in _NUMERIC_FIELDS:
         if isinstance(value, bool) or value is None:
@@ -320,6 +353,11 @@ def summarize(events: list[dict]) -> dict:
             "traceback_chars": int(
                 (failure.get("traceback") or {}).get("chars", 0)
                 if isinstance(failure.get("traceback"), dict) else 0),
+            # Место отказа в коде: файл, строка, функция. Без текста
+            # исключения — там бывают речь и пути пользователя.
+            "traceback_frames": (
+                (failure.get("traceback") or {}).get("frames")
+                if isinstance(failure.get("traceback"), dict) else []) or [],
             "errno": failure.get("errno"),
         } if failure else None),
         "last_successful_stage": last_success,

@@ -494,17 +494,7 @@ def installed(name: str) -> bool:
     if not os.path.isdir(snaps):
         return False
     for rev in os.listdir(snaps):
-        folder = os.path.join(snaps, rev)
-        try:
-            all_files = []
-            for root, _d, fs in os.walk(folder):
-                all_files.extend(os.path.join(root, x) for x in fs)
-        except OSError:
-            continue
-        has_config = any(os.path.basename(p) == "config.json"
-                         for p in all_files)
-        has_weights = any(_weights_ready(p) for p in all_files)
-        if has_config and has_weights:
+        if snapshot_complete(os.path.join(snaps, rev)):
             return True
     return False
 
@@ -593,23 +583,104 @@ def spm_staging_root() -> str:
     return root
 
 
+def _main_revision(base: str) -> str:
+    """Ревизия из `refs/main` (пустая строка, если файла нет)."""
+    try:
+        with open(os.path.join(base, "refs", "main"), encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError:
+        return ""
+
+
+def snapshot_complete(folder: str) -> bool:
+    """Снапшот пригоден к загрузке: есть config.json и непустые веса.
+
+    Неполный снапшот (например, только `model.safetensors` из загрузки
+    ревизии PR) выглядит установленной моделью, но transformers на нём
+    падает: «Unrecognized model … Should have a `model_type` key in its
+    config.json». Поэтому полнота проверяется здесь, а не в загрузчике.
+    """
+    if not folder or not os.path.isdir(folder):
+        return False
+    try:
+        files = []
+        for root, _dirs, names in os.walk(folder):
+            files.extend(os.path.join(root, n) for n in names)
+    except OSError:
+        return False
+    has_config = any(os.path.basename(p) == "config.json" for p in files)
+    has_weights = any(_weights_ready(p) for p in files)
+    return has_config and has_weights
+
+
 def snapshot_dir(repo: str) -> str | None:
-    """Каталог snapshot модели в кэше HuggingFace."""
+    """Каталог снапшота модели, готового к загрузке (иначе None).
+
+    Порядок выбора: сначала ревизия `refs/main` — это то, что скачано как
+    main; затем остальные каталоги по убыванию mtime. Возвращается только
+    ПОЛНЫЙ снапшот (`snapshot_complete`). Раньше брался просто самый
+    свежий по mtime: у `opus-mt-ru-es` неполный снапшот ревизии PR был
+    новее полного, и движок грузил токенизатор из каталога без config.json.
+    """
     if not repo or os.path.isdir(repo):
         return repo if (repo and os.path.isdir(repo)) else None
     base = os.path.join(hf_hub_dir(), "models--" + repo.replace("/", "--"))
     snaps = os.path.join(base, "snapshots")
     if not os.path.isdir(snaps):
         return None
+    order = []
+    main = _main_revision(base)
+    if main:
+        order.append(main)
     try:
-        revs = sorted(os.listdir(snaps),
-                      key=lambda x: os.path.getmtime(
-                          os.path.join(snaps, x)))
+        rest = sorted(
+            (d for d in os.listdir(snaps)
+             if os.path.isdir(os.path.join(snaps, d))),
+            key=lambda d: os.path.getmtime(os.path.join(snaps, d)),
+            reverse=True)
     except OSError:
+        rest = []
+    order.extend(rev for rev in rest if rev not in order)
+    for rev in order:
+        folder = os.path.join(snaps, rev)
+        if snapshot_complete(folder):
+            return folder
+    return None
+
+
+def snapshot_problem(repo: str) -> str:
+    """Почему снапшот не годится к загрузке (пустая строка — годится).
+
+    Сообщение говорит, чего именно не хватает: «нет config.json» после
+    оборванной загрузки — это другой совет пользователю, чем «нет весов».
+    """
+    base = os.path.join(hf_hub_dir(), "models--" + repo.replace("/", "--"))
+    snaps = os.path.join(base, "snapshots")
+    if not os.path.isdir(snaps):
+        return "модель не скачана"
+    try:
         revs = sorted(os.listdir(snaps))
-    if not revs:
-        return None
-    return os.path.join(snaps, revs[-1])
+    except OSError:
+        return "каталог снапшотов недоступен"
+    problems = []
+    for rev in revs:
+        folder = os.path.join(snaps, rev)
+        if not os.path.isdir(folder):
+            continue
+        names = []
+        for root, _dirs, files in os.walk(folder):
+            names.extend(os.path.join(root, n) for n in files)
+        has_config = any(os.path.basename(p) == "config.json" for p in names)
+        has_weights = any(_weights_ready(p) for p in names)
+        missing = []
+        if not has_config:
+            missing.append("config.json")
+        if not has_weights:
+            missing.append("файла весов")
+        if missing:
+            problems.append("снапшот %s: нет %s"
+                            % (rev[:8], " и ".join(missing)))
+    return "; ".join(problems) if problems else "снапшот не найден"
 
 
 def _stage_tokenizer_files(src: str) -> str | None:

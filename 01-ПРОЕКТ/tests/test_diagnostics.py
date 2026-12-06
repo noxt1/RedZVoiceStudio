@@ -291,11 +291,15 @@ class ReportPrivacyTests(unittest.TestCase):
             for secret in ("cyril", "sk-abcdefghijklmnop123",
                            "секретная фраза", "a@b.com", "secret\\model.bin"):
                 self.assertNotIn(secret, text)
-            # Строгий allow-list: текст ошибки и traceback не попадают в
-            # отчёт вообще — остаётся только длина, а не очищенная строка.
+            # Текст ошибки и traceback в отчёт не попадают вообще —
+            # остаётся только длина. Но traceback отдаёт ещё и кадры
+            # (файл/строка/функция), иначе место отказа не найти.
             event = json.loads(line)
             self.assertEqual(set(event["error"]), {"chars"})
-            self.assertEqual(set(event["traceback"]), {"chars"})
+            self.assertEqual(set(event["traceback"]), {"chars", "frames"})
+            frame = event["traceback"]["frames"][-1]
+            self.assertEqual(frame["file"], "app.py")
+            self.assertEqual(frame["line"], 1)
 
     def test_text_is_metadata_only(self):
         with tempfile.TemporaryDirectory() as tmp:

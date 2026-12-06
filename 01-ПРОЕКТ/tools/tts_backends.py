@@ -254,13 +254,59 @@ def hf_hub_dir() -> str:
     return os.path.expanduser(r"~\.cache\huggingface\hub")
 
 
+def _snapshot_ready(folder: str) -> bool:
+    """Снапшот полный: есть config.json и хотя бы один непустой файл.
+
+    Раньше засчитывался любой непустой каталог: неполный снапшот ревизии
+    PR (один `model.safetensors`) считался установленной моделью, а
+    загрузчик потом падал на отсутствующем config.json.
+    """
+    if not os.path.isdir(folder):
+        return False
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return False
+    has_config = ("config.json" in names
+                  or "tokenizer_config.json" in names)
+    has_data = any(
+        os.path.isfile(os.path.join(folder, n))
+        and os.path.getsize(os.path.join(folder, n)) > 0
+        for n in names)
+    return has_config and has_data
+
+
 def hf_snapshot(repo: str) -> str:
-    """Локальная папка снапшота модели или пустая строка."""
+    """Локальная папка снапшота модели или пустая строка.
+
+    Порядок: сначала ревизия `refs/main`, затем остальные по убыванию
+    mtime. Возвращается только полный снапшот.
+    """
     base = os.path.join(hf_hub_dir(), "models--" + repo.replace("/", "--"))
-    snaps = sorted(glob.glob(os.path.join(base, "snapshots", "*")))
-    for snap in reversed(snaps):
-        if os.path.isdir(snap) and os.listdir(snap):
-            return snap
+    snaps_dir = os.path.join(base, "snapshots")
+    if not os.path.isdir(snaps_dir):
+        return ""
+    order = []
+    try:
+        with open(os.path.join(base, "refs", "main"), encoding="utf-8") as fh:
+            main = fh.read().strip()
+        if main:
+            order.append(main)
+    except OSError:
+        pass
+    try:
+        rest = sorted(
+            (d for d in os.listdir(snaps_dir)
+             if os.path.isdir(os.path.join(snaps_dir, d))),
+            key=lambda d: os.path.getmtime(os.path.join(snaps_dir, d)),
+            reverse=True)
+    except OSError:
+        rest = []
+    order.extend(rev for rev in rest if rev not in order)
+    for rev in order:
+        folder = os.path.join(snaps_dir, rev)
+        if _snapshot_ready(folder):
+            return folder
     return ""
 
 
@@ -539,19 +585,16 @@ class XttsBackend(TtsBackend):
         # COQUI_TOS_AGREED — технический флаг библиотеки, а не согласие
         # пользователя. Проверка принятия CPML уже выполнена в create().
         os.environ["COQUI_TOS_AGREED"] = "1"
-        import glob as _glob
         from TTS.tts.configs.xtts_config import XttsConfig
         from TTS.tts.models.xtts import Xtts
 
         t0 = time.time()
         hf = hf_hub_dir()
-        snaps = _glob.glob(os.path.join(
-            hf, "models--tts-hub--XTTS-v2", "snapshots", "*"))
-        if not snaps:
+        snap = hf_snapshot("tts-hub/XTTS-v2")
+        if not snap:
             raise RuntimeError(
                 f"нет модели XTTS-v2 в кэше HuggingFace ({hf}). "
                 "Установите модель на странице «Модели».")
-        snap = snaps[0]
         try:
             import xtts_clone
             xtts_clone.patch_torchaudio()

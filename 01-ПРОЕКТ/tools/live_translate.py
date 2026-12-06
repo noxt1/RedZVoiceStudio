@@ -2473,6 +2473,20 @@ class Engine:
                            tokenizer_is_bool=False)
                 raise ChainAlignmentError(
                     f"модель {name}: {_chain_reason([(tok, model)])}")
+            # Снапшот обязан быть полным ДО обращения к transformers:
+            # частичный каталог даёт «Unrecognized model …» и общее
+            # «токенизатор не загрузился» вместо понятной причины.
+            if mreg is not None and not os.path.isdir(name):
+                if mreg.snapshot_dir(name) is None:
+                    problem = mreg.snapshot_problem(name)
+                    self._diag("MT_LOAD", "FAILED",
+                               reason_code="snapshot_incomplete",
+                               load_op="tokenizer", cache_entry="absent",
+                               error_class="ChainAlignmentError",
+                               error=f"модель {name} не готова: {problem}")
+                    raise ChainAlignmentError(
+                        f"модель {name} не готова к загрузке: {problem}. "
+                        "Перекачайте модель на странице «Модели»")
             # SentencePiece не умеет открывать файлы по не-ASCII пути
             # (профиль Windows с кириллицей). Переводим путь в ASCII:
             # 8.3-имя, иначе безопасный staging-каталог.
