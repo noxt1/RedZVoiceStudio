@@ -2273,9 +2273,15 @@ class LiveEngine(QObject):
             st = getattr(self, "_state_obj", None)
             if st is not None:
                 try:
-                    st.setIncomingEnabled(True)
+                    # AppState хранит incoming_on и синхронизирует движок;
+                    # setIncoming (не setIncomingEnabled) — его публичный слот.
+                    st.setIncoming(True)
                 except Exception:
                     self._incoming_on = True
+                    try:
+                        st._incoming_on = True
+                    except Exception:
+                        pass
             else:
                 self._incoming_on = True
         if not ok:

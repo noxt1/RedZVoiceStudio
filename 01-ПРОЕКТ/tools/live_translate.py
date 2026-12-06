@@ -1271,9 +1271,12 @@ class Engine:
         # 8-10 с на компиляцию CUDA-ядер. Прогреваем тишиной на src_lang.
         try:
             import numpy as np
-            list(self.asr.transcribe(
+            _segs, _info = self.asr.transcribe(
                 np.zeros(SR_ASR, dtype=np.float32),
-                language=self.src_lang, beam_size=1, vad_filter=False))
+                language=self.src_lang, beam_size=1, vad_filter=False)
+            # transcribe() возвращает ленивый генератор сегментов;
+            # без list() он не выполняет работу и прогрев не происходит.
+            list(_segs)
         except Exception as exc:  # noqa: BLE001
             log(f"[engine] прогрев ASR не удался: {exc}")
 
