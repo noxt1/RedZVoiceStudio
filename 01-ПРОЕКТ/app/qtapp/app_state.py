@@ -61,6 +61,9 @@ class AppState(QObject):
     # Результат сборки из рабочего потока: (путь, ошибка). Сигнал, а не
     # прямая запись свойств — QML-свойства обновляются только в GUI-потоке.
     reportDone = Signal(str, str)
+    componentStatusChanged = Signal()
+    componentLogChanged = Signal()
+    componentRunningChanged = Signal()
     micLevelChanged = Signal()                # уровень микрофона в мастере
 
     def __init__(self, parent=None) -> None:
@@ -77,6 +80,12 @@ class AppState(QObject):
         self._report_summary = ""
         self._include_device_names = False
         self.reportDone.connect(self._apply_report_result)
+
+        # --- Component Lifecycle (MT.Marian) ---
+        self._component_running = False
+        self._component_status = ""
+        self._component_log: list[str] = []
+        self._component_report_path = ""
 
         # --- GPU / VRAM (карточка на главной) ---
         self._vram_used = 0
@@ -392,6 +401,102 @@ class AppState(QObject):
     def setupNeeded(self) -> bool:
         """Показать мастер первого запуска (один раз на профиль)."""
         return (not self._setup_done) and (not self._setup_skip)
+
+    # ------------------------------------------------------------------
+    # Component Lifecycle (MT.Marian) — реальное обновление/rollback
+    # ------------------------------------------------------------------
+    @Property(bool, notify=componentRunningChanged)
+    def componentRunning(self) -> bool:
+        return self._component_running
+
+    @Property(str, notify=componentStatusChanged)
+    def componentStatus(self) -> str:
+        return self._component_status
+
+    @Property("QVariantList", notify=componentLogChanged)
+    def componentLog(self):
+        return list(self._component_log)
+
+    @Property(str, notify=componentStatusChanged)
+    def componentReportPath(self) -> str:
+        return self._component_report_path
+
+    @Slot()
+    def updateMtMarianComponent(self) -> None:
+        """Запустить реальное обновление MT.Marian в фоне."""
+        if self._component_running:
+            return
+        self._component_running = True
+        self._component_status = "Запуск обновления MT.Marian…"
+        self._component_log = []
+        self._component_report_path = ""
+        self.componentRunningChanged.emit()
+        self.componentStatusChanged.emit()
+        self.componentLogChanged.emit()
+
+        def worker() -> None:
+            import json as _json
+            import subprocess as _sp
+            import tempfile as _tmp
+            try:
+                python = sp.engine_python()
+                script = sp.tool_path("mt_marian_integration.py")
+                root = _tmp.mkdtemp(prefix="auraloom-component-")
+                if not python or not os.path.isfile(script):
+                    raise RuntimeError("не найден интерпретатор или скрипт интеграции")
+                proc = _sp.run(
+                    [python, script, "--component-root", root, "--json"],
+                    capture_output=True, text=True, encoding="utf-8",
+                    errors="replace", timeout=600, check=False)
+                data = None
+                for line in reversed((proc.stdout or "").splitlines()):
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        data = _json.loads(line)
+                        break
+                    except _json.JSONDecodeError:
+                        continue
+                if data is None:
+                    raise RuntimeError(
+                        (proc.stderr or proc.stdout or "нет JSON-ответа")[:500])
+                result = data.get("result", {}) or {}
+                ok = bool(result.get("ok"))
+                status = str(result.get("status", ""))
+                error = str(result.get("error", "") or "")
+                rollback = result.get("rollback") or {}
+                lines = []
+                lines.append(f"компонент: {data.get('component_id')}")
+                lines.append(f"режим: {data.get('mode')}")
+                lines.append(f"было: {data.get('before', {}).get('version')}")
+                lines.append(f"candidate: {data.get('candidate_version')}")
+                for st in (result.get("transaction", {}) or {}).get("stages", []):
+                    detail = str(st.get("detail", ""))[:120]
+                    lines.append(f"{st.get('name')}: {st.get('status')} {detail}".strip())
+                if error:
+                    lines.append(f"ошибка: {error}")
+                if rollback:
+                    lines.append(f"rollback: {rollback.get('ok')} {rollback.get('detail', '')}")
+                post = data.get("post_rollback_checks") or {}
+                for key, value in post.items():
+                    lines.append(f"после rollback {key}: {value[0] if isinstance(value, list) else value}")
+                after = data.get("after") or {}
+                lines.append(f"после: {after.get('version')} {after.get('state')}")
+                self._component_log = lines
+                self._component_status = (
+                    "Успешно: MT.Marian обновлён и проверен"
+                    if ok else f"Обновление не завершено: {status} {error}".strip())
+            except Exception as exc:  # noqa: BLE001
+                self._component_log = [f"{type(exc).__name__}: {exc}"]
+                self._component_status = f"Ошибка обновления: {type(exc).__name__}: {exc}"
+            finally:
+                self._component_running = False
+                self.componentRunningChanged.emit()
+                self.componentStatusChanged.emit()
+                self.componentLogChanged.emit()
+
+        threading.Thread(target=worker, daemon=True).start()
 
     @Slot()
     def finishSetup(self) -> None:

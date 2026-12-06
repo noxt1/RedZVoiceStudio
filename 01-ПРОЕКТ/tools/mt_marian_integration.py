@@ -273,6 +273,35 @@ def run_integration(component_root: str | None = None,
     )
 
     after = manager.get(COMPONENT_ID)
+    diagnostic_zip = None
+    try:
+        import platform
+
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import component_diagnostics as cd
+        reports_dir = os.path.join(os.path.expanduser("~"), "Documents",
+                                  "Auraloom-Reports")
+        os.makedirs(reports_dir, exist_ok=True)
+        zip_path = os.path.join(
+            reports_dir,
+            f"mt-marian-{'failure' if failure else 'success'}-"
+            f"{int(time.time())}.zip")
+        cd.build_component_report(
+            zip_path,
+            transaction=result.get("transaction", {}),
+            environment={
+                "app_version": "2026.12.10-rc5.13",
+                "build_id": "24c4483",
+                "os": {
+                    "system": platform.system(),
+                    "release": platform.release(),
+                    "machine": platform.machine(),
+                },
+            },
+        )
+        diagnostic_zip = zip_path
+    except Exception as exc:  # noqa: BLE001
+        diagnostic_zip = f"ERROR: {type(exc).__name__}: {exc}"
     post_rollback_checks: dict[str, Any] = {}
     if failure and after is not None and after.artifact_path:
         post_rollback_checks["ru_es"] = _run_engine_smoke(
@@ -289,6 +318,7 @@ def run_integration(component_root: str | None = None,
         "result": result,
         "after": after.to_dict() if after else None,
         "post_rollback_checks": post_rollback_checks,
+        "diagnostic_zip": diagnostic_zip,
         "journal_entries": len(journal.read()),
     }
 

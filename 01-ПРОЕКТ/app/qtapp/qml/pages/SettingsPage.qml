@@ -727,5 +727,35 @@ Item {
                 }
             }
         }
+
+        // ---- Component Lifecycle (MT.Marian) ----
+        Card {
+            width: parent.width
+            Column {
+                width: parent.width
+                spacing: 8
+                Text { text: "Компоненты: MT.Marian"; color: Theme.textPrimary; font.family: Theme.fontFamilyText; font.pixelSize: 14; font.bold: true }
+                Text { text: appState.componentStatus; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 12; wrapMode: Text.WordWrap; width: parent.width }
+                AppButton {
+                    text: appState.componentRunning ? "Обновление…" : "Обновить MT.Marian"
+                    enabled: !appState.componentRunning
+                    onClicked: appState.updateMtMarianComponent()
+                }
+                ListView {
+                    width: parent.width
+                    height: 120
+                    model: appState.componentLog
+                    clip: true
+                    delegate: Text {
+                        width: ListView.view.width
+                        text: modelData
+                        color: Theme.textMuted
+                        font.family: Theme.fontFamilyMono
+                        font.pixelSize: 10
+                        wrapMode: Text.WrapAnywhere
+                    }
+                }
+            }
+        }
     }
 }
