@@ -2451,6 +2451,24 @@ class Engine:
                 target = None
             plain_names.append(name)
             tok = None
+            # Полный снапшот до обращения к transformers: неполный каталог
+            # (только model.safetensors) даёт «Unrecognized model …» и
+            # общее «токенизатор не загрузился». Используем именно полный
+            # снапшот и для модели, и для токенизатора.
+            model_source = name
+            if mreg is not None and not os.path.isdir(name):
+                sd = mreg.snapshot_dir(name)
+                if sd is None:
+                    problem = mreg.snapshot_problem(name)
+                    self._diag("MT_LOAD", "FAILED",
+                               reason_code="snapshot_incomplete",
+                               load_op="model", cache_entry="absent",
+                               error_class="ChainAlignmentError",
+                               error=f"модель {name} не готова: {problem}")
+                    raise ChainAlignmentError(
+                        f"модель {name} не готова к загрузке: {problem}. "
+                        "Перекачайте модель на странице «Модели»")
+                model_source = sd
             # float16 и на CPU: вдвое меньше RAM (критично для цепочек
             # вроде ru->en->ka, где две модели ~600 МБ в float32).
             # Порядок попыток: fp16 с низкой памятью, fp32 с низкой
@@ -2467,7 +2485,7 @@ class Engine:
             for kwargs in attempts:
                 try:
                     model = AutoModelForSeq2SeqLM.from_pretrained(
-                        name, **kwargs).to(self.mt_device).eval()
+                        model_source, **kwargs).to(self.mt_device).eval()
                     break
                 except Exception as exc:  # noqa: BLE001
                     last_exc = exc
@@ -2487,10 +2505,8 @@ class Engine:
                            tokenizer_is_bool=False)
                 raise ChainAlignmentError(
                     f"модель {name}: {_chain_reason([(tok, model)])}")
-            # Снапшот обязан быть полным ДО обращения к transformers:
-            # частичный каталог даёт «Unrecognized model …» и общее
-            # «токенизатор не загрузился» вместо понятной причины.
-            if mreg is not None and not os.path.isdir(name):
+            # Снапшот уже проверен выше; повторная проверка не нужна.
+            if False and mreg is not None and not os.path.isdir(name):
                 if mreg.snapshot_dir(name) is None:
                     problem = mreg.snapshot_problem(name)
                     self._diag("MT_LOAD", "FAILED",

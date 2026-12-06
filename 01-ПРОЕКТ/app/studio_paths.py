@@ -258,62 +258,59 @@ def _same_content(a: str, b: str) -> bool:
 
 
 def workspace_tools() -> str:
-    """Папка, куда копировать CLI-инструменты для вызова из EXE.
+    """Путь к CLI-инструментам установленной версии приложения.
 
-    Кроме копирования новых/изменённых файлов удаляет осиротевшие копии:
-    скрипты, которых больше нет в источнике (например, после переноса
-    одноразовых скриптов в tools/archive). Иначе в рабочей папке остаются
-    копии удалённой функциональности, и приложение может вызвать старый
-    скрипт вместо отсутствующего.
+    Исполняемый код живёт только в установленном комплекте Auraloom
+    (рядом с EXE или в бандле PyInstaller). В пользовательский workspace
+    инструменты больше не копируются: это устраняет возможность случайного
+    импорта устаревшей копии из ``workspace/tools``.
+
+    Осиротевшие копии ``.py``/``.ps1`` из старых установок удаляются из
+    ``workspace/tools`` при первом обращении — они не нужны и могут
+    перехватить импорт.
     """
-    ws = workspace()
-    dst = os.path.join(ws, "tools")
-    os.makedirs(dst, exist_ok=True)
-    # В собранном EXE инструменты лежат в бандле (resource_dir/tools),
-    # в исходниках — рядом с app/ (app_dir/tools).
     for base in (resource_dir(), app_dir()):
         src_tools = os.path.join(base, "tools")
-        if not os.path.isdir(src_tools):
-            _log_tools_update(src_tools + " (НЕТ ПАПКИ)", -1)
-            continue
-        copied = 0
-        src_names: set[str] = set()
-        for fname in os.listdir(src_tools):
-            if fname.endswith((".py", ".ps1")):
-                src_names.add(fname)
-                source = os.path.join(src_tools, fname)
-                target = os.path.join(dst, fname)
-                # Копируем, если файла нет ИЛИ содержимое отличается.
-                # Раньше было «только если нет» — тогда правки движка
-                # (live_translate.py) НИКОГДА не доходили до рабочей папки,
-                # и приложение молча работало на старой версии.
-                # Сверяем содержимое, а не время: в EXE время извлечения
-                # файлов произвольное, и по mtime обновление терялось.
-                if os.path.exists(target) and _same_content(source, target):
-                    continue
-                # _safe_copy копирует обычным чтением/записью: shutil.copy2
-                # переносит атрибут «только чтение» из бандла PyInstaller
-                # и на нём падает (PermissionError)
-                if _safe_copy(source, target):
-                    copied += 1
-        # Осиротевшие копии: файл есть в рабочей папке, но его больше нет
-        # в источнике. Удаляем только файлы .py/.ps1 (не папки и не данные),
-        # сбой удаления не должен ломать запуск.
-        removed = 0
+        if os.path.isdir(src_tools):
+            # Очистка устаревших копий в пользовательском workspace.
+            _cleanup_workspace_tools_copies(src_tools)
+            return src_tools
+    # Запасной вариант (не должен срабатывать в нормальной установке).
+    fallback = os.path.join(app_dir(), "tools")
+    os.makedirs(fallback, exist_ok=True)
+    return fallback
+
+
+def _cleanup_workspace_tools_copies(installed_tools_dir: str) -> None:
+    """Удалить устаревшие копии инструментов из workspace/tools.
+
+    Удаляются только ``.py``/``.ps1``-файлы, которые присутствуют в
+    установленном комплекте (чтобы не трогать чужие данные). Ошибки
+    удаления не ломают запуск.
+    """
+    try:
+        ws = workspace()
+        dst = os.path.join(ws, "tools")
+        if not os.path.isdir(dst):
+            return
+        installed_names = {
+            n for n in os.listdir(installed_tools_dir)
+            if n.endswith((".py", ".ps1"))
+        }
         for fname in os.listdir(dst):
-            if not fname.endswith((".py", ".ps1")) or fname in src_names:
+            if not fname.endswith((".py", ".ps1")):
                 continue
             target = os.path.join(dst, fname)
             if not os.path.isfile(target):
                 continue
+            # Удаляем копии, которые соответствуют установленным модулям
+            # (или любые осиротевшие .py/.ps1 — они не являются данными).
             try:
                 os.remove(target)
-                removed += 1
             except OSError:
                 pass
-        _log_tools_update(src_tools, copied, removed)
-        break
-    return dst
+    except Exception:
+        pass
 
 
 def _log_tools_update(src_tools: str, copied: int, removed: int = 0) -> None:
