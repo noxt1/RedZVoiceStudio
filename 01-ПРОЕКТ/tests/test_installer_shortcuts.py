@@ -30,6 +30,21 @@ class _Isolated(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
+        # Тесты не должны трогать реальные ярлыки владельца: удаление
+        # вызывает shortcuts.remove(), который иначе смотрит в настоящие
+        # Desktop и «Пуск».
+        self.desktop = os.path.join(self.tmp.name, "Desktop")
+        self.menu = os.path.join(self.tmp.name, "Programs")
+        os.makedirs(self.desktop, exist_ok=True)
+        os.makedirs(self.menu, exist_ok=True)
+        original_desktop = shortcuts._desktop_dir
+        original_menu = shortcuts._start_menu_dir
+        shortcuts._desktop_dir = lambda: self.desktop
+        shortcuts._start_menu_dir = lambda: self.menu
+        self.addCleanup(lambda: setattr(shortcuts, "_desktop_dir",
+                                        original_desktop))
+        self.addCleanup(lambda: setattr(shortcuts, "_start_menu_dir",
+                                        original_menu))
         self._env = {k: os.environ.get(k) for k in
                      ("LOCALAPPDATA", "APPDATA", "AURALOOM_REG_KEY")}
         os.environ["LOCALAPPDATA"] = os.path.join(self.tmp.name, "local")
@@ -88,21 +103,6 @@ class _Isolated(unittest.TestCase):
 
 @unittest.skipUnless(os.name == "nt", "Windows shortcuts")
 class ShortcutCase(_Isolated):
-    def setUp(self):
-        super().setUp()
-        self.desktop = os.path.join(self.tmp.name, "Desktop")
-        self.menu = os.path.join(self.tmp.name, "Programs")
-        os.makedirs(self.desktop, exist_ok=True)
-        os.makedirs(self.menu, exist_ok=True)
-        original_desktop = shortcuts._desktop_dir
-        original_menu = shortcuts._start_menu_dir
-        shortcuts._desktop_dir = lambda: self.desktop
-        shortcuts._start_menu_dir = lambda: self.menu
-        self.addCleanup(lambda: setattr(shortcuts, "_desktop_dir",
-                                        original_desktop))
-        self.addCleanup(lambda: setattr(shortcuts, "_start_menu_dir",
-                                        original_menu))
-
     def _exe(self):
         path = os.path.join(self.tmp.name, "app", "Auraloom.exe")
         os.makedirs(os.path.dirname(path), exist_ok=True)

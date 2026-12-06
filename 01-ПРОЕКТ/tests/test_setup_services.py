@@ -22,6 +22,7 @@ for path in (INSTALLER, os.path.join(ROOT, "app")):
 import detection  # noqa: E402
 import install as install_service  # noqa: E402
 import payload  # noqa: E402
+import shortcuts  # noqa: E402
 
 
 def make_zip(path: str, prefix: str, files: dict[str, str]) -> None:
@@ -75,6 +76,22 @@ class PackageCase(unittest.TestCase):
             "Software\\Auraloom-Tests-" + os.path.basename(self.tmp.name))
         self.addCleanup(self._drop_reg)
         self.addCleanup(self._restore_env)
+        # Удаление вызывает shortcuts.remove(): подменяем каталоги, чтобы
+        # тест не трогал реальные ярлыки владельца.
+        self.desktop = os.path.join(self.tmp.name, "Desktop")
+        self.menu = os.path.join(self.tmp.name, "Programs")
+        os.makedirs(self.desktop, exist_ok=True)
+        os.makedirs(self.menu, exist_ok=True)
+        _orig_desktop = shortcuts._desktop_dir
+        _orig_menu = shortcuts._start_menu_dir
+        shortcuts._desktop_dir = lambda: self.desktop
+        shortcuts._start_menu_dir = lambda: self.menu
+
+        def _restore_shortcuts():
+            shortcuts._desktop_dir = _orig_desktop
+            shortcuts._start_menu_dir = _orig_menu
+
+        self.addCleanup(_restore_shortcuts)
         self.pkg = os.path.join(self.tmp.name, "package")
         os.makedirs(self.pkg)
         self._write_package("2026.12.01-rc4", "new exe")
@@ -264,6 +281,22 @@ class GuiWorkerProgressCase(unittest.TestCase):
             "Software\\Auraloom-Tests-" + os.path.basename(self.tmp.name))
         self.addCleanup(self._drop_reg)
         self.addCleanup(self._restore_env)
+        # Удаление вызывает shortcuts.remove(): подменяем каталоги, чтобы
+        # тест не трогал реальные ярлыки владельца.
+        self.desktop = os.path.join(self.tmp.name, "Desktop")
+        self.menu = os.path.join(self.tmp.name, "Programs")
+        os.makedirs(self.desktop, exist_ok=True)
+        os.makedirs(self.menu, exist_ok=True)
+        _orig_desktop = shortcuts._desktop_dir
+        _orig_menu = shortcuts._start_menu_dir
+        shortcuts._desktop_dir = lambda: self.desktop
+        shortcuts._start_menu_dir = lambda: self.menu
+
+        def _restore_shortcuts():
+            shortcuts._desktop_dir = _orig_desktop
+            shortcuts._start_menu_dir = _orig_menu
+
+        self.addCleanup(_restore_shortcuts)
         self.pkg = os.path.join(self.tmp.name, "package")
         write_package(self.pkg, "2026.12.03-rc4.1", "gui exe")
         from PySide6.QtWidgets import QApplication
