@@ -3584,7 +3584,8 @@ class Engine:
         # отсекаем сегменты, которые Whisper считает «не речью»
         speech = [s for s in items
                   if getattr(s, "no_speech_prob", 0.0) < 0.6
-                  and getattr(s, "avg_logprob", -1.0) > -1.2]
+                  and getattr(s, "avg_logprob", -1.0) > -1.2
+                  and getattr(s, "compression_ratio", 0.0) <= 2.4]
         if not speech:
             return ""
         text = " ".join(s.text.strip() for s in speech).strip()
@@ -3971,7 +3972,8 @@ class Engine:
             return "", self.peer_lang
         speech = [s for s in items
                   if getattr(s, "no_speech_prob", 0.0) < 0.6
-                  and getattr(s, "avg_logprob", -1.0) > -1.2]
+                  and getattr(s, "avg_logprob", -1.0) > -1.2
+                  and getattr(s, "compression_ratio", 0.0) <= 2.4]
         if not speech:
             self._asr_skip = "no_speech"
             return "", self.peer_lang

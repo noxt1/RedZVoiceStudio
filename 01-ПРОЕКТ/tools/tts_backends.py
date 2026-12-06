@@ -376,23 +376,42 @@ def _split_tts_chunks(text: str) -> list[str]:
     out: list[str] = []
     for part in parts:
         words = part.split()
-        if len(words) <= 12:
+        if len(words) <= 8:
             out.append(part)
             continue
         # Длинную клаузу режем по запятым/точкам с запятой, чтобы не
         # ждать весь длинный кусок. Склеиваем слишком короткие хвосты.
         subs = [s.strip() for s in re.split(r"(?<=[,;:])\s+", part)
                 if s.strip()]
+        if len(subs) <= 1:
+            # Нет пунктуации: режем по словам, чтобы первый звук появился
+            # раньше. Ограничиваем чанк 6 словами.
+            for i in range(0, len(words), 6):
+                chunk = " ".join(words[i:i + 6]).strip()
+                if chunk:
+                    out.append(chunk)
+            continue
         acc = ""
         for sub in subs:
-            if acc and len((acc + " " + sub).split()) > 12:
+            if acc and len((acc + " " + sub).split()) > 8:
                 out.append(acc)
                 acc = sub
             else:
                 acc = (acc + " " + sub).strip() if acc else sub
         if acc:
             out.append(acc)
-    return [p for p in out if p.strip()]
+    # Финальная нарезка слишком длинных чанков без пунктуации.
+    final = []
+    for chunk in out:
+        ws = chunk.split()
+        if len(ws) <= 8:
+            final.append(chunk)
+            continue
+        for i in range(0, len(ws), 6):
+            piece = " ".join(ws[i:i + 6]).strip()
+            if piece:
+                final.append(piece)
+    return [p for p in final if p.strip()]
 
 
 def _energy_trim(audio: np.ndarray, sr: int) -> np.ndarray:
