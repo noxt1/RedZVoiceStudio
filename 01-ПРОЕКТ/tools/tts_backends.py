@@ -39,6 +39,7 @@ import glob
 import json
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -134,9 +135,10 @@ ENGINE_SPECS: dict[str, dict] = {
                       "ko", "ar", "hi", "pl", "cs", "da", "el", "fi", "hu",
                       "id", "nl", "no", "ro", "sk", "sv", "tr", "uk", "vi",
                       "he", "bn", "ka", "th", "ms", "tl", "ur"],
-        # Потокового декода в HF-сборке нет: адаптер отдаёт готовую фразу
-        # кусками по 0,5 с, как Qwen.
-        "streaming": False,
+        # HF-сборка не даёт токен-поток, но адаптер делит фразу на
+        # предложения/клаузы и синтезирует их последовательно: первый
+        # слышимый чанк появляется раньше полного синтеза.
+        "streaming": True,
         "clone": True,
         "size_mb": 2300,
         "ram_mb": 3600,
@@ -355,6 +357,42 @@ def _chunks(audio: np.ndarray, seconds: float = 0.5) -> Iterator[np.ndarray]:
     step = max(1, int(SAMPLE_RATE * seconds))
     for start in range(0, len(audio), step):
         yield audio[start:start + step]
+
+
+def _split_tts_chunks(text: str) -> list[str]:
+    """Разбить текст на короткие клаузы для раннего начала озвучки.
+
+    ZONOS3-Mini не отдаёт токен-поток, поэтому синтезируем отдельные
+    предложения/клаузы. Первая клауза уходит в воспроизведение до того,
+    как завершится синтез всей длинной фразы.
+    """
+    src = (text or "").strip()
+    if not src:
+        return []
+    # Сначала режем по границам предложения.
+    parts = [p.strip() for p in re.split(r"(?<=[.!?…])\s+", src) if p.strip()]
+    if not parts:
+        parts = [src]
+    out: list[str] = []
+    for part in parts:
+        words = part.split()
+        if len(words) <= 12:
+            out.append(part)
+            continue
+        # Длинную клаузу режем по запятым/точкам с запятой, чтобы не
+        # ждать весь длинный кусок. Склеиваем слишком короткие хвосты.
+        subs = [s.strip() for s in re.split(r"(?<=[,;:])\s+", part)
+                if s.strip()]
+        acc = ""
+        for sub in subs:
+            if acc and len((acc + " " + sub).split()) > 12:
+                out.append(acc)
+                acc = sub
+            else:
+                acc = (acc + " " + sub).strip() if acc else sub
+        if acc:
+            out.append(acc)
+    return [p for p in out if p.strip()]
 
 
 def _energy_trim(audio: np.ndarray, sr: int) -> np.ndarray:
@@ -999,18 +1037,25 @@ class Zonos3Backend(TtsBackend):
             raise RuntimeError(f"{self.title} не загружен")
         kwargs = _zonos_params(params)
         t0 = time.time()
-        out = self.model.generate(text, speaker_embedding=self._emb,
-                                  language=self._code(lang), **kwargs)
-        first = int((time.time() - t0) * 1000)
-        audio = np.asarray(out.waveform.detach().cpu(), dtype=np.float32)
-        audio = audio.reshape(-1)
-        audio = _resample_hq(audio, int(out.sampling_rate or 44100),
-                             SAMPLE_RATE)
+        chunks_text = _split_tts_chunks(text)
+        if not chunks_text:
+            chunks_text = [text]
+        first = None
         produced = 0
-        for part in _chunks(audio):
-            produced += len(part)
-            yield part
-        self.last_first_chunk_ms = first
+        for chunk_text in chunks_text:
+            ct0 = time.time()
+            out = self.model.generate(chunk_text, speaker_embedding=self._emb,
+                                      language=self._code(lang), **kwargs)
+            audio = np.asarray(out.waveform.detach().cpu(), dtype=np.float32)
+            audio = audio.reshape(-1)
+            audio = _resample_hq(audio, int(out.sampling_rate or 44100),
+                                 SAMPLE_RATE)
+            if first is None:
+                first = int((time.time() - t0) * 1000)
+            produced += len(audio)
+            for part in _chunks(audio):
+                yield part
+        self.last_first_chunk_ms = first or int((time.time() - t0) * 1000)
         self.last_synth_ms = int((time.time() - t0) * 1000)
         self.last_audio_seconds = produced / float(SAMPLE_RATE)
 
