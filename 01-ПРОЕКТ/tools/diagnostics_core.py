@@ -179,6 +179,27 @@ def _safe_value(key: str, value, workspace: str,
         # Текст traceback не сохраняем (в нём бывают речь и пути), но
         # сохраняем кадры: файл, строка, функция — по ним видно место.
         return {"chars": len(str(value)), "frames": _tb_frames(value)}
+    if key == "traceback_frames":
+        # Кадры из СЫРОГО traceback: redact_text заменил бы путь целиком и
+        # имя файла потерялось бы. Оставляем только basename, строку и
+        # функцию — ни каталогов, ни текста исключения.
+        if not isinstance(value, (list, tuple)):
+            return None
+        frames = []
+        for item in list(value)[-_TB_MAX_FRAMES:]:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("file") or "").replace("\\", "/")
+            base = name.split("/")[-1][:80]
+            try:
+                line = int(item.get("line"))
+            except Exception:
+                continue
+            func = str(item.get("func") or "")[:60]
+            if not base or line < 0:
+                continue
+            frames.append({"file": base, "line": line, "func": func})
+        return frames or None
     if key in TEXT_FIELDS or key.endswith("_text"):
         # Тексты фраз и переводов — только длина, никогда содержимое.
         return _chars(value)
@@ -355,9 +376,12 @@ def summarize(events: list[dict]) -> dict:
                 if isinstance(failure.get("traceback"), dict) else 0),
             # Место отказа в коде: файл, строка, функция. Без текста
             # исключения — там бывают речь и пути пользователя.
-            "traceback_frames": (
-                (failure.get("traceback") or {}).get("frames")
-                if isinstance(failure.get("traceback"), dict) else []) or [],
+            "traceback_frames": ((
+                failure.get("traceback_frames")
+                if isinstance(failure.get("traceback_frames"), list)
+                else (failure.get("traceback") or {}).get("frames")
+                if isinstance(failure.get("traceback"), dict) else [])
+                or [])[-_TB_MAX_FRAMES:],
             "errno": failure.get("errno"),
         } if failure else None),
         "last_successful_stage": last_success,
@@ -810,4 +834,8 @@ def error_fields(exc: BaseException, workspace: str = "") -> dict:
         "errno": getattr(exc, "errno", None),
         "error": redact_text(exc, workspace),
         "traceback": redact_text(tb, workspace, limit=4000),
+        # Кадры снимаются с исходного traceback: после redact_text путь
+        # заменяется заглушкой и имя файла уже не восстановить. Наружу
+        # идут только basename, номер строки и функция.
+        "traceback_frames": _tb_frames(tb),
     }

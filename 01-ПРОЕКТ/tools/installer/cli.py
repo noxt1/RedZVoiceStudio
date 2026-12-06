@@ -39,6 +39,19 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def uninstaller_source() -> str:
+    """`Uninstall.exe` рядом с Setup.exe (свой, без payload).
+
+    Копия самого Setup не годится: она ищет payload/manifest.json, которого
+    после установки рядом нет. Возвращается только существующий файл;
+    исходный запуск из репозитория деинсталлятор не подкладывает.
+    """
+    if not getattr(sys, "frozen", False):
+        return ""
+    path = os.path.join(os.path.dirname(sys.executable), "Uninstall.exe")
+    return path if os.path.isfile(path) else ""
+
+
 def package_dir(args) -> str:
     if args.package_dir:
         return os.path.abspath(args.package_dir)
@@ -80,7 +93,8 @@ def run(args) -> int:
             update = bool(args.update or existing)
             result = install_service.install(
                 folder, target, update=update,
-                shortcuts_enabled=not args.no_shortcuts)
+                shortcuts_enabled=not args.no_shortcuts,
+                uninstaller_source=uninstaller_source())
     except Exception as exc:  # noqa: BLE001
         print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"},
                          ensure_ascii=False))

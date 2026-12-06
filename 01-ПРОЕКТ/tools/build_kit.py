@@ -113,6 +113,32 @@ def build_setup(out_dir: str) -> str:
     return target
 
 
+def build_uninstaller(out_dir: str) -> str:
+    """Собрать отдельный Uninstall.exe (GUI, не требует payload)."""
+    work = os.path.join(APP, "build", "uninstall")
+    dist = os.path.join(APP, "build", "uninstall_dist")
+    for path in (work, dist):
+        if os.path.isdir(path):
+            shutil.rmtree(path)
+    entry = os.path.join(APP, "tools", "installer", "uninstall_main.py")
+    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
+           "--onefile", "--windowed", "--name", "Uninstall",
+           "--paths", os.path.join(APP, "tools", "installer"),
+           "--distpath", dist, "--workpath", work,
+           "--specpath", work, entry]
+    log("PyInstaller: Uninstall.exe")
+    code = subprocess.call(cmd, cwd=APP)
+    if code != 0:
+        raise SystemExit(f"PyInstaller вернул {code}")
+    built = os.path.join(dist, "Uninstall.exe")
+    if not os.path.isfile(built):
+        raise SystemExit("Uninstall.exe не собрался")
+    os.makedirs(out_dir, exist_ok=True)
+    target = os.path.join(out_dir, "Uninstall.exe")
+    shutil.copy2(built, target)
+    return target
+
+
 def zip_tree(zip_path: str, root: str, arc_prefix: str,
              skip_dirs=(), skip_ext=(), entries=None,
              skip_if=None) -> tuple[int, int]:
@@ -250,7 +276,9 @@ def write_kit_checksums(out_dir: str, manifest: dict) -> str:
                 continue
             rel = os.path.relpath(full, out_dir).replace(os.sep, "/")
             lines.append(f"{sha256(full)}  {rel}")
-    with open(path, "w", encoding="utf-8") as fh:
+    # newline="\n": иначе Windows превращает список в CRLF, и
+    # `sha256sum -c SHA256SUMS.txt` не находит файлы (\r в имени).
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(f"# Auraloom {manifest.get('version', '')} "
                  f"({manifest.get('built', '')})\n")
         fh.write("\n".join(sorted(lines)) + "\n")
@@ -500,6 +528,9 @@ def main(argv: list[str] | None = None) -> int:
     if not args.skip_setup:
         setup = build_setup(out_dir)
         log(f"Setup.exe: {setup} ({os.path.getsize(setup):,} Б)")
+        uninstall = build_uninstaller(out_dir)
+        log(f"Uninstall.exe: {uninstall} "
+            f"({os.path.getsize(uninstall):,} Б)")
     if not args.skip_payload:
         manifest = build_payload(
             bundle, out_dir, version, args.reuse_engine,

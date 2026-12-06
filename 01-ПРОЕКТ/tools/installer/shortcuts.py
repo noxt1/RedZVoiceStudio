@@ -1,6 +1,9 @@
 """Ярлыки Windows: рабочий стол и меню «Пуск».
 
 Используется WScript.Shell через PowerShell (без сторонних пакетов).
+Каталоги берутся из User Shell Folders, а не из `~/Desktop`: папка может
+быть перенаправлена в OneDrive, и тогда ярлык создавался (или удалялся)
+не там, где его видит пользователь.
 """
 
 from __future__ import annotations
@@ -40,12 +43,8 @@ Write-Output ("ICON=" + $s.IconLocation)
 """
 
 
-def _desktop_dir() -> str:
-    """Рабочий стол пользователя, даже если папка перенесена (OneDrive).
-
-    `~/Desktop` неверен при перенаправлении: ярлык создавался в пустой
-    папке профиля, которой пользователь не видит.
-    """
+def _shell_folder(name: str, fallback: str) -> str:
+    """Системная папка из User Shell Folders (с перенаправлением)."""
     try:
         import winreg
         key = winreg.OpenKey(
@@ -53,7 +52,7 @@ def _desktop_dir() -> str:
             r"Software\Microsoft\Windows\CurrentVersion\Explorer"
             r"\User Shell Folders")
         try:
-            value = str(winreg.QueryValueEx(key, "Desktop")[0])
+            value = str(winreg.QueryValueEx(key, name)[0])
         finally:
             key.Close()
         path = os.path.expandvars(value)
@@ -61,7 +60,21 @@ def _desktop_dir() -> str:
             return path
     except Exception:  # noqa: BLE001
         pass
-    return os.path.join(os.path.expanduser("~"), "Desktop")
+    return fallback
+
+
+def _desktop_dir() -> str:
+    """Рабочий стол пользователя, даже если папка перенесена (OneDrive)."""
+    return _shell_folder(
+        "Desktop", os.path.join(os.path.expanduser("~"), "Desktop"))
+
+
+def _start_menu_dir() -> str:
+    """Меню «Пуск» → Programs, с учётом перенаправления папки."""
+    appdata = os.environ.get("APPDATA", "")
+    fallback = os.path.join(appdata, "Microsoft", "Windows", "Start Menu",
+                            "Programs") if appdata else ""
+    return _shell_folder("Programs", fallback)
 
 
 def _notify_shell() -> None:
@@ -109,7 +122,8 @@ def create(target_exe: str, desktop: bool = True,
     """Создать ярлыки и проверить их чтением обратно.
 
     Возвращает только подтверждённые ярлыки: появление файла ещё не
-    значит, что он запускает установленную версию.
+    значит, что он запускает установленную версию. Галочки Desktop и
+    «Пуск» независимы: раньше при любой из них создавались оба.
     """
     made = []
     if not os.path.isfile(target_exe):
@@ -120,10 +134,9 @@ def create(target_exe: str, desktop: bool = True,
     if desktop:
         places.append(_desktop_dir())
     if start_menu:
-        appdata = os.environ.get("APPDATA", "")
-        if appdata:
-            places.append(os.path.join(
-                appdata, "Microsoft", "Windows", "Start Menu", "Programs"))
+        menu = _start_menu_dir()
+        if menu:
+            places.append(menu)
     for folder in places:
         try:
             os.makedirs(folder, exist_ok=True)
@@ -141,17 +154,45 @@ def create(target_exe: str, desktop: bool = True,
     return made
 
 
-def remove() -> None:
-    paths = []
-    desk = os.path.join(os.path.expanduser("~"), "Desktop", "Auraloom.lnk")
-    paths.append(desk)
-    appdata = os.environ.get("APPDATA", "")
-    if appdata:
-        paths.append(os.path.join(appdata, "Microsoft", "Windows",
-                                  "Start Menu", "Programs", "Auraloom.lnk"))
-    for path in paths:
+def _shortcut_paths() -> list[str]:
+    """Все ярлыки, которые мог создать Auraloom (включая старый комплект)."""
+    desk = os.path.join(_desktop_dir(), "Auraloom.lnk")
+    menu = _start_menu_dir()
+    paths = [desk]
+    if menu:
+        paths.extend([
+            os.path.join(menu, "Auraloom.lnk"),
+            os.path.join(menu, "Auraloom", "Auraloom.lnk"),
+            os.path.join(menu, "Auraloom", "Удалить Auraloom.lnk"),
+        ])
+    return paths
+
+
+def remove() -> list[str]:
+    """Удалить ярлыки приложения во всех известных местах.
+
+    Возвращает фактически удалённые файлы. Использует те же каталоги, что
+    и создание: `~/Desktop` неверен при перенаправлении папки.
+    """
+    removed = []
+    folders = set()
+    menu = _start_menu_dir()
+    for path in _shortcut_paths():
         try:
             if os.path.isfile(path):
                 os.remove(path)
-        except Exception:  # noqa: BLE001
+                removed.append(path)
+                folders.add(os.path.dirname(path))
+        except OSError:
             pass
+    # Пустой подкаталог «Auraloom» в «Пуск» (формат старого установщика).
+    if menu:
+        sub = os.path.join(menu, "Auraloom")
+        try:
+            if os.path.isdir(sub) and not os.listdir(sub):
+                os.rmdir(sub)
+        except OSError:
+            pass
+    if removed:
+        _notify_shell()
+    return removed

@@ -272,6 +272,42 @@ class ReportPrivacyTests(unittest.TestCase):
                         app_version="test")
         return path
 
+    def test_error_fields_keep_real_frame_file(self):
+        """Кадры снимаются до редактирования путей: file — имя файла.
+
+        Раньше redact_text заменял весь путь заглушкой, и в кадре
+        оставалось «<путь пользователя>» вместо файла: место отказа
+        находить было нечем.
+        """
+        marker = "секретная_речь_в_исключении_77"
+
+        def inner():
+            raise ValueError(marker)
+
+        try:
+            inner()
+        except ValueError as exc:
+            fields = dc.error_fields(exc, workspace=r"C:\Users\cyril\ws")
+
+        frames = fields["traceback_frames"]
+        self.assertTrue(frames)
+        self.assertEqual(frames[-1]["file"], "test_diagnostics.py")
+        self.assertEqual(frames[-1]["func"], "inner")
+        events = [{"op_id": "o", "stage": "MT_LOAD", "status": "FAILED",
+                   "ts": 1.0, **fields}]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.build(tmp, events)
+            with zipfile.ZipFile(path) as zf:
+                blob = b"".join(zf.read(n) for n in zf.namelist())
+                report = json.loads(zf.read("report.json").decode("utf-8"))
+        text = blob.decode("utf-8", errors="replace")
+        self.assertNotIn("cyril", text)
+        self.assertNotIn(marker, text)
+        self.assertIn("test_diagnostics.py", text)
+        incident = report["incident"]
+        self.assertEqual(incident["traceback_frames"][-1]["file"],
+                         "test_diagnostics.py")
+
     def test_secrets_and_phrase_text_never_reach_zip(self):
         events = [{
             "op_id": "out-1", "stage": "MT_INFERENCE", "status": "FAILED",

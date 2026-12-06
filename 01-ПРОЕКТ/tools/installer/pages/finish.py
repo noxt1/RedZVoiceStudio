@@ -55,8 +55,11 @@ class FinishPage(Page):
             self.summary.setText(
                 f"Auraloom {result.get('version', '')} готов к работе.\n"
                 f"Путь: {os.path.dirname(os.path.dirname(result.get('exe', '')))}")
-            self.note.setText(
-                "Настройки, профили голоса и история не изменялись.")
+            made = result.get("shortcuts") or []
+            note = "Настройки, профили голоса и история не изменялись."
+            if made:
+                note += f"\nЯрлыки проверены: {len(made)}."
+            self.note.setText(note)
             self.btn_launch.show()
             self.btn_open.setText("Открыть папку")
             self.btn_open.show()

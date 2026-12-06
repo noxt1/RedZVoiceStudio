@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import sys
 import traceback
 
 from PySide6.QtCore import QObject, QThread, Signal
 from PySide6.QtWidgets import QLabel, QPlainTextEdit, QProgressBar
 
+import cli
 import install as install_service
 from .base import Page
 
@@ -31,8 +33,9 @@ class _Worker(QObject):
                 result = install_service.install(
                     w.package_dir, w.target, update=(w.action == "update"),
                     progress=report,
-                    shortcuts_enabled=(options.cb_desktop.isChecked()
-                                       or options.cb_menu.isChecked()))
+                    shortcuts_desktop=options.cb_desktop.isChecked(),
+                    shortcuts_menu=options.cb_menu.isChecked(),
+                    uninstaller_source=cli.uninstaller_source())
             self.done.emit(result)
         except Exception as exc:  # noqa: BLE001
             self.failed.emit(f"{type(exc).__name__}: {exc}\n\n"
