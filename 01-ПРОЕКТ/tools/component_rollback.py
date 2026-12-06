@@ -54,7 +54,11 @@ class RollbackManager:
             with open(os.path.join(backup_dir, "active_backup.json"), "r", encoding="utf-8") as fh:
                 backup = json.load(fh)
         self.manager.set_state(component_id, ComponentStatus.ROLLING_BACK.value)
-        record = self.manager.restore_previous(component_id)
+        record = self.manager.get(component_id)
+        # Если предыдущая версия уже известна реестру, восстанавливаем её;
+        # иначе сразу используем данные из backup (например, первая установка).
+        if record is not None and getattr(record, "previous_version", ""):
+            record = self.manager.restore_previous(component_id)
         # Если в backup есть более точные данные, используем их.
         if backup.get("version"):
             record = self.manager.activate(

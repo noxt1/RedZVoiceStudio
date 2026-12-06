@@ -164,7 +164,13 @@ class TestMemorySavings(unittest.TestCase):
         with open(path, encoding="utf-8") as fh:
             src = fh.read()
         i = src.find("def _load_chain")
-        body = src[i:i + 2000]
+        self.assertGreater(i, 0)
+        # Проверяем именно тело _load_chain, а не произвольные 2000 символов:
+        # функция длинная, поэтому граница берётся по следующему методу.
+        end = src.find("\n    def ", i + 1)
+        if end < 0:
+            end = len(src)
+        body = src[i:end]
         self.assertIn("low_cpu_mem_usage=True", body,
                       "модели должны грузиться с low_cpu_mem_usage")
         self.assertIn("torch.float16", body,
