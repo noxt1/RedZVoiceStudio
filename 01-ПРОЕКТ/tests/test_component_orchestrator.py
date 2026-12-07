@@ -404,6 +404,84 @@ class UpdateOrchestratorTests(unittest.TestCase):
         self.assertNotEqual(damaged["status"], "ALREADY_APPLIED")
         self.assertEqual(len(adapter.calls), 1)
 
+    # ------------------------------------------------------ pre-activation refusal
+    def _register_dependency(self):
+        artifact = self._write("active/app.py", b"app-v1")
+        self.manager.register(
+            ComponentManifest(
+                component_id="platform.application",
+                name="Auraloom",
+                version="1.0.0",
+                build_id="base",
+                api_contract=1,
+                artifact_sha256=sha256_file(artifact),
+            ),
+            artifact_path=artifact,
+            state=ComponentStatus.ACTIVE.value,
+        )
+
+    def test_incompatible_api_contract_is_a_clean_refusal(self):
+        self._register_base()
+        self._register_dependency()
+        candidate = self._write("candidates/incompatible/live.py", b"incompatible")
+        manifest = ComponentManifest(
+            component_id="mt.marian",
+            name="MT Marian",
+            version="9.0.0",
+            build_id="incompatible",
+            api_contract=1,
+            required_components={"platform.application": ">=1.0.0"},
+            metadata={"required_api_contracts": {
+                "platform.application": ">=2.0.0"}},
+            artifact_sha256=sha256_file(candidate),
+        )
+        orchestrator, journal = self._journaled_orchestrator()
+
+        result = orchestrator.update_component("mt.marian", manifest, candidate)
+
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["status"], "REFUSED")
+        self.assertTrue(result["refused"])
+        stages = self._stages(result)
+        self.assertEqual(stages["compatibility"]["status"], "FAIL")
+        self.assertNotIn("rollback", stages)
+        record = self.manager.get("mt.marian")
+        self.assertEqual(record.state, ComponentStatus.ACTIVE.value)
+        self.assertEqual(record.version, "1.0.0")
+        self.assertEqual(record.failure, {})
+        self.assertEqual(sha256_file(self.base_artifact), self.base_sha)
+        entry = journal.read()[-1]
+        self.assertEqual(entry["event"], "refused")
+        self.assertNotIn("rollback", [s["name"] for s in
+                                      entry["transaction"]["stages"]])
+
+    def test_integrity_refusal_is_a_first_class_result(self):
+        self._register_base()
+        candidate, _manifest = self._candidate()
+        manifest = ComponentManifest(
+            component_id="mt.marian",
+            name="MT Marian",
+            version="2.0.0",
+            build_id="corrupt",
+            api_contract=1,
+            artifact_sha256="0" * 64,
+        )
+        orchestrator, journal = self._journaled_orchestrator()
+
+        result = orchestrator.update_component("mt.marian", manifest, candidate)
+
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["status"], "REFUSED")
+        self.assertTrue(result["refused"])
+        stages = self._stages(result)
+        self.assertEqual(stages["integrity"]["status"], "FAIL")
+        self.assertIn("integrity failed", result["error"])
+        self.assertTrue(result["rollback"]["ok"], result["rollback"])
+        self.assertEqual(sha256_file(self.base_artifact), self.base_sha)
+        events = [entry["event"] for entry in journal.read()]
+        self.assertIn("refused", events)
+        self.assertEqual(events[-1], "failed")
+
 
 if __name__ == "__main__":
     unittest.main()

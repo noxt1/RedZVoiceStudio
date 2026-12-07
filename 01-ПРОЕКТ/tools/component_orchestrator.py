@@ -25,6 +25,22 @@ class UpdateCancelled(RuntimeError):
     """Операция отменена вызывающим кодом до необратимой стадии."""
 
 
+class UpdateRefused(RuntimeError):
+    """Кандидат отклонён до активации; установленный компонент не менялся.
+
+    Это не сбой компонента: отказ до мутации не должен помечать запись
+    FAILED или запускать откат. ``rollback_allowed`` отличает чистый отказ
+    до любых изменений (backup ещё не создан) от отказа после staging, где
+    активный артефакт нужно дополнительно проверить по backup.
+    """
+
+    def __init__(self, reason: str, *, stage: str,
+                 rollback_allowed: bool = False) -> None:
+        super().__init__(reason)
+        self.stage = stage
+        self.rollback_allowed = rollback_allowed
+
+
 class UpdateOrchestrator:
     def __init__(self, manager: ComponentManager | None = None,
                  compatibility: CompatibilityValidator | None = None,
@@ -103,7 +119,9 @@ class UpdateOrchestrator:
             self._emit(progress_cb, "compatibility",
                        "PASS" if compat.ok else "FAIL")
             if not compat.ok:
-                raise RuntimeError("compatibility failed: " + "; ".join(compat.errors))
+                raise UpdateRefused(
+                    "compatibility failed: " + "; ".join(compat.errors),
+                    stage="compatibility")
 
             # 2. Подготовка артефакта
             root = transaction_root or self.manager.root
@@ -121,8 +139,14 @@ class UpdateOrchestrator:
             # 3. Целостность
             actual_sha = sha256_file(staged_path) if os.path.isfile(staged_path) else ""
             if candidate_manifest.artifact_sha256 and actual_sha != candidate_manifest.artifact_sha256:
-                raise RuntimeError(
-                    f"integrity failed: {actual_sha} != {candidate_manifest.artifact_sha256}")
+                detail = (f"integrity failed: {actual_sha} != "
+                          f"{candidate_manifest.artifact_sha256}")
+                tx.add_stage("integrity", "FAIL", detail=detail,
+                             sha256=actual_sha,
+                             expected=candidate_manifest.artifact_sha256)
+                self._emit(progress_cb, "integrity", "FAIL")
+                raise UpdateRefused(detail, stage="integrity",
+                                    rollback_allowed=True)
             tx.add_stage("integrity", "PASS", sha256=actual_sha)
             self._emit(progress_cb, "integrity", "PASS")
 
@@ -245,14 +269,21 @@ class UpdateOrchestrator:
             }
         except Exception as exc:  # noqa: BLE001
             cancelled = isinstance(exc, UpdateCancelled)
-            tx.status = "CANCELLED" if cancelled else "FAILED"
+            refused = isinstance(exc, UpdateRefused) and not changed
+            tx.status = ("CANCELLED" if cancelled
+                         else "REFUSED" if refused else "FAILED")
             tx.finished_at = time.time()
             tx.failure = {
                 "type": type(exc).__name__,
                 "message": str(exc),
             }
-            tx.add_stage("failure", "FAIL", detail=str(exc))
-            self._emit_safe(progress_cb, "failure", "FAIL")
+            if refused:
+                tx.add_stage("refusal", "REFUSED", detail=str(exc),
+                             stage=exc.stage)
+                self._emit_safe(progress_cb, "refusal", "REFUSED")
+            else:
+                tx.add_stage("failure", "FAIL", detail=str(exc))
+                self._emit_safe(progress_cb, "failure", "FAIL")
             if cancelled and not changed:
                 # Отмена до первой мутации реестра/файлов: откатывать нечего,
                 # поэтому компонент не помечается FAILED.
@@ -272,6 +303,28 @@ class UpdateOrchestrator:
                                  "detail": "cancelled before any change"},
                     "transaction": tx.to_dict(),
                 }
+            if refused:
+                self._discard_staged(component_id, candidate_manifest.version)
+                self._journal("refused", tx)
+                if not exc.rollback_allowed:
+                    # Отказ до любых файловых/реестровых изменений: активный
+                    # компонент не трогаем, откат не запускаем.
+                    return {
+                        "ok": False,
+                        "transaction_id": transaction_id,
+                        "component_id": component_id,
+                        "status": tx.status,
+                        "refused": True,
+                        "error": str(exc),
+                        "rollback": {
+                            "ok": None,
+                            "detail": "not attempted: refused before any change",
+                        },
+                        "transaction": tx.to_dict(),
+                    }
+                # Integrity refusal: backup уже создан, поэтому активный
+                # артефакт проверяем/восстанавливаем, но статус остаётся
+                # REFUSED, а не FAILED.
             # Rollback
             self.manager.set_state(component_id, ComponentStatus.ROLLING_BACK.value)
             tx.add_stage("rollback", "STARTED")
@@ -307,6 +360,11 @@ class UpdateOrchestrator:
                     "type": type(rb_exc).__name__,
                     "message": str(rb_exc),
                 })
+                if tx.status == "REFUSED":
+                    # Отказ перестал быть чистым: активный артефакт не удалось
+                    # подтвердить/восстановить, поэтому итог — FAILED.
+                    tx.status = "FAILED"
+                    refused = False
                 tx.rollback = {"ok": False, "type": type(rb_exc).__name__,
                               "message": str(rb_exc)}
                 tx.add_stage("rollback", "FAIL", detail=str(rb_exc))
@@ -320,6 +378,7 @@ class UpdateOrchestrator:
                 "component_id": component_id,
                 "status": tx.status,
                 "cancelled": cancelled,
+                "refused": refused,
                 "error": str(exc),
                 "rollback": tx.rollback,
                 "transaction": tx.to_dict(),
