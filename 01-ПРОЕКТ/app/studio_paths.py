@@ -65,6 +65,19 @@ def single_instance_lock() -> bool:
 _LOCK_HANDLE: list = []
 
 
+def ensure_single_instance() -> bool:
+    """Взять блокировку, если она ещё не взята в этом процессе.
+
+    Нужна точкам входа, которые могут стартовать напрямую, минуя
+    voice_studio.py (например, `python app/qtapp/main.py`). Повторный захват
+    уже удерживаемой блокировки недопустим: второй дескриптор того же файла
+    получил бы отказ и приложение решило бы, что уже запущено.
+    """
+    if _LOCK_HANDLE:
+        return True
+    return single_instance_lock()
+
+
 def app_dir() -> str:
     """Куда ставить EXE / откуда запускать."""
     if is_frozen():

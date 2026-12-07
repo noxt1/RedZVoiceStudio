@@ -48,6 +48,13 @@ def _qml_import_paths() -> list[str]:
 
 
 def main() -> int:
+    # Два экземпляра делят workspace, историю и движок. Штатный EXE-путь
+    # берёт блокировку в voice_studio.py, но прямой запуск этого модуля
+    # (документированный в docstring) её обходил.
+    if not sp.ensure_single_instance():
+        sys.stderr.write("Auraloom уже запущен\n")
+        return 1
+
     # высокое DPI (Qt 6 делает это сам, но на всякий случай)
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
