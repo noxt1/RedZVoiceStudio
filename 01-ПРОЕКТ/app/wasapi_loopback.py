@@ -80,6 +80,9 @@ class LoopbackCapture:
         self._device_index: Optional[int] = None
         self._sample_rate: int = 48000
         self._block_size: int = 1024
+        # Каналов в открытом WASAPI-потоке. Loopback системного микса почти
+        # всегда стерео, а дальше по тракту ожидается моно PCM.
+        self._channels: int = 1
 
         self._stream = None
         self._pyaudio: Optional[object] = None  # pyaudiowpatch.PyAudio instance
@@ -299,6 +302,7 @@ class LoopbackCapture:
             rate = int(loopback_info.get("defaultSampleRate", self._sample_rate))
             channels = loopback_info["maxInputChannels"]
             self._sample_rate = rate
+            self._channels = int(channels or 1)
 
             self._stream = self._pyaudio.open(
                 format=_pyaudio_module.paInt16,
@@ -333,8 +337,16 @@ class LoopbackCapture:
             return (None, _pyaudio_module.paComplete)
 
         try:
-            audio = np.frombuffer(in_data, dtype=np.int16).astype(np.float64) / 32768.0
-            rms = float(np.sqrt((audio ** 2).mean()))
+            pcm = np.frombuffer(in_data, dtype=np.int16)
+            ch = int(self._channels or 1)
+            if ch > 1 and pcm.size >= ch:
+                # WASAPI отдаёт чередующиеся каналы (L,R,L,R...). Без downmix
+                # речи собеседника уходила в ASR как «моно» вдвое короче и
+                # с перемешанными каналами.
+                n = (pcm.size // ch) * ch
+                pcm = pcm[:n].reshape(-1, ch).mean(axis=1).astype(np.int16)
+            audio = pcm.astype(np.float64) / 32768.0
+            rms = float(np.sqrt((audio ** 2).mean())) if audio.size else 0.0
         except Exception:
             return (in_data, _pyaudio_module.paContinue)
 
@@ -344,7 +356,7 @@ class LoopbackCapture:
             self._total_blocks += 1
             self._last_pcm_time = time.time()
             if self._on_pcm:
-                self._on_pcm(in_data, self._sample_rate)
+                self._on_pcm(pcm.tobytes(), self._sample_rate)
 
         return (in_data, _pyaudio_module.paContinue)
 
