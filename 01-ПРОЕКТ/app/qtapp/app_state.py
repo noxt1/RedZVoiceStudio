@@ -1878,20 +1878,40 @@ class AppState(QObject):
     def _settings_file(self) -> str:
         return os.path.join(sp.workspace(), "ui_settings.json")
 
+    @staticmethod
+    def _atomic_write_json(path: str, data) -> None:
+        """Запись через временный файл + os.replace.
+
+        Обрыв питания или падение посреди json.dump больше не оставит
+        пустой/битый файл настроек: старый остаётся целым.
+        """
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False, indent=2)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+
     def _load_settings(self) -> dict:
         try:
             with open(self._settings_file(), encoding="utf-8") as fh:
                 data = json.load(fh)
             return data if isinstance(data, dict) else {}
         except Exception:
+            # Битый файл не перезаписываем молча: сохраняем рядом, чтобы
+            # можно было разобраться, почему настройки «сбросились».
+            try:
+                path = self._settings_file()
+                if os.path.exists(path) and os.path.getsize(path) > 0:
+                    os.replace(path, path + ".corrupt")
+            except Exception:
+                pass
             return {}
 
     def _save_settings(self) -> None:
         try:
-            path = self._settings_file()
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as fh:
-                json.dump({
+            self._atomic_write_json(self._settings_file(), {
                     "hints": self._hints_on,
                     "auto_start_engine": self._auto_start,
                     "auto_start_explicit": self._auto_start_explicit,
@@ -1917,7 +1937,7 @@ class AppState(QObject):
                     "asr_model": self._asr_model,
                     "tts_engine": self._tts_engine,
                     "setup_done": self._setup_done,
-                }, fh, ensure_ascii=False, indent=2)
+                })
         except Exception:
             pass
 
@@ -1934,10 +1954,7 @@ class AppState(QObject):
 
     def _save_custom_phrases(self, items: list) -> None:
         try:
-            path = self._custom_file()
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as fh:
-                json.dump(items, fh, ensure_ascii=False, indent=2)
+            self._atomic_write_json(self._custom_file(), items)
         except Exception as exc:
             self.statusMessage.emit(f"не сохранилось: {exc}", "err")
 
