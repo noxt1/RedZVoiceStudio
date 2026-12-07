@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import glob
 import json
 import os
 import sys
@@ -269,6 +270,38 @@ class ComponentManagerTests(unittest.TestCase):
         manager = ComponentManager(self.root)
         self.assertEqual([r.component_id for r in manager.list_components()],
                          ["good"])
+
+    def test_malformed_registry_shapes_are_quarantined_and_recovered(self):
+        for payload in ({"components": []}, {"components": "nope"},
+                        {"components": 42}):
+            with self.subTest(payload=payload):
+                if os.path.exists(self.registry):
+                    os.remove(self.registry)
+                for stale in glob.glob(self.registry + ".corrupt-*"):
+                    os.remove(stale)
+                with open(self.registry, "w", encoding="utf-8") as fh:
+                    json.dump(payload, fh)
+                manager = ComponentManager(self.root)
+                self.assertEqual(manager.list_components(), [])
+                self.assertTrue(manager.load_error)
+                quarantined = glob.glob(self.registry + ".corrupt-*")
+                self.assertEqual(len(quarantined), 1)
+                manager.register(self._manifest())
+                self.assertIn("mt.marian", self._registry_json()["components"])
+
+    def test_registry_entry_without_component_id_is_skipped(self):
+        payload = {"components": {
+            "good": {"component_id": "good", "version": "1.0.0"},
+            "no-id": {"version": "1.0.0"},
+            "bad-id": {"component_id": "", "version": "1.0.0"},
+            "null": None,
+        }}
+        with open(self.registry, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh)
+        manager = ComponentManager(self.root)
+        self.assertEqual([r.component_id for r in manager.list_components()],
+                         ["good"])
+        self.assertIn("no-id", manager.load_error)
 
     def test_component_dir_uses_sanitized_ids(self):
         self.assertEqual(self.manager.component_dir("mt.marian", "1.0.0"),

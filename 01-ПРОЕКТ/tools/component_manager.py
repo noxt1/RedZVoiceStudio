@@ -31,20 +31,65 @@ class ComponentManager:
         self.registry_path = os.path.join(self.root, "component_registry.json")
         self._lock = threading.RLock()
         self._records: dict[str, ComponentRecord] = {}
+        self.load_error = ""
         self._load()
 
     # ------------------------------------------------------------------ IO
-    def _load(self) -> None:
+    def _note_load_error(self, message: str) -> None:
+        self.load_error = (f"{self.load_error}; {message}"
+                           if self.load_error else message)
+
+    def _quarantine_registry(self) -> str | None:
+        """Не удаляет повреждённый реестр, а откладывает его для диагностики."""
+        if not os.path.exists(self.registry_path):
+            return None
+        stamp = int(time.time())
+        target = f"{self.registry_path}.corrupt-{stamp}"
+        index = 1
+        while os.path.exists(target):
+            target = f"{self.registry_path}.corrupt-{stamp}-{index}"
+            index += 1
         try:
-            with open(self.registry_path, "r", encoding="utf-8") as fh:
-                data = json.load(fh)
-        except (OSError, ValueError, TypeError):
-            data = {}
-        records = data.get("components", {}) if isinstance(data, dict) else {}
+            os.replace(self.registry_path, target)
+        except OSError as exc:
+            self._note_load_error(f"cannot quarantine corrupt registry: {exc}")
+            return None
+        return target
+
+    def _load(self) -> None:
+        data: Any = {}
+        if os.path.isfile(self.registry_path):
+            try:
+                with open(self.registry_path, "r", encoding="utf-8") as fh:
+                    data = json.load(fh)
+            except (OSError, ValueError, TypeError) as exc:
+                self._note_load_error(f"registry unreadable: {exc}")
+                data = None
+        if not isinstance(data, dict):
+            target = self._quarantine_registry()
+            if target:
+                self._note_load_error(f"corrupt registry moved to {target}")
+            records: Any = {}
+        else:
+            records = data.get("components", {})
+            if not isinstance(records, dict):
+                target = self._quarantine_registry()
+                self._note_load_error("registry 'components' is not an object")
+                if target:
+                    self._note_load_error(f"corrupt registry moved to {target}")
+                records = {}
         self._records = {}
         for cid, payload in records.items():
-            if isinstance(payload, dict):
-                self._records[cid] = ComponentRecord.from_dict(payload)
+            if not isinstance(payload, dict):
+                self._note_load_error(
+                    f"skipped non-object registry entry: {cid!r}")
+                continue
+            component_id = payload.get("component_id")
+            if not isinstance(component_id, str) or not component_id:
+                self._note_load_error(
+                    f"skipped registry entry without component_id: {cid!r}")
+                continue
+            self._records[component_id] = ComponentRecord.from_dict(payload)
 
     def _save(self) -> None:
         payload = {
