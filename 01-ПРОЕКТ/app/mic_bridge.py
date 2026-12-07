@@ -246,10 +246,23 @@ class MicBridge:
         out_kwargs = {"device": self.render_device} if self.render_device is not None else {}
         self._in = sd.InputStream(samplerate=self.sr, channels=1, dtype="float32",
                                  blocksize=BLOCK, callback=self._in_callback, **mic_kwargs)
-        self._out = sd.OutputStream(samplerate=self.sr, channels=1, dtype="float32",
-                                    blocksize=BLOCK, callback=self._out_callback, **out_kwargs)
-        self._in.start()
-        self._out.start()
+        try:
+            self._out = sd.OutputStream(samplerate=self.sr, channels=1, dtype="float32",
+                                        blocksize=BLOCK, callback=self._out_callback, **out_kwargs)
+            self._in.start()
+            self._out.start()
+        except Exception:
+            # Раньше при отказе выхода входной поток оставался открытым навсегда:
+            # микрофон занят, повторный старт моста не работает.
+            for stream in (getattr(self, "_out", None), self._in):
+                try:
+                    if stream is not None:
+                        stream.close()
+                except Exception:
+                    pass
+            self._in = None
+            self._out = None
+            raise
         # Отдельный выход в наушники: игрок слышит перевод (то, что говорят
         # его персонажу), не мешая кабелю. Монитор открываем с подбором
         # частоты: у наушников она не всегда совпадает с кабелем.
