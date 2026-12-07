@@ -88,8 +88,12 @@ class ComponentManifest:
             errors.append("build_id is required")
         if not isinstance(self.api_contract, int) or self.api_contract < 1:
             errors.append("api_contract must be a positive integer")
-        if not self.artifact_sha256:
+        artifact_sha = str(self.artifact_sha256 or "")
+        if not artifact_sha:
             errors.append("artifact_sha256 is required")
+        elif (len(artifact_sha) != 64
+              or any(ch not in "0123456789abcdefABCDEF" for ch in artifact_sha)):
+            errors.append("artifact_sha256 must be 64 hex characters")
         if not isinstance(self.dependencies, dict):
             errors.append("dependencies must be an object")
         if not isinstance(self.required_components, dict):

@@ -84,6 +84,15 @@ class ContractsTests(unittest.TestCase):
         self.assertIn("artifact_sha256 is required",
                       _manifest(artifact_sha256="").validate())
 
+    def test_artifact_sha256_must_be_64_hex_characters(self):
+        bad_values = ["sha-v1", "a" * 63, "a" * 65, "g" * 64, "a" * 63 + "!"]
+        for value in bad_values:
+            with self.subTest(value=value):
+                self.assertIn(
+                    "artifact_sha256 must be 64 hex characters",
+                    _manifest(artifact_sha256=value).validate())
+        self.assertEqual(_manifest(artifact_sha256="A" * 64).validate(), [])
+
     def test_optional_fields_have_defaults_and_defaults_still_fail_validation(self):
         manifest = ComponentManifest(component_id="only.id")
         self.assertEqual(manifest.version, "0.0.0")
