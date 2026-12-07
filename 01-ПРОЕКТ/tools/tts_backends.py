@@ -902,8 +902,14 @@ class QwenBackend(TtsBackend):
                         produced += len(audio)
                         yield audio
             except TypeError:
+                # Флаг stream не поддерживается этой версией пакета:
+                # легально откатываемся на целый синтез.
                 self._supports_stream = False
             except Exception:
+                if produced:
+                    # Часть звука уже отдана: молча оборвать фразу нельзя,
+                    # иначе получится «успешный» обрезанный синтез.
+                    raise
                 self._supports_stream = False
         if not streamed:
             wavs, sr = self.model.generate_voice_clone(
