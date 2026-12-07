@@ -265,6 +265,8 @@ class ComponentManager:
 
     @staticmethod
     def _set_state(record: ComponentRecord, state: str) -> None:
+        if state not in COMPONENT_STATUS_VALUES:
+            raise ValueError(f"Unknown component state: {state}")
         record.state = state
         if state == ComponentStatus.ACTIVE.value:
             record.failure = {}

@@ -96,6 +96,16 @@ class ComponentManagerTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             self.manager.register(42)
 
+    def test_register_rejects_unknown_state(self):
+        payloads = [self._manifest(), ComponentRecord(component_id="rec.comp"),
+                    {"component_id": "dict.comp"}]
+        for payload in payloads:
+            with self.subTest(payload=type(payload).__name__):
+                with self.assertRaises(ValueError):
+                    self.manager.register(payload, state="NOT_A_STATE")
+        self.assertEqual(self.manager.list_components(), [])
+        self.assertFalse(os.path.exists(self.registry))
+
     def test_re_register_updates_manifest_but_keeps_active_state(self):
         self.manager.register(self._manifest(version="1.0.0"))
         self.manager.set_state("mt.marian", ComponentStatus.ACTIVE.value)
