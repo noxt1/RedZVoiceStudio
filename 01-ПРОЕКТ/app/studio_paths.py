@@ -210,7 +210,9 @@ def seed_workspace() -> None:
     # WAV из voices/prompts. Копируются в рабочую папку, чтобы их
     # можно было слушать и из EXE, и из исходников.
     prompts_src = os.path.join(src, "voices", "prompts")
-    prompts_dst = os.path.join(voices_dir, "prompts")
+    # prompt_library ищет готовые WAV в workspace/voices/prompts (см.
+    # prompt_library._candidate_dirs), поэтому сеем именно туда.
+    prompts_dst = os.path.join(ws, "voices", "prompts")
     if os.path.isdir(prompts_src):
         os.makedirs(prompts_dst, exist_ok=True)
         for fname in os.listdir(prompts_src):
