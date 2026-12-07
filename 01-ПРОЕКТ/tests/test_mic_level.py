@@ -73,12 +73,14 @@ def run_engine(audio: np.ndarray, sr: int = 44100) -> list[np.ndarray]:
     engine = LiveEngine()
     engine._cont_on = True
     captured: list[np.ndarray] = []
-    engine._queue_translate = lambda pcm, sr_: captured.append(pcm)
+    engine._queue_translate = lambda pcm, sr_, **kw: captured.append(pcm)
     size = int(sr * BLOCK)
     for i in range(0, len(audio) - size + 1, size):
         engine._cont_callback(audio[i:i + size].reshape(-1, 1), size,
                              None, None)
     engine._flush_segment()
+    # Обработка сегментов вынесена из аудио-колбэка в воркер.
+    engine._seg_queue.join()
     return captured
 
 
@@ -172,13 +174,14 @@ class LevelGateTest(unittest.TestCase):
             engine._hold_on = True
             captured: list[int] = []
             engine._queue_translate = (
-                lambda pcm, sr_: captured.append(len(pcm)))
+                lambda pcm, sr_, **kw: captured.append(len(pcm)))
             audio = speech_like(seconds, 0.05)
             size = int(SR * BLOCK)
             for i in range(0, len(audio) - size + 1, size):
                 engine._cont_callback(audio[i:i + size].reshape(-1, 1),
                                      size, None, None)
             engine._flush_segment()
+            engine._seg_queue.join()
             self.assertEqual(len(captured), 1, f"{seconds} с: {len(captured)}")
 
     def test_segment_lengths(self) -> None:

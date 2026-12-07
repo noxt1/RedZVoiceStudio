@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 import os
+import queue
 import threading
 import time
 
@@ -172,6 +173,16 @@ class LiveEngine(QObject):
         # --- очередь на перевод ---
         self._queue: list[tuple[np.ndarray, int]] = []
         self._queue_lock = threading.Lock()
+        # Тяжёлая обработка сегмента (обрезка, шумоподавление, диагностика,
+        # base64 и запись в stdin движка) не должна идти в аудио-колбэке
+        # PortAudio: там допустимы только копление и VAD. Колбэк кладёт
+        # сегмент в очередь, обработчик забирает его в отдельном потоке.
+        self._seg_queue: queue.Queue = queue.Queue(maxsize=8)
+        self._seg_worker: threading.Thread | None = None
+        self._seg_thread_lock = threading.Lock()
+        self._seg_dropped = 0
+        # Один проход _pump_queue за раз: его вызывают и GUI-поток, и воркер.
+        self._pump_guard = threading.Lock()
 
         # --- вход ---
         self._stream = None
@@ -1106,6 +1117,11 @@ class LiveEngine(QObject):
         self.stop()
         self._stop_capture()
         self._watchdog.stop()
+        # Воркер сегментов ждёт вечно на очереди: разбудить и попросить выйти.
+        try:
+            self._seg_queue.put_nowait(None)
+        except Exception:
+            pass
 
     # ==================================================================
     # ЯЗЫК / ЖИВОСТЬ
@@ -1481,10 +1497,12 @@ class LiveEngine(QObject):
         return rates
 
     # -- диагностика захвата -------------------------------------------
-    def _capture_diag(self, status: str, reason: str = "", **fields) -> None:
+    def _capture_diag(self, status: str, reason: str = "",
+                      op_id: str | None = None, **fields) -> None:
         try:
             app_diag.get().record_stage(
-                "AUDIO_CAPTURE", status, op_id=self._capture_op,
+                "AUDIO_CAPTURE", status,
+                op_id=op_id if op_id is not None else self._capture_op,
                 dir="outgoing", reason_code=reason,
                 frames=int(self._cap_frames),
                 duration_ms=int(self._cap_frames * BLOCK_SEC * 1000),
@@ -1675,6 +1693,12 @@ class LiveEngine(QObject):
             self._flush_segment()
 
     def _flush_segment(self) -> None:
+        """Забрать готовый сегмент из аудио-колбэка и отдать воркеру.
+
+        Здесь только лёгкие операции: снимок состояния, сброс VAD и
+        постановка в очередь. Всё тяжёлое (обрезка, денойз, диагностика,
+        отправка) выполняет `_process_segment` в отдельном потоке.
+        """
         buf = self._cont_buf
         self._cont_buf = []
         had_speech = self._cont_has_speech
@@ -1684,15 +1708,57 @@ class LiveEngine(QObject):
         self._cont_silence = 0.0
         if not buf or not had_speech:
             return
+        cap_sr = int(getattr(self, "_cap_sr", SR_REC) or SR_REC)
+        op_id = self._capture_op
+        capture = {"frames": int(self._cap_frames),
+                   "rms": round(float(self._cap_rms), 6),
+                   "peak": round(float(self._cap_peak), 6)}
+        if op_id:
+            self._capture_op = ""
+            if self._cont_on:
+                # Новая операция для следующей фразы. Дешёвая запись
+                # диагностики остаётся здесь, чтобы op_id следующего
+                # сегмента не зависел от скорости воркера.
+                self._begin_capture("continuous")
+        self._ensure_segment_worker()
+        try:
+            self._seg_queue.put_nowait((list(buf), cap_sr, op_id, capture,
+                                        int(strong)))
+        except queue.Full:
+            self._seg_dropped += 1
+
+    def _ensure_segment_worker(self) -> None:
+        with self._seg_thread_lock:
+            if self._seg_worker is not None and self._seg_worker.is_alive():
+                return
+            self._seg_worker = threading.Thread(
+                target=self._segment_worker, name="auraloom-segment",
+                daemon=True)
+            self._seg_worker.start()
+
+    def _segment_worker(self) -> None:
+        while True:
+            item = self._seg_queue.get()
+            try:
+                if item is None:
+                    return
+                self._process_segment(*item)
+            except Exception:  # noqa: BLE001
+                # Воркер не должен умирать: иначе очередь застрянет навсегда.
+                pass
+            finally:
+                self._seg_queue.task_done()
+
+    def _process_segment(self, buf: list, cap_sr: int, op_id: str,
+                         capture: dict, strong: int) -> None:
+        """Тяжёлая часть обработки сегмента — вне аудио-колбэка."""
+        raw = np.concatenate(buf)
         # 2 блока (100 мс) выше порога — минимум, чтобы считать это речью;
         # раньше требовалось 3 блока выше thr*1.5, и тихая речь отсекалась.
         if strong < 2:
-            self._diag_stage(np.concatenate(buf), np.concatenate(buf), None,
-                             dropped=True)
+            self._diag_stage(raw, raw, None, dropped=True)
             return
-        raw = np.concatenate(buf)
         audio = self._trim_silence(raw)
-        cap_sr = int(getattr(self, "_cap_sr", SR_REC) or SR_REC)
         dur = len(audio) / cap_sr
         if dur < MIN_SPEECH:
             self._diag_stage(raw, audio, None, dropped=True)
@@ -1708,32 +1774,22 @@ class LiveEngine(QObject):
         # но заметно снижает ложные фразы на фоновом телевизоре/вентиляторе.
         audio = self._denoise(audio)
         self._diag_stage(raw, audio, None)
-        op_id = self._capture_op
-        capture = {"frames": int(self._cap_frames),
-                   "rms": round(float(self._cap_rms), 6),
-                   "peak": round(float(self._cap_peak), 6)}
         if op_id:
             # Фраза дошла до ASR: фиксируем завершение захвата.
             self._capture_diag("SUCCESS", "audio_capture_ok",
-                               speech_s=round(float(dur), 3))
-            self._capture_op = ""
-            if self._cont_on:
-                # Непрерывный режим: следующая фраза — новая операция.
-                self._begin_capture("continuous")
+                               op_id=op_id, speech_s=round(float(dur), 3))
         tr = self._translator
         if tr is not None and not getattr(tr, "ready", False):
             # Фраза записана, но движок ещё не готов: не теряем это молча.
             try:
                 app_diag.get().record_stage(
-                    "ASR", "SKIPPED", op_id=op_id or self._capture_op,
+                    "ASR", "SKIPPED", op_id=op_id,
                     dir="outgoing", reason_code="engine_not_ready",
                     error="фраза записана, но модели ещё не загружены")
             except Exception:
                 pass
             return
-        self._send_op = op_id
-        self._send_capture = capture
-        self._queue_translate(audio, cap_sr)
+        self._queue_translate(audio, cap_sr, op_id=op_id, capture=capture)
 
     @staticmethod
     def _has_speech_structure(audio: np.ndarray) -> bool:
@@ -1851,39 +1907,51 @@ class LiveEngine(QObject):
     # ==================================================================
     # ОТПРАВКА НА ПЕРЕВОД
     # ==================================================================
-    def _queue_translate(self, pcm: np.ndarray, sr: int) -> None:
+    def _queue_translate(self, pcm: np.ndarray, sr: int,
+                         op_id: str | None = None,
+                         capture: dict | None = None) -> None:
         """Поставить фразу в очередь.
 
-        op_id и метрики захвата передаются через поля экземпляра, чтобы не
-        менять сигнатуру: тесты и старые заглушки патчат метод с (pcm, sr).
+        op_id и метрики захвата можно передать явно (так делает воркер
+        сегмента). Без них берутся поля экземпляра — старый контракт,
+        который патчат тесты и заглушки с сигнатурой (pcm, sr).
         """
         if self._translator is None or not self._translator.ready:
             return
-        op_id = str(getattr(self, "_send_op", "") or "")
-        capture = dict(getattr(self, "_send_capture", {}) or {})
-        self._send_op = ""
-        self._send_capture = {}
+        if op_id is None:
+            op_id = str(getattr(self, "_send_op", "") or "")
+            capture = dict(getattr(self, "_send_capture", {}) or {})
+            self._send_op = ""
+            self._send_capture = {}
         with self._queue_lock:
             # Очередь исходящего ограничена: при перегрузке теряем САМУЮ
             # старую фразу, а не копим задержку до неприемлемой.
             if len(self._queue) >= 3:
                 self._queue.pop(0)
                 self._dropped += 1
-            self._queue.append((pcm, sr, op_id, capture))
+            self._queue.append((pcm, sr, str(op_id or ""),
+                                dict(capture or {})))
         self._pump_queue()
 
     def _pump_queue(self) -> None:
-        t = self._translator
-        if t is None or not t.ready or t.busy:
+        # Вызывается из GUI-потока и из воркера сегмента. Один проход за
+        # раз: иначе две фразы могли уйти в движок одновременно.
+        if not self._pump_guard.acquire(blocking=False):
             return
-        with self._queue_lock:
-            if not self._queue:
+        try:
+            t = self._translator
+            if t is None or not t.ready or t.busy:
                 return
-            pcm, sr, op_id, capture = self._queue.pop(0)
-        if t.translate_pcm(pcm, sr, self._noise, op_id=op_id,
-                           capture=capture):
-            self._set_busy(True)
-            self.capturedAudio.emit(len(pcm) / sr)
+            with self._queue_lock:
+                if not self._queue:
+                    return
+                pcm, sr, op_id, capture = self._queue.pop(0)
+            if t.translate_pcm(pcm, sr, self._noise, op_id=op_id,
+                               capture=capture):
+                self._set_busy(True)
+                self.capturedAudio.emit(len(pcm) / sr)
+        finally:
+            self._pump_guard.release()
 
     def _set_busy(self, flag: bool) -> None:
         if self._busy == flag:

@@ -43,13 +43,15 @@ class MonologueSegmentationTests(unittest.TestCase):
         eng._rms_history.extend([ABS_SPEECH * 0.2] * 120)
         segs: list[float] = []
         eng._queue_translate = (  # type: ignore[method-assign]
-            lambda pcm, sr: segs.append(len(pcm) / sr))
+            lambda pcm, sr, **kw: segs.append(len(pcm) / sr))
         audio = monologue(sec)
         block = int(SR_REC * BLOCK_SEC)
         for i in range(0, len(audio) - block, block):
             chunk = audio[i:i + block].reshape(-1, 1)
             eng._cont_callback(chunk, len(chunk), None, None)
         eng._flush_segment()
+        # Обработка сегментов вынесена из аудио-колбэка в воркер.
+        eng._seg_queue.join()
         return segs
 
     def test_segment_is_short_enough_for_live_speech(self) -> None:

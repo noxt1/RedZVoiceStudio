@@ -112,6 +112,8 @@ class CaptureDiagnosticsTests(unittest.TestCase):
         self.live._cont_has_speech = True
         self.live._strong_blocks = 2
         self.live._flush_segment()
+        # Обработка сегмента идёт в воркере, а не в аудио-колбэке.
+        self.live._seg_queue.join()
         ok = self.events("audio_capture_ok")
         self.assertTrue(ok, "успешный захват не отмечен")
         self.assertEqual(ok[-1]["op_id"], op)
