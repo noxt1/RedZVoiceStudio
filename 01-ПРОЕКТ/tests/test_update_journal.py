@@ -110,6 +110,23 @@ class UpdateJournalTests(unittest.TestCase):
         self.assertEqual([e["event"] for e in self.journal.read()],
                          ["before-crash", "after-recovery"])
 
+    def test_torn_tail_does_not_swallow_next_record(self):
+        self.journal.record("first", {"n": 1})
+        self._append_raw('{"event": "torn"')  # оборванная запись без "\n"
+        self.journal.record("after", {"n": 2})
+        self.assertEqual([e["event"] for e in self.journal.read()],
+                         ["first", "after"])
+        entries = self.journal.read()
+        self.assertEqual(self.journal.read(), entries)
+
+    def test_read_limit_zero_or_negative_returns_nothing(self):
+        for index in range(3):
+            self.journal.record(f"e{index}", {})
+        self.assertEqual(self.journal.read(limit=0), [])
+        self.assertEqual(self.journal.read(limit=-1), [])
+        self.assertEqual([e["event"] for e in self.journal.read(limit=1)],
+                         ["e2"])
+
     def test_corrupt_middle_line_does_not_hide_later_entries(self):
         self.journal.record("a", {})
         self._append_raw("not json\n")
