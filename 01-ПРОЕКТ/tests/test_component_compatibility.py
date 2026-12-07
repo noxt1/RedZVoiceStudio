@@ -1,8 +1,11 @@
-"""CompatibilityValidator: версии host/engine/python и required components.
+"""CompatibilityValidator: версии host/engine/python, required components и
+контракт API-совместимости.
 
-Отдельно зафиксирован известный дефект: проверка api_contract
-required-компонента отключена константой `_CHECK_REQUIRED_API_CONTRACT`
-(решение и причина описаны в component_compatibility.py).
+Контракт описан в docstring component_compatibility.py: provided interface —
+``api_contract`` (легаси int = MAJOR.0.0) или ``metadata.api_contract_version``
+(semver), required interface — ``metadata.required_api_contracts[dep_id]``.
+Неизвестная версия контракта и отсутствие required-поля дают отказ (fail
+closed), а не «совместимо по умолчанию».
 """
 
 from __future__ import annotations
@@ -31,6 +34,12 @@ def _manifest(**overrides):
     )
     data.update(overrides)
     return ComponentManifest(**data)
+
+
+def _record(**overrides):
+    data = dict(component_id="core", version="1.0.0", api_contract=1)
+    data.update(overrides)
+    return ComponentRecord(**data)
 
 
 class CompatibilityTests(unittest.TestCase):
@@ -78,17 +87,19 @@ class CompatibilityTests(unittest.TestCase):
 
     def test_missing_required_component_fails(self):
         report = self.validator.validate(
-            _manifest(required_components={"core": ">=1.0"}), installed={})
+            _manifest(required_components={"core": ">=1.0"},
+                      metadata={"required_api_contracts": {"core": ">=1.0"}}),
+            installed={})
         self.assertFalse(report.ok)
         self.assertFalse(report.required_components_ok)
         self.assertIn("required component core is not installed",
                       report.errors)
 
     def test_required_component_version_out_of_range_fails(self):
-        installed = {"core": ComponentRecord(
-            component_id="core", version="0.9.0", api_contract=1)}
+        installed = {"core": _record(version="0.9.0")}
         report = self.validator.validate(
-            _manifest(required_components={"core": ">=1.0"}),
+            _manifest(required_components={"core": ">=1.0"},
+                      metadata={"required_api_contracts": {"core": ">=1.0"}}),
             installed=installed)
         self.assertFalse(report.ok)
         self.assertFalse(report.required_components_ok)
@@ -96,34 +107,24 @@ class CompatibilityTests(unittest.TestCase):
                             for error in report.errors))
 
     def test_satisfied_required_component_passes(self):
-        installed = {"core": ComponentRecord(
-            component_id="core", version="1.2.0", api_contract=1)}
+        installed = {"core": _record(version="1.2.0", api_contract=1)}
         report = self.validator.validate(
-            _manifest(required_components={"core": ">=1.0"}),
+            _manifest(required_components={"core": ">=1.0"},
+                      metadata={"required_api_contracts": {"core": ">=1.0"}}),
             installed=installed)
         self.assertTrue(report.ok)
         self.assertTrue(report.required_components_ok)
 
-    def test_api_contract_mismatch_is_currently_not_reported(self):
-        """KNOWN DEFECT: `_CHECK_REQUIRED_API_CONTRACT = False`.
-
-        Совместимость api_contract установленного required-компонента и
-        кандидата не проверяется: равенство контрактов двух разных компонентов
-        не является доказанным правилом, а required_components задаёт только
-        диапазон версий. Когда появится required_api_contract и политика,
-        проверку включат, и этот тест должен измениться: api_contract_ok
-        станет False, а ok — False.
-        """
-        installed = {"core": ComponentRecord(
-            component_id="core", version="1.0.0", api_contract=1)}
+    def test_api_contract_mismatch_is_reported(self):
+        installed = {"core": _record(version="1.0.0", api_contract=1)}
         report = self.validator.validate(
-            _manifest(api_contract=2, required_components={"core": ">=1.0"}),
+            _manifest(required_components={"core": ">=1.0"},
+                      metadata={"required_api_contracts": {"core": ">=2.0"}}),
             installed=installed)
-        self.assertTrue(report.ok,
-                        "проверка api_contract отключена через `and False`")
-        self.assertTrue(report.api_contract_ok)
-        self.assertFalse(any("API contract mismatch" in error
-                             for error in report.errors))
+        self.assertFalse(report.ok)
+        self.assertFalse(report.api_contract_ok)
+        self.assertTrue(any("API contract mismatch" in error
+                            for error in report.errors))
 
     def test_dependencies_are_reported_as_details_only(self):
         report = self.validator.validate(
@@ -149,6 +150,147 @@ class CompatibilityTests(unittest.TestCase):
         self.assertEqual(payload["component_id"], "candidate")
         self.assertTrue(payload["ok"])
         self.assertIsInstance(payload["details"], list)
+
+
+class ApiContractContractTests(unittest.TestCase):
+    """Явный контракт required API: semver, диапазоны, fail closed."""
+
+    def setUp(self):
+        self.validator = CompatibilityValidator()
+
+    def _validate(self, manifest, installed=None):
+        return self.validator.validate(manifest, installed=installed or {})
+
+    def test_required_contract_range_accepts_compatible_dependency(self):
+        installed = {"core": _record(version="1.2.0", api_contract=2)}
+        report = self._validate(
+            _manifest(required_components={"core": ">=1.0"},
+                      metadata={"required_api_contracts": {"core": ">=2.0,<3.0"}}),
+            installed)
+        self.assertTrue(report.ok)
+        self.assertTrue(report.api_contract_ok)
+        self.assertIn("candidate API contract: 1.0.0", report.details)
+
+    def test_required_contract_range_rejects_incompatible_dependency(self):
+        installed = {"core": _record(version="1.2.0", api_contract=1)}
+        report = self._validate(
+            _manifest(required_components={"core": ">=1.0"},
+                      metadata={"required_api_contracts": {"core": ">=2.0"}}),
+            installed)
+        self.assertFalse(report.ok)
+        self.assertFalse(report.api_contract_ok)
+        self.assertIn(
+            "API contract mismatch: core provides 1.0.0, candidate requires >=2.0",
+            report.errors)
+
+    def test_missing_required_api_contract_field_is_controlled_incompatibility(self):
+        installed = {"core": _record()}
+        report = self._validate(
+            _manifest(required_components={"core": ">=1.0"}), installed)
+        self.assertFalse(report.ok)
+        self.assertFalse(report.api_contract_ok)
+        self.assertTrue(any(
+            "required_api_contracts[core] is required" in error
+            for error in report.errors))
+
+    def test_empty_required_api_contract_is_not_treated_as_any(self):
+        installed = {"core": _record()}
+        report = self._validate(
+            _manifest(required_components={"core": ">=1.0"},
+                      metadata={"required_api_contracts": {"core": ""}}),
+            installed)
+        self.assertFalse(report.ok)
+        self.assertFalse(report.api_contract_ok)
+        self.assertTrue(any("is not a valid version range" in error
+                            for error in report.errors))
+
+    def test_unknown_installed_contract_version_fails_closed(self):
+        cases = [
+            _record(api_contract=0),
+            _record(api_contract=None),
+            _record(api_contract=True),
+            _record(compatibility={"api_contract_version": "not-semver"}),
+            _record(compatibility={"api_contract_version": "1.0"}),
+            _record(compatibility={"api_contract_version": ""}),
+        ]
+        for record in cases:
+            with self.subTest(record=record):
+                report = self._validate(
+                    _manifest(required_components={"core": ">=1.0"},
+                              metadata={"required_api_contracts": {"core": ">=1.0"}}),
+                    {"core": record})
+                self.assertFalse(report.ok)
+                self.assertFalse(report.api_contract_ok)
+                self.assertNotIn("compatibility checks passed", report.details)
+
+    def test_invalid_contract_range_never_false_compatible(self):
+        # "banana" version_in_range разбирает как 0.0.0 и он мог бы ложно
+        # совпасть с контрактом 0.0.0; грамматика диапазона это отвергает.
+        installed = {"core": _record(
+            compatibility={"api_contract_version": "0.0.0"})}
+        report = self._validate(
+            _manifest(required_components={"core": ">=1.0"},
+                      metadata={"required_api_contracts": {"core": "banana"}}),
+            installed)
+        self.assertFalse(report.ok)
+        self.assertFalse(report.api_contract_ok)
+        self.assertTrue(any("is not a valid version range" in error
+                            for error in report.errors))
+
+    def test_metadata_contract_version_must_match_legacy_major(self):
+        report = self._validate(
+            _manifest(api_contract=1,
+                      metadata={"api_contract_version": "2.0.0"}))
+        self.assertFalse(report.ok)
+        self.assertFalse(report.api_contract_ok)
+        self.assertTrue(any("contradicts" in error for error in report.errors))
+
+    def test_explicit_semver_contract_is_used_from_record_compatibility(self):
+        installed = {"core": _record(
+            api_contract=1,
+            compatibility={"api_contract_version": "1.4.2"})}
+        report = self._validate(
+            _manifest(required_components={"core": ">=1.0"},
+                      metadata={"required_api_contracts": {"core": ">=1.4,<2.0"}}),
+            installed)
+        self.assertTrue(report.ok)
+
+    def test_legacy_integer_contract_is_major_migration(self):
+        installed = {"core": _record(api_contract=2)}
+        compatible = self._validate(
+            _manifest(required_components={"core": ">=1.0"},
+                      metadata={"required_api_contracts": {"core": ">=2.0,<3.0"}}),
+            installed)
+        incompatible = self._validate(
+            _manifest(required_components={"core": ">=1.0"},
+                      metadata={"required_api_contracts": {"core": ">=1.0,<2.0"}}),
+            installed)
+        self.assertTrue(compatible.ok)
+        self.assertFalse(incompatible.ok)
+        self.assertFalse(incompatible.api_contract_ok)
+
+    def test_contract_declared_for_non_required_component_is_rejected(self):
+        report = self._validate(
+            _manifest(metadata={"required_api_contracts": {"ghost": ">=1.0"}}))
+        self.assertFalse(report.ok)
+        self.assertFalse(report.api_contract_ok)
+        self.assertTrue(any("ghost" in error for error in report.errors))
+
+    def test_validator_is_pure_and_rejects_before_activation(self):
+        manifest = _manifest(
+            required_components={"core": ">=1.0"},
+            metadata={"required_api_contracts": {"core": ">=2.0"}})
+        installed = {"core": _record(state="ACTIVE")}
+        manifest_before = manifest.to_dict()
+        installed_before = {key: value.to_dict()
+                            for key, value in installed.items()}
+        report = self.validator.validate(manifest, installed=installed)
+        self.assertFalse(report.ok)
+        self.assertEqual(manifest.to_dict(), manifest_before)
+        self.assertEqual({key: value.to_dict()
+                          for key, value in installed.items()},
+                         installed_before)
+        self.assertEqual(installed["core"].state, "ACTIVE")
 
 
 if __name__ == "__main__":
