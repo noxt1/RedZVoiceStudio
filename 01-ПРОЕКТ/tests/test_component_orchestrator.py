@@ -12,6 +12,7 @@ import os
 import shutil
 import sys
 import tempfile
+import types
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,6 +27,7 @@ from component_contracts import (  # noqa: E402
 )
 from component_manager import ComponentManager  # noqa: E402
 from component_orchestrator import UpdateOrchestrator  # noqa: E402
+from update_journal import UpdateJournal  # noqa: E402
 
 
 class _Token:
@@ -33,6 +35,38 @@ class _Token:
 
     def __init__(self):
         self.cancelled = False
+
+
+class _RuntimeManifest:
+    def __init__(self, revision, digest):
+        self.revision = revision
+        self.files = {"a": "b"}
+        self._digest = digest
+
+    def digest(self):
+        return self._digest
+
+
+class _RuntimeUpdater:
+    def __init__(self, manifest):
+        self.current_manifest = manifest
+        self.runtime_root = ""
+
+
+class _RuntimeAdapter:
+    component_id = "engine.runtime"
+
+    def __init__(self, manifest, disk_ok=True):
+        self.updater = _RuntimeUpdater(manifest)
+        self.disk_ok = disk_ok
+        self.calls = []
+
+    def verify(self, manifest):
+        return types.SimpleNamespace(ok=self.disk_ok)
+
+    def apply(self, *args, **kwargs):
+        self.calls.append((args, kwargs))
+        return {"ok": True, "status": "COMMITTED"}
 
 
 class UpdateOrchestratorTests(unittest.TestCase):
@@ -243,6 +277,132 @@ class UpdateOrchestratorTests(unittest.TestCase):
         self.assertEqual(self._stages(result)["rollback"]["status"], "FAIL")
         self.assertEqual(self.manager.get("mt.marian").state,
                          ComponentStatus.FAILED.value)
+
+    # -------------------------------------------------------- idempotent apply
+    def _journaled_orchestrator(self):
+        journal = UpdateJournal(os.path.join(self._tmp.name, "journal.jsonl"))
+        return UpdateOrchestrator(manager=self.manager, journal=journal), journal
+
+    def test_repeated_apply_of_the_same_candidate_is_already_applied_noop(self):
+        self._register_base()
+        candidate, manifest = self._candidate()
+        orchestrator, journal = self._journaled_orchestrator()
+
+        first = orchestrator.update_component("mt.marian", manifest, candidate)
+        self.assertTrue(first["ok"], first.get("error"))
+        record_before = self.manager.get("mt.marian").to_dict()
+        tx_root = os.path.join(self.root, "transactions")
+        transactions_before = sorted(os.listdir(tx_root))
+        commits_before = [e for e in journal.read() if e["event"] == "committed"]
+        self.assertEqual(len(commits_before), 1)
+
+        second = orchestrator.update_component("mt.marian", manifest, candidate)
+
+        self.assertTrue(second["ok"], second.get("error"))
+        self.assertEqual(second["status"], "ALREADY_APPLIED")
+        self.assertTrue(second["already_applied"])
+        self.assertEqual(second["version"], "2.0.0")
+        commits_after = [e for e in journal.read() if e["event"] == "committed"]
+        self.assertEqual(len(commits_after), 1,
+                         "a repeated apply must not create a second commit")
+        self.assertEqual(self.manager.get("mt.marian").to_dict(), record_before)
+        self.assertEqual(sorted(os.listdir(tx_root)), transactions_before)
+
+    def test_same_version_with_different_artifact_is_not_already_applied(self):
+        self._register_base()
+        candidate, manifest = self._candidate()
+        self.assertTrue(self.orchestrator.update_component(
+            "mt.marian", manifest, candidate)["ok"])
+
+        changed = self._write("candidates/v2-fixed/live.py", b"candidate-v2-fixed")
+        changed_manifest = ComponentManifest(
+            component_id="mt.marian",
+            name="MT Marian",
+            version="2.0.0",
+            build_id="candidate-fixed",
+            api_contract=1,
+            artifact_sha256=sha256_file(changed),
+        )
+        result = self.orchestrator.update_component(
+            "mt.marian", changed_manifest, changed)
+
+        self.assertTrue(result["ok"], result.get("error"))
+        self.assertNotEqual(result["status"], "ALREADY_APPLIED")
+        record = self.manager.get("mt.marian")
+        self.assertEqual(record.checksum, sha256_file(changed))
+        self.assertEqual(sha256_file(record.artifact_path), sha256_file(changed))
+
+    def test_different_version_is_not_blocked_after_an_apply(self):
+        self._register_base()
+        candidate, manifest = self._candidate()
+        self.assertTrue(self.orchestrator.update_component(
+            "mt.marian", manifest, candidate)["ok"])
+
+        next_candidate = self._write("candidates/v3/live.py", b"candidate-v3")
+        next_manifest = ComponentManifest(
+            component_id="mt.marian",
+            name="MT Marian",
+            version="3.0.0",
+            build_id="candidate-v3",
+            api_contract=1,
+            artifact_sha256=sha256_file(next_candidate),
+        )
+        result = self.orchestrator.update_component(
+            "mt.marian", next_manifest, next_candidate)
+
+        self.assertTrue(result["ok"], result.get("error"))
+        self.assertNotEqual(result["status"], "ALREADY_APPLIED")
+        self.assertEqual(self.manager.get("mt.marian").version, "3.0.0")
+
+    def test_active_file_that_differs_from_registry_is_not_already_applied(self):
+        self._register_base()
+        candidate, manifest = self._candidate()
+        self.assertTrue(self.orchestrator.update_component(
+            "mt.marian", manifest, candidate)["ok"])
+        active = self.manager.get("mt.marian").artifact_path
+        with open(active, "wb") as fh:
+            fh.write(b"tampered-after-commit")
+
+        result = self.orchestrator.update_component("mt.marian", manifest, candidate)
+
+        self.assertTrue(result["ok"], result.get("error"))
+        self.assertNotEqual(result["status"], "ALREADY_APPLIED")
+        record = self.manager.get("mt.marian")
+        self.assertEqual(sha256_file(record.artifact_path),
+                         sha256_file(candidate))
+
+    def test_repeated_runtime_apply_does_not_call_the_updater_again(self):
+        adapter = _RuntimeAdapter(_RuntimeManifest("engine-n1", "digest-1"))
+        orchestrator = UpdateOrchestrator(
+            manager=self.manager, runtime_adapter=adapter)
+
+        result = orchestrator.update_component(
+            "engine.runtime", _RuntimeManifest("engine-n1", "digest-1"),
+            "candidate")
+
+        self.assertTrue(result["ok"], result.get("error"))
+        self.assertEqual(result["status"], "ALREADY_APPLIED")
+        self.assertTrue(result["already_applied"])
+        self.assertEqual(adapter.calls, [])
+
+    def test_runtime_noop_requires_matching_version_and_disk_state(self):
+        adapter = _RuntimeAdapter(_RuntimeManifest("engine-n1", "digest-1"))
+        orchestrator = UpdateOrchestrator(
+            manager=self.manager, runtime_adapter=adapter)
+
+        other = orchestrator.update_component(
+            "engine.runtime", _RuntimeManifest("engine-n2", "digest-2"),
+            "candidate")
+        self.assertNotEqual(other["status"], "ALREADY_APPLIED")
+        self.assertEqual(len(adapter.calls), 1)
+
+        adapter.disk_ok = False
+        adapter.calls.clear()
+        damaged = orchestrator.update_component(
+            "engine.runtime", _RuntimeManifest("engine-n1", "digest-1"),
+            "candidate")
+        self.assertNotEqual(damaged["status"], "ALREADY_APPLIED")
+        self.assertEqual(len(adapter.calls), 1)
 
 
 if __name__ == "__main__":

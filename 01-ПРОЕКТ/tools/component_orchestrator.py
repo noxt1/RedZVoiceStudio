@@ -75,6 +75,10 @@ class UpdateOrchestrator:
             return self._cancelled_result(component_id, progress_cb)
         if isinstance(candidate_manifest, dict):
             candidate_manifest = ComponentManifest.from_dict(candidate_manifest)
+        applied = self._already_applied(component_id, candidate_manifest)
+        if applied is not None:
+            return self._already_applied_result(
+                component_id, candidate_manifest, applied, progress_cb)
         transaction_id = str(uuid.uuid4())
         tx = UpdateTransaction(
             transaction_id=transaction_id,
@@ -419,6 +423,12 @@ class UpdateOrchestrator:
         revision = self._runtime_revision(runtime_manifest)
         digest = self._runtime_digest(runtime_manifest)
 
+        current = getattr(getattr(adapter, "updater", None),
+                          "current_manifest", None)
+        if self._runtime_already_active(adapter, current, revision, digest):
+            return self._already_applied_runtime(
+                component_id, revision, digest, progress_cb)
+
         transaction_id = str(uuid.uuid4())
         tx = UpdateTransaction(
             transaction_id=transaction_id,
@@ -430,8 +440,6 @@ class UpdateOrchestrator:
         )
         self._journal("started", tx)
 
-        current = getattr(getattr(adapter, "updater", None),
-                          "current_manifest", None)
         self._stage(
             tx, progress_cb, "discover",
             "PASS" if current is not None else "INCONCLUSIVE",
@@ -572,6 +580,70 @@ class UpdateOrchestrator:
         except Exception:  # noqa: BLE001
             return ""
 
+    def _runtime_already_active(self, adapter: Any, current: Any,
+                                revision: str, digest: str) -> bool:
+        """Кандидат уже активен: revision И digest, а по возможности и диск.
+
+        Совпадения revision недостаточно; digest покрывает хеши файлов
+        манифеста. Если адаптер умеет ``verify``, дополнительно проверяем,
+        что дерево на диске всё ещё соответствует манифесту: повреждённые
+        файлы не должны превращаться в no-op.
+        """
+        if (current is None or not digest
+                or self._runtime_revision(current) != revision
+                or self._runtime_digest(current) != digest):
+            return False
+        verify = getattr(adapter, "verify", None)
+        if callable(verify):
+            try:
+                verification = verify(current)
+            except Exception:  # noqa: BLE001 - недоверенное состояние -> update
+                return False
+            if hasattr(verification, "ok") and not verification.ok:
+                return False
+            if isinstance(verification, dict) and not verification.get("ok", True):
+                return False
+        return True
+
+    def _already_applied_runtime(
+        self, component_id: str, revision: str, digest: str,
+        progress_cb: Callable[..., Any] | None,
+    ) -> dict[str, Any]:
+        """No-op, когда активный runtime manifest уже равен кандидату.
+
+        Digest покрывает хеши всех файлов манифеста, поэтому совпали не
+        только версии, но и содержимое.
+        """
+        tx = UpdateTransaction(
+            transaction_id="",
+            component_id=component_id,
+            mode="component",
+            before=self._before_state(component_id),
+            candidate={"component_id": component_id, "revision": revision,
+                       "manifest_digest": digest},
+            after=self._after_state(component_id),
+        )
+        tx.status = "ALREADY_APPLIED"
+        tx.finished_at = time.time()
+        tx.add_stage("idempotency", "ALREADY_APPLIED",
+                     detail=f"runtime revision {revision or digest} is already active")
+        self._emit(progress_cb, "idempotency", "ALREADY_APPLIED")
+        self._journal_only("already_applied", tx)
+        transaction = tx.to_dict()
+        transaction["status"] = "COMMITTED"
+        return {
+            "ok": True,
+            "transaction_id": "",
+            "component_id": component_id,
+            "version": revision,
+            "status": "ALREADY_APPLIED",
+            "already_applied": True,
+            "runtime": {"ok": True, "status": "ALREADY_APPLIED",
+                        "manifest_digest": digest, "stages": []},
+            "rollback": {"ok": None, "detail": "not attempted: nothing to apply"},
+            "transaction": transaction,
+        }
+
     def _record_runtime_component(self, component_id: str, revision: str,
                                   digest: str) -> str:
         """Best-effort запись Engine Runtime в реестр компонентов."""
@@ -622,6 +694,121 @@ class UpdateOrchestrator:
             "checksum": record.checksum,
             "api_contract": record.api_contract,
         }
+
+    # -- idempotent apply -------------------------------------------------
+    def _already_applied(self, component_id: str,
+                         candidate_manifest: ComponentManifest,
+                         ) -> dict[str, Any] | None:
+        """Уже применённое состояние кандидата или ``None``.
+
+        Доверяем только ACTIVE-записи, у которой совпадают и версия, и
+        контрольная сумма артефакта; одной строки версии недостаточно.
+        Если активный артефакт — обычный файл, его хеш на диске обязан
+        совпасть с кандидатом. Иначе это законное повторное обновление.
+        """
+        candidate_sha = str(candidate_manifest.artifact_sha256 or "").lower()
+        if not candidate_sha or not candidate_manifest.version:
+            return None
+        record = self.manager.get(component_id)
+        if record is None or record.state != ComponentStatus.ACTIVE.value:
+            return None
+        if record.version != candidate_manifest.version:
+            return None
+        active_sha = str(record.checksum or "").lower()
+        if active_sha != candidate_sha:
+            return None
+        path = str(record.artifact_path or "")
+        if not path or not os.path.exists(path):
+            return None
+        if os.path.isfile(path):
+            try:
+                if sha256_file(path).lower() != candidate_sha:
+                    return None
+            except OSError:
+                return None
+        elif not os.path.isdir(path):
+            return None
+        return {
+            "source": "registry",
+            "component_id": component_id,
+            "version": record.version,
+            "checksum": active_sha,
+            "artifact_path": path,
+            "build_id": record.build_id,
+            "transaction_id": self._last_committed_transaction_id(
+                component_id, record.version, active_sha),
+        }
+
+    def _last_committed_transaction_id(self, component_id: str, version: str,
+                                       checksum: str) -> str:
+        """Best-effort id последней committed-транзакции для этого состояния."""
+        if self.journal is None or not hasattr(self.journal, "read"):
+            return ""
+        try:
+            entries = self.journal.read(limit=200)
+        except Exception:  # noqa: BLE001 - журнал не должен ломать обновление
+            return ""
+        for entry in reversed(entries):
+            if not isinstance(entry, dict) or entry.get("event") != "committed":
+                continue
+            tx = entry.get("transaction") or {}
+            if tx.get("component_id") != component_id:
+                continue
+            candidate = tx.get("candidate") or {}
+            after = tx.get("after") or {}
+            recorded_sha = str(candidate.get("artifact_sha256")
+                               or after.get("checksum") or "").lower()
+            if (str(candidate.get("version") or "") == version
+                    and recorded_sha == checksum.lower()):
+                return str(tx.get("transaction_id") or "")
+        return ""
+
+    def _already_applied_result(self, component_id: str,
+                                candidate_manifest: ComponentManifest,
+                                evidence: dict[str, Any],
+                                progress_cb: Callable[..., Any] | None,
+                                ) -> dict[str, Any]:
+        tx = UpdateTransaction(
+            transaction_id=str(evidence.get("transaction_id") or ""),
+            component_id=component_id,
+            mode="component",
+            before=self._before_state(component_id),
+            candidate=candidate_manifest.to_dict(),
+            after=self._after_state(component_id),
+        )
+        tx.status = "ALREADY_APPLIED"
+        tx.finished_at = time.time()
+        tx.add_stage(
+            "idempotency", "ALREADY_APPLIED",
+            detail=(f"{component_id} {candidate_manifest.version} is already "
+                    f"active with checksum {evidence.get('checksum')}"))
+        self._emit(progress_cb, "idempotency", "ALREADY_APPLIED")
+        self._journal_only("already_applied", tx)
+        # LifecycleAdapter принимает только COMMITTED в transaction.status.
+        # Уже применённое состояние и есть результат прошлого коммита,
+        # поэтому transaction-представление честно говорит COMMITTED, а
+        # результат вызова остаётся явным ALREADY_APPLIED no-op.
+        transaction = tx.to_dict()
+        transaction["status"] = "COMMITTED"
+        return {
+            "ok": True,
+            "transaction_id": tx.transaction_id,
+            "component_id": component_id,
+            "version": candidate_manifest.version,
+            "status": "ALREADY_APPLIED",
+            "already_applied": True,
+            "evidence": evidence,
+            "rollback": {"ok": None, "detail": "not attempted: nothing to apply"},
+            "transaction": transaction,
+        }
+
+    def _journal_only(self, event: str, transaction: Any) -> None:
+        """Записать событие в журнал, не создавая transaction-файл."""
+        if self.journal is not None and hasattr(self.journal, "record"):
+            try:
+                self.journal.record(event, transaction)
+            except Exception:  # noqa: BLE001
+                pass
 
     def _discard_staged(self, component_id: str, version: str) -> None:
         """Удалить каталог кандидата, не трогая активный артефакт."""
