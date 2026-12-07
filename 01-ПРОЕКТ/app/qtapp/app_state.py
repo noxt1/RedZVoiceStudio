@@ -444,10 +444,14 @@ class AppState(QObject):
                 root = _tmp.mkdtemp(prefix="auraloom-component-")
                 if not python or not os.path.isfile(script):
                     raise RuntimeError("не найден интерпретатор или скрипт интеграции")
+                # Пакеты движка (numpy/torch) лежат в engine/Lib/site-packages
+                # и попадают в PYTHONPATH только через engine_env(). Без него
+                # health:import компонента падает с «No module named 'numpy'».
                 proc = _sp.run(
                     [python, script, "--component-root", root, "--json"],
                     capture_output=True, text=True, encoding="utf-8",
-                    errors="replace", timeout=600, check=False)
+                    errors="replace", timeout=600, check=False,
+                    env=sp.engine_env())
                 data = None
                 for line in reversed((proc.stdout or "").splitlines()):
                     line = line.strip()
