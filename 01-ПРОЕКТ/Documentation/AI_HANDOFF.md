@@ -9,6 +9,33 @@
 - Обязательный порядок: `README.md` → этот файл → `FEATURE_PARITY.md` →
   `ARCHITECTURE.md` → `ROADMAP.md`.
 
+### Лицензионный статус на 2026-12-07 (сверка Sprint 22 ↔ фактическое состояние)
+
+Сверка выполнена на ветке `fix/audit-remediation-2026-12-07`, commit `b9fb429`.
+Источник решений и evidence: `AUDIT/COMMERCIAL_BLOCKERS_RESOLUTION_2026-12-05/`
+(Sprint 22). Ниже намеренно разделены: **решение владельца · подтверждённое
+evidence · инженерное оформление · фактическая сборка · нерешённое**.
+Тестовый выпуск не блокируется коммерческими вопросами.
+
+| Компонент | Решение владельца | Evidence | Код/сборка сейчас | Остаток | Статус |
+|---|---|---|---|---|---|
+| XTTS-v2, веса | не использовать коммерчески | Sprint 22, `MODEL_LICENSES.md` | нет в commercial-профиле; весов в комплекте нет | `release_policy.py` всё ещё разрешает после CPML-принятия; `coqui-tts==0.28.0` в `requirements-engine.txt`; код `TTS/` без весов в Test-комплекте | `EXCLUDED` (профиль) / `OWNER_POLICY_PENDING` (policy) |
+| XTTS fixture `tools/fixtures/outgoing_ru.wav` | заменить нейтральным образцом | `packaging_rules.py:65`; `bench_outgoing.py` | есть в репозитории и в Test `app.zip` (118 828 Б); commercial исключает `tools/fixtures/` | заменить и обновить тесты | `REPLACEMENT_PENDING` |
+| Silero VAD v6 ONNX | MIT (код и веса) | Sprint 22 §1; профиль `:152-181` | ONNX в поставке: SHA-256 `4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2`, 1 245 151 Б, совпадает с профилем | строки в `LICENSE_MATRIX` нет; нужна ревизия и notice; upstream-SHA v6.2.3 на диске отсутствует | `APPROVED` |
+| 18 WAV + manifest | заменить новыми материалами | Sprint 22; `MODEL_LICENSES.md:140-294` | старые файлы в репозитории и Test `app.zip`; commercial исключает их, но Commercial payload на диске нет | замена не выполнена; проверить новые источники/условия/notices | `REPLACEMENT_PENDING` |
+| 132 MP3 `player/mp3` | заменить | `packaging_rules.py:220` | в репозитории и Test `app.zip`; commercial исключает | замена не выполнена | `REPLACEMENT_PENDING` |
+| `tts_ref` | заменить/подтвердить с голосовым набором | `packaging_rules.py:219` | 1 файл в репозитории и Test `app.zip` | замена не выполнена | `REPLACEMENT_PENDING` |
+| ZONOS3-Mini | согласование не требуется; проверить оформление | Sprint 22 §6; профиль `:7-63` | код MIT, веса Apache-2.0; в профиле ревизии `e39d30df…` (hf) и `2921b882…`; `tts_backends.py` грузит с `trust_remote_code=True` и без пина ревизии | закрепить ревизию, убрать/обосновать remote code, добавить MIT notice, согласовать матрицу | `UNVERIFIED` |
+| espeak-ng (GPL-3.0) | исключить | Sprint 22 §6 | в `requirements-engine.txt` нет; данных/бинарника в engine нет | держать вне поставки | `EXCLUDED` |
+| MOSS-TTS + токенизатор | отдельно, экспериментально | `MODEL_LICENSES.md:102-113` | в commercial-профиле нет; remote code `moss_tts_worker.py:94` | не включать в коммерческий бандл | `EXCLUDED` |
+| Обязательные notices (ZONOS MIT, Unicode/SentencePiece, Joe & Kuo BSD, librosa ISC) | D8/D9 — инженерное оформление | `THIRD_PARTY_NOTICES.md` | есть только атрибуции, полных текстов нет | добавить тексты уведомлений | `NOTICE_PENDING` |
+| Лицензия кода Auraloom | собственный код проекта | `LICENSE_DECISIONS.md` | файла лицензии нет | выбор лицензии распространения — отдельное решение | `OWNER_POLICY_PENDING` |
+
+Неразрешённое: пиннинг ревизии/remote code ZONOS3, notices, замена голосовых
+ресурсов и fixture, согласование `release_policy` с решением по XTTS,
+регенерация `LICENSE_MATRIX` (вручную не правится) и проверка исключений на
+реальном Commercial payload (его на диске нет).
+
 > **Обновление 2026-12-02:** итоговое состояние аудита (проверенный SHA, что
 > исправлено, результаты сборки и тестов, что осталось) — в
 > [`AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md`](AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md).
