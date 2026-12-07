@@ -29,6 +29,11 @@ import zlib
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(APP)
 
+# Каталог рабочей сборки Setup/Uninstall. По умолчанию прежний app/build;
+# AURALOOM_BUILD_DIR позволяет увести её на другой диск, когда на системном
+# мало места (дисковая политика проекта). Содержимое не меняется.
+BUILD_ROOT = os.environ.get("AURALOOM_BUILD_DIR") or os.path.join(APP, "build")
+
 try:  # запуск и как tools/build_kit.py, и как tools.build_kit из тестов
     from tools import build_retention, packaging_rules
 except ImportError:  # pragma: no cover
@@ -125,8 +130,8 @@ def installer_pyinstaller_cmd(name: str, entry: str, dist: str,
 
 
 def build_setup(out_dir: str) -> str:
-    work = os.path.join(APP, "build", "setup")
-    dist = os.path.join(APP, "build", "setup_dist")
+    work = os.path.join(BUILD_ROOT, "setup")
+    dist = os.path.join(BUILD_ROOT, "setup_dist")
     for path in (work, dist):
         if os.path.isdir(path):
             shutil.rmtree(path)
@@ -147,8 +152,8 @@ def build_setup(out_dir: str) -> str:
 
 def build_uninstaller(out_dir: str) -> str:
     """Собрать отдельный Uninstall.exe (GUI, не требует payload)."""
-    work = os.path.join(APP, "build", "uninstall")
-    dist = os.path.join(APP, "build", "uninstall_dist")
+    work = os.path.join(BUILD_ROOT, "uninstall")
+    dist = os.path.join(BUILD_ROOT, "uninstall_dist")
     for path in (work, dist):
         if os.path.isdir(path):
             shutil.rmtree(path)
