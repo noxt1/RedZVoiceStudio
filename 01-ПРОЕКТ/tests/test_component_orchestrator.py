@@ -9,6 +9,7 @@ PASS только после проверки восстановленного S
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -101,6 +102,68 @@ class UpdateOrchestratorTests(unittest.TestCase):
         self.assertEqual(
             (record.version, record.checksum, record.state),
             ("1.0.0", self.base_sha, ComponentStatus.RESTORED.value))
+
+    # ------------------------------------------------------------ activation
+    def test_activation_without_actuator_is_reported_as_metadata_only(self):
+        self._register_base()
+        candidate, manifest = self._candidate()
+        result = self.orchestrator.update_component(
+            "mt.marian", manifest, candidate)
+        self.assertTrue(result["ok"])
+        activation = self._stages(result)["activation"]
+        self.assertEqual(activation["status"], "METADATA_ONLY")
+        self.assertIn("no files were swapped", activation["detail"])
+
+    def test_activation_actuator_performs_file_swap(self):
+        self._register_base()
+        candidate, manifest = self._candidate()
+        target = os.path.join(self._tmp.name, "installed", "live.py")
+        calls = []
+
+        def actuator(context):
+            calls.append(context)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copy2(context["artifact_path"], target)
+            return {"artifact_path": target}
+
+        result = self.orchestrator.update_component(
+            "mt.marian", manifest, candidate, activation_actuator=actuator)
+        self.assertTrue(result["ok"], result.get("error"))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["component_id"], "mt.marian")
+        activation = self._stages(result)["activation"]
+        self.assertEqual(activation["status"], "PASS")
+        self.assertEqual(activation["artifact_path"], target)
+        record = self.manager.get("mt.marian")
+        self.assertEqual(record.artifact_path, target)
+        self.assertEqual(record.checksum, sha256_file(target))
+        self.assertEqual(sha256_file(target), sha256_file(candidate))
+
+    def test_failing_activation_actuator_triggers_verified_rollback(self):
+        self._register_base()
+        candidate, manifest = self._candidate()
+
+        result = self.orchestrator.update_component(
+            "mt.marian", manifest, candidate,
+            activation_actuator=lambda context: False)
+
+        self.assertFalse(result["ok"])
+        stages = self._stages(result)
+        self.assertNotEqual(stages.get("activation", {}).get("status"), "PASS")
+        self.assertTrue(result["rollback"]["ok"], result["rollback"])
+        self.assertEqual(self.manager.get("mt.marian").version, "1.0.0")
+
+    def test_actuator_returning_missing_path_is_not_reported_pass(self):
+        self._register_base()
+        candidate, manifest = self._candidate()
+        missing = os.path.join(self._tmp.name, "not-there", "live.py")
+        result = self.orchestrator.update_component(
+            "mt.marian", manifest, candidate,
+            activation_actuator=lambda context: missing)
+        self.assertFalse(result["ok"])
+        self.assertNotEqual(
+            self._stages(result).get("activation", {}).get("status"), "PASS")
+        self.assertTrue(result["rollback"]["ok"], result["rollback"])
 
     def test_rollback_is_not_reported_pass_when_nothing_can_be_restored(self):
         # Активного артефакта нет: backup не содержит файлов, восстановить

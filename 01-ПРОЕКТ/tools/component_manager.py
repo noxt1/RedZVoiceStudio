@@ -146,6 +146,12 @@ class ComponentManager:
     def activate(self, component_id: str, version: str, build_id: str,
                 artifact_path: str, checksum: str,
                 previous: dict[str, Any] | None = None) -> ComponentRecord:
+        """Записывает активную версию в реестр.
+
+        Метод не копирует и не перемещает файлы: ``artifact_path`` должен
+        уже существовать. За файловую часть активации отвечает вызывающий
+        код (в оркестраторе — ``activation_actuator``).
+        """
         with self._lock:
             record = self._require(component_id)
             if previous is None:

@@ -181,6 +181,22 @@ class ComponentManagerTests(unittest.TestCase):
              record.previous_checksum),
             ("0.9.0", "C:/v09", "c09"))
 
+    def test_activate_only_updates_registry_metadata(self):
+        source = os.path.join(self._tmp.name, "v1", "plugin.py")
+        os.makedirs(os.path.dirname(source))
+        with open(source, "wb") as fh:
+            fh.write(b"v1")
+        self.manager.register(self._manifest(), artifact_path=source)
+        target = os.path.join(self._tmp.name, "v2", "plugin.py")
+        os.makedirs(os.path.dirname(target))
+        with open(target, "wb") as fh:
+            fh.write(b"v2")
+        record = self.manager.activate("mt.marian", "2.0.0", "b2", target, "c2")
+        self.assertEqual(record.artifact_path, target)
+        for path, payload in ((source, b"v1"), (target, b"v2")):
+            with open(path, "rb") as fh:
+                self.assertEqual(fh.read(), payload)
+
     def test_activate_and_restore_previous_edge_cases(self):
         self.manager.register(self._manifest(component_id="fresh.comp"))
         with self.assertRaises(RuntimeError):

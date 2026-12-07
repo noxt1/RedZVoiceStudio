@@ -47,6 +47,7 @@ class UpdateOrchestrator:
         integration_check: Callable[[dict[str, Any]], Any] | None = None,
         control_operation: Callable[[dict[str, Any]], Any] | None = None,
         transaction_root: str | None = None,
+        activation_actuator: Callable[[dict[str, Any]], Any] | None = None,
     ) -> dict[str, Any]:
         if isinstance(candidate_manifest, dict):
             candidate_manifest = ComponentManifest.from_dict(candidate_manifest)
@@ -121,16 +122,47 @@ class UpdateOrchestrator:
             # 6. Перезапуск процесса (в реальной системе здесь останавливается worker)
             tx.add_stage("process_restart", "PASS", detail="required process restart recorded")
 
-            # 7. Активация
+            # 7. Активация. ComponentManager.activate меняет только реестр;
+            # файлы на диск кладёт actuator, если он передан. Без actuator
+            # стадия честно помечается METADATA_ONLY, а не PASS.
+            activation_path = staged_path
+            activation_checksum = actual_sha or candidate_manifest.artifact_sha256
+            if activation_actuator is not None:
+                outcome = activation_actuator({
+                    "component_id": component_id,
+                    "artifact_path": staged_path,
+                    "manifest": candidate_manifest.to_dict(),
+                    "before": tx.before,
+                })
+                if outcome is False:
+                    raise RuntimeError("activation actuator reported failure")
+                if isinstance(outcome, dict):
+                    activation_path = str(
+                        outcome.get("artifact_path") or activation_path)
+                    if outcome.get("checksum"):
+                        activation_checksum = str(outcome["checksum"])
+                elif isinstance(outcome, str) and outcome:
+                    activation_path = outcome
+                if not os.path.exists(activation_path):
+                    raise RuntimeError(
+                        f"activation actuator left no artifact at {activation_path}")
+                if os.path.isfile(activation_path):
+                    activation_checksum = sha256_file(activation_path)
             self.manager.activate(
                 component_id,
                 version=candidate_manifest.version,
                 build_id=candidate_manifest.build_id,
-                artifact_path=staged_path,
-                checksum=actual_sha or candidate_manifest.artifact_sha256,
+                artifact_path=activation_path,
+                checksum=activation_checksum,
                 previous=tx.before,
             )
-            tx.add_stage("activation", "PASS")
+            if activation_actuator is not None:
+                tx.add_stage("activation", "PASS",
+                             detail="file swap applied by actuator",
+                             artifact_path=activation_path)
+            else:
+                tx.add_stage("activation", "METADATA_ONLY",
+                             detail="registry metadata only; no files were swapped")
 
             # 8. Integration health
             if integration_check is not None:
