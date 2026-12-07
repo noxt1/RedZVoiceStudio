@@ -46,6 +46,12 @@ import os
 # qtapp/licensing.py) и voice_lang.py (studio_core -> tool_path).
 APP_TOOL_FILES = (
     "audio_post.py",
+    "component_compatibility.py",
+    "component_contracts.py",
+    "component_health.py",
+    "component_manager.py",
+    "component_orchestrator.py",
+    "component_rollback.py",
     "diagnostics_core.py",
     "glossary.py",
     "live_translate.py",
@@ -54,6 +60,7 @@ APP_TOOL_FILES = (
     "prosody.py",
     "release_policy.py",
     "tts_backends.py",
+    "update_journal.py",
     "voice_lang.py",
     "voice_post.py",
     "voice_tone.py",

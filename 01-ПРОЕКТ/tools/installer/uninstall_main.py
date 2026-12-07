@@ -21,6 +21,7 @@ if HERE not in sys.path:
 
 import detection  # noqa: E402
 import install as install_service  # noqa: E402
+from update_lock import UpdateLock  # noqa: E402
 
 
 def _target(args) -> str:
@@ -54,9 +55,10 @@ def run(args) -> int:
                "error": f"нет установки Auraloom: {target}"})
         return 2
     try:
-        result = install_service.uninstall(
-            target, purge_user_data=bool(args.purge_data),
-            progress=None if args.silent else _report)
+        with UpdateLock():
+            result = install_service.uninstall(
+                target, purge_user_data=bool(args.purge_data),
+                progress=None if args.silent else _report)
     except Exception as exc:  # noqa: BLE001
         _emit({"ok": False, "error": f"{type(exc).__name__}: {exc}"})
         return 1
@@ -110,8 +112,9 @@ def gui(args) -> int:
         app.processEvents()
 
     try:
-        result = install_service.uninstall(
-            target, purge_user_data=purge.isChecked(), progress=report)
+        with UpdateLock():
+            result = install_service.uninstall(
+                target, purge_user_data=purge.isChecked(), progress=report)
     except Exception as exc:  # noqa: BLE001
         progress.close()
         QMessageBox.critical(None, "Удаление не завершено",

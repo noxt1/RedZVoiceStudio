@@ -143,6 +143,16 @@ class Wizard(QMainWindow):
             self.close()
 
     # ---------- элементы управления ----------
+    def closeEvent(self, event) -> None:
+        """Не убивать установку на середине: просить кооперативную отмену."""
+        page = self.pages.get("progress") if hasattr(self, "pages") else None
+        if (page is not None and page.busy()
+                and (self.action or "") != "uninstall"):
+            page.request_cancel()
+            event.ignore()
+            return
+        super().closeEvent(event)
+
     def set_buttons(self, *, back: bool = True, next_text: str = "Далее",
                     cancel: bool = True, next_visible: bool = True) -> None:
         self.back_btn.setVisible(back)

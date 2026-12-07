@@ -8,6 +8,8 @@ from PySide6.QtWidgets import QLabel, QPlainTextEdit, QProgressBar
 
 import cli
 import install as install_service
+import lifecycle_adapter
+from update_lock import UpdateLock
 from .base import Page
 
 
@@ -19,23 +21,30 @@ class _Worker(QObject):
     def __init__(self, wizard):
         super().__init__()
         self.wizard = wizard
+        self.cancel = lifecycle_adapter.CancelToken()
 
     def run(self) -> None:
         w = self.wizard
         try:
             report = lambda percent, stage: self.progress.emit(percent, stage)
-            if w.action == "uninstall":
-                result = install_service.uninstall(
-                    w.target or (w.installation.path if w.installation else ""),
-                    purge_user_data=w.purge_data, progress=report)
-            else:
-                options = w.pages["options"]
-                result = install_service.install(
-                    w.package_dir, w.target, update=(w.action == "update"),
-                    progress=report,
-                    shortcuts_desktop=options.cb_desktop.isChecked(),
-                    shortcuts_menu=options.cb_menu.isChecked(),
-                    uninstaller_source=cli.uninstaller_source())
+            # Один установщик/обновление на пользователя: второй процесс
+            # ждёт или получает LockBusy, а не меняет те же файлы.
+            with UpdateLock():
+                if w.action == "uninstall":
+                    result = install_service.uninstall(
+                        w.target or (w.installation.path if w.installation else ""),
+                        purge_user_data=w.purge_data, progress=report)
+                else:
+                    options = w.pages["options"]
+                    result = install_service.install(
+                        w.package_dir, w.target,
+                        update=(w.action in ("update", "reinstall")),
+                        action=w.action or "install",
+                        progress=report,
+                        shortcuts_desktop=options.cb_desktop.isChecked(),
+                        shortcuts_menu=options.cb_menu.isChecked(),
+                        uninstaller_source=cli.uninstaller_source(),
+                        cancel_token=self.cancel)
             self.done.emit(result)
         except Exception as exc:  # noqa: BLE001
             self.failed.emit(f"{type(exc).__name__}: {exc}\n\n"
@@ -81,6 +90,16 @@ class ProgressPage(Page):
         self._worker.done.connect(self._on_done)
         self._worker.failed.connect(self._on_failed)
         self._thread.start()
+
+    def busy(self) -> bool:
+        return self._thread is not None and self._thread.isRunning()
+
+    def request_cancel(self) -> None:
+        """Кооперативная отмена: worker сам завершит транзакцию."""
+        worker = self._worker
+        if worker is not None:
+            worker.cancel.request()
+            self.state.setText("Отмена…")
 
     def _on_progress(self, percent: int, stage: str) -> None:
         self.bar.setValue(max(0, min(100, int(percent))))

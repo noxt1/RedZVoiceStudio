@@ -243,38 +243,171 @@ def _close_running(target: str) -> None:
         pass
 
 
-def _backup(target: str, version: str) -> str:
-    """Сделать резервную копию app/ перед заменой.
+def _apply_files(target: str, manifest: dict, staging: str, exe_sha: str,
+                 report, *, shortcuts_enabled: bool = True,
+                 shortcuts_desktop: bool | None = None,
+                 shortcuts_menu: bool | None = None,
+                 uninstaller_source: str = "") -> tuple[str, list]:
+    """Переместить распакованные app/engine в установку и завершить учёт."""
+    report(88, "применение файлов")
+    app_dst = os.path.join(target, "app")
+    _rm(app_dst)
+    os.replace(os.path.join(staging, "app"), app_dst)
+    if os.path.isdir(os.path.join(staging, "engine")):
+        engine_dst = os.path.join(target, "engine")
+        _rm(engine_dst)
+        os.replace(os.path.join(staging, "engine"), engine_dst)
+    sig = str(manifest["engine"].get("sig", ""))
+    if sig:
+        os.makedirs(os.path.join(target, "engine"), exist_ok=True)
+        with open(os.path.join(target, "engine", ENGINE_SIG), "w",
+                  encoding="utf-8") as fh:
+            fh.write(sig)
+    report(90, "деинсталлятор")
+    installed_uninstaller = _install_uninstaller(target, uninstaller_source)
+    report(93, "ярлыки")
+    made_shortcuts = []
+    if shortcuts_enabled:
+        desktop = True if shortcuts_desktop is None else bool(
+            shortcuts_desktop)
+        menu = True if shortcuts_menu is None else bool(shortcuts_menu)
+        if desktop or menu:
+            made_shortcuts = shortcuts.create(
+                os.path.join(app_dst, "Auraloom.exe"),
+                desktop=desktop, start_menu=menu)
+    write_install_info(target, manifest, exe_sha, installed_uninstaller)
+    return installed_uninstaller, made_shortcuts
 
-    Если приложение уже отсутствует (оборванная установка), а в `.backup`
-    лежит целая копия — она сохраняется. Иначе повторная попытка затёрла
-    бы единственный откат пустым каталогом.
+
+def _snapshot_install_info(target: str) -> bytes | None:
+    try:
+        with open(os.path.join(target, INSTALL_INFO), "rb") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def _restore_install_info(target: str, data: bytes | None) -> None:
+    path = os.path.join(target, INSTALL_INFO)
+    try:
+        if data is None:
+            _rm(path)
+        else:
+            with open(path, "wb") as fh:
+                fh.write(data)
+    except OSError:
+        pass
+
+
+def _install_update(target: str, manifest: dict, staging: str,
+                    exe_sha: str, report, *, update: bool,
+                    action: str = "", wanted_sha: str = "",
+                    shortcuts_enabled: bool = True,
+                    shortcuts_desktop: bool | None = None,
+                    shortcuts_menu: bool | None = None,
+                    uninstaller_source: str = "",
+                    cancel_token=None) -> dict:
+    """Обновление через Component Lifecycle.
+
+    Политика (backup, активация, health, rollback, commit) принадлежит ядру;
+    ``install.py`` остаётся актуатором файлов: распаковка уже выполнена, а
+    замена каталогов и учёт записи делаются в ``activate``.
     """
-    backup = os.path.join(target, ".backup")
-    app = os.path.join(target, "app")
-    if not os.path.isdir(app) and os.path.isdir(os.path.join(backup, "app")):
-        return backup
-    _rm(backup)
-    os.makedirs(backup)
-    if os.path.isdir(app):
-        shutil.copytree(app, os.path.join(backup, "app"))
-    info = os.path.join(target, INSTALL_INFO)
-    if os.path.isfile(info):
-        shutil.copy2(info, os.path.join(backup, INSTALL_INFO))
-    with open(os.path.join(backup, "version.txt"), "w", encoding="utf-8") as fh:
-        fh.write(version or "")
-    return backup
+    from lifecycle_adapter import (CancelToken, LifecycleAdapter,
+                                   UpdateCancelled)
+    adapter = LifecycleAdapter.for_installer(
+        progress=report, cancel=cancel_token or CancelToken(),
+        action=action or ("update" if update else "install"))
+    app_dst = os.path.join(target, "app")
+    installed_exe = os.path.join(app_dst, "Auraloom.exe")
+    info = detection.read_install(target)
+    adapter.recover_interrupted(target)
+    adapter.ensure_base_component(
+        target, info.version if info is not None else "0.0.0")
+    candidate = adapter.candidate_manifest(manifest, exe_sha)
+    engine_previous = os.path.join(target, ".engine.previous")
+    state: dict = {"shortcuts": [], "uninstaller": ""}
 
+    def activate(_context):
+        # SHA проверяется до замены файлов: при ошибке ядро откатит app/.
+        staged_exe = os.path.join(staging, "app", "Auraloom.exe")
+        staged_sha = (payload_mod.sha256_file(staged_exe)
+                      if os.path.isfile(staged_exe) else "")
+        if not staged_sha or staged_sha != exe_sha or \
+                (wanted_sha and staged_sha != wanted_sha):
+            raise InstallError(
+                "Auraloom.exe в пакете не совпадает с манифестом")
+        report(88, "применение файлов")
+        _rm(app_dst)
+        os.replace(os.path.join(staging, "app"), app_dst)
+        if os.path.isdir(os.path.join(staging, "engine")):
+            _rm(engine_previous)
+            engine_dst = os.path.join(target, "engine")
+            if os.path.isdir(engine_dst):
+                os.replace(engine_dst, engine_previous)
+            os.replace(os.path.join(staging, "engine"), engine_dst)
+        sig = str(manifest["engine"].get("sig", ""))
+        if sig:
+            os.makedirs(os.path.join(target, "engine"), exist_ok=True)
+            with open(os.path.join(target, "engine", ENGINE_SIG), "w",
+                      encoding="utf-8") as fh:
+                fh.write(sig)
+        report(90, "деинсталлятор")
+        state["uninstaller"] = _install_uninstaller(target,
+                                                    uninstaller_source)
+        report(93, "ярлыки")
+        if shortcuts_enabled:
+            desktop = True if shortcuts_desktop is None else bool(
+                shortcuts_desktop)
+            menu = True if shortcuts_menu is None else bool(shortcuts_menu)
+            if desktop or menu:
+                state["shortcuts"] = shortcuts.create(
+                    os.path.join(app_dst, "Auraloom.exe"),
+                    desktop=desktop, start_menu=menu)
+        write_install_info(target, manifest, exe_sha,
+                           state["uninstaller"])
+        return {"artifact_path": app_dst, "checksum": exe_sha}
 
-def _restore(target: str, backup: str) -> None:
-    app = os.path.join(target, "app")
-    saved = os.path.join(backup, "app")
-    if os.path.isdir(saved):
-        _rm(app)
-        shutil.copytree(saved, app)
-    info = os.path.join(backup, INSTALL_INFO)
-    if os.path.isfile(info):
-        shutil.copy2(info, os.path.join(target, INSTALL_INFO))
+    def integration(_context):
+        return (os.path.isfile(installed_exe)
+                and payload_mod.sha256_file(installed_exe) == exe_sha)
+
+    def control(_context):
+        return os.path.isfile(os.path.join(target, "engine", "python",
+                                           "python.exe"))
+
+    meta = {
+        "version": manifest["version"],
+        "exe": installed_exe,
+        "action": action or ("update" if update else "install"),
+    }
+    snapshot = _snapshot_install_info(target)
+    succeeded = False
+    try:
+        result = adapter.run(
+            candidate_manifest=candidate,
+            artifact_source=os.path.join(staging, "app", "Auraloom.exe"),
+            activation=activate,
+            integration_check=integration,
+            control_operation=control,
+            context={"target": target},
+            result_meta=meta)
+        succeeded = True
+    except UpdateCancelled:
+        _restore_install_info(target, snapshot)
+        raise
+    except Exception:
+        _restore_install_info(target, snapshot)
+        raise
+    finally:
+        if not succeeded and os.path.isdir(engine_previous):
+            # Откат ядра покрывает app/; движок возвращаем сами.
+            _rm(os.path.join(target, "engine"))
+            os.replace(engine_previous, os.path.join(target, "engine"))
+    _rm(engine_previous)
+    result["shortcuts"] = state["shortcuts"]
+    result["uninstall"] = state["uninstaller"]
+    return result
 
 
 def install(package_dir: str, target: str, *, update: bool = False,
@@ -282,11 +415,16 @@ def install(package_dir: str, target: str, *, update: bool = False,
             exe_sha_expected: str = "", shortcuts_enabled: bool = True,
             shortcuts_desktop: bool | None = None,
             shortcuts_menu: bool | None = None,
-            uninstaller_source: str = "") -> dict:
+            uninstaller_source: str = "", cancel_token=None,
+            action: str = "") -> dict:
     """Установить/обновить. Возвращает {'version', 'exe', 'action'}.
 
     `progress` вызывается только как `progress(percent: int, stage: str)`,
     без позиционных вариантов с одним аргументом.
+
+    Обновление существующей установки идёт через Component Lifecycle
+    (`lifecycle_adapter`): ядро владеет backup/rollback/commit, этот модуль
+    распаковывает пакет и выполняет файловую активацию.
     """
     report = progress or (lambda percent, stage: None)
     target = os.path.abspath(target)
@@ -314,14 +452,13 @@ def install(package_dir: str, target: str, *, update: bool = False,
     _close_running(target)
 
     staging = os.path.join(target, ".staging")
-    backup = ""
     try:
         _rm(staging)
         os.makedirs(staging, exist_ok=True)
 
-        report(14, "резервная копия")
         if update:
-            backup = _backup(target, manifest["version"])
+            # Метка транзакции: сам backup делает ядро перед активацией.
+            report(14, "резервная копия")
 
         app_zip = _find_payload_zip(package_dir, payload_mod.APP_ZIP)
         report(20, "распаковка приложения")
@@ -351,40 +488,29 @@ def install(package_dir: str, target: str, *, update: bool = False,
             raise InstallError("в пакете нет app/Auraloom.exe")
         exe_sha = payload_mod.sha256_file(new_exe)
         wanted = exe_sha_expected or manifest["app"].get("exe_sha256", "")
+
+        if update:
+            return _install_update(
+                target, manifest, staging, exe_sha, report, update=update,
+                action=action, wanted_sha=wanted,
+                shortcuts_enabled=shortcuts_enabled,
+                shortcuts_desktop=shortcuts_desktop,
+                shortcuts_menu=shortcuts_menu,
+                uninstaller_source=uninstaller_source,
+                cancel_token=cancel_token)
+
         if wanted and exe_sha != wanted:
             raise InstallError(
                 "Auraloom.exe в пакете не совпадает с манифестом")
 
-        report(88, "применение файлов")
-        app_dst = os.path.join(target, "app")
-        _rm(app_dst)
-        os.replace(os.path.join(staging, "app"), app_dst)
-        if os.path.isdir(os.path.join(staging, "engine")):
-            engine_dst = os.path.join(target, "engine")
-            _rm(engine_dst)
-            os.replace(os.path.join(staging, "engine"), engine_dst)
-        if sig:
-            with open(os.path.join(target, "engine", ENGINE_SIG), "w",
-                      encoding="utf-8") as fh:
-                fh.write(sig)
+        installed_uninstaller, made_shortcuts = _apply_files(
+            target, manifest, staging, exe_sha, report,
+            shortcuts_enabled=shortcuts_enabled,
+            shortcuts_desktop=shortcuts_desktop,
+            shortcuts_menu=shortcuts_menu,
+            uninstaller_source=uninstaller_source)
 
-        report(90, "деинсталлятор")
-        installed_uninstaller = _install_uninstaller(target,
-                                                     uninstaller_source)
-
-        report(93, "ярлыки")
-        made_shortcuts = []
-        if shortcuts_enabled:
-            desktop = (True if shortcuts_desktop is None
-                       else bool(shortcuts_desktop))
-            menu = (True if shortcuts_menu is None else bool(shortcuts_menu))
-            if desktop or menu:
-                made_shortcuts = shortcuts.create(
-                    os.path.join(app_dst, "Auraloom.exe"),
-                    desktop=desktop, start_menu=menu)
-        write_install_info(target, manifest, exe_sha, installed_uninstaller)
-
-        installed_exe = os.path.join(app_dst, "Auraloom.exe")
+        installed_exe = os.path.join(target, "app", "Auraloom.exe")
         if not os.path.isfile(installed_exe) or \
                 payload_mod.sha256_file(installed_exe) != exe_sha:
             raise InstallError("после установки EXE не совпадает")
@@ -393,13 +519,9 @@ def install(package_dir: str, target: str, *, update: bool = False,
             raise InstallError("после установки нет engine/python")
         report(100, "завершение")
         return {"version": manifest["version"], "exe": installed_exe,
-                "action": "update" if update else "install",
+                "action": action or ("update" if update else "install"),
                 "uninstall": installed_uninstaller,
                 "shortcuts": made_shortcuts}
-    except Exception:
-        if backup:
-            _restore(target, backup)
-        raise
     finally:
         _rm(staging)
 
@@ -414,7 +536,8 @@ def uninstall(target: str, *, purge_user_data: bool = False,
     _close_running(target)
     report(30, "удаление файлов приложения")
     for attempt in range(3):
-        for name in ("app", "engine", ".backup", ".staging"):
+        for name in ("app", "engine", ".backup", ".staging",
+                     ".engine.previous"):
             _rm(os.path.join(target, name))
         left = any(os.path.isdir(os.path.join(target, name))
                    for name in ("app", "engine"))

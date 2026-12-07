@@ -16,6 +16,7 @@ import sys
 import detection
 import install as install_service
 import payload
+from update_lock import UpdateLock
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -85,16 +86,18 @@ def run(args) -> int:
         return 0
     target = os.path.abspath(args.target or detection.default_target())
     try:
-        if args.uninstall:
-            result = install_service.uninstall(
-                target, purge_user_data=args.purge_data)
-        else:
-            existing = detection.detect(target)
-            update = bool(args.update or existing)
-            result = install_service.install(
-                folder, target, update=update,
-                shortcuts_enabled=not args.no_shortcuts,
-                uninstaller_source=uninstaller_source())
+        with UpdateLock():
+            if args.uninstall:
+                result = install_service.uninstall(
+                    target, purge_user_data=args.purge_data)
+            else:
+                existing = detection.detect(target)
+                update = bool(args.update or existing)
+                result = install_service.install(
+                    folder, target, update=update,
+                    action="update" if update else "install",
+                    shortcuts_enabled=not args.no_shortcuts,
+                    uninstaller_source=uninstaller_source())
     except Exception as exc:  # noqa: BLE001
         print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"},
                          ensure_ascii=False))
