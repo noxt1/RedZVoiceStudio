@@ -244,18 +244,21 @@ class LiveTranslator:
                 except Exception:
                     pass
 
-    def _send(self, msg: dict) -> None:
+    def _send(self, msg: dict) -> bool:
+        """Отправить команду движку. True — строка записана целиком."""
         if not self.proc or not self.proc.stdin:
-            return
+            return False
         try:
             with self._lock:
                 self.proc.stdin.write(json.dumps(msg, ensure_ascii=False) + "\n")
                 self.proc.stdin.flush()
+            return True
         except Exception as exc:  # noqa: BLE001
             # Молча глотать нельзя: раньше ошибка записи (большой кадр
             # собеседника) терялась и фраза просто исчезала.
             self.last_send_error = str(exc)
             self._diag_log(f"[gui] ошибка отправки {msg.get('cmd')}: {exc}")
+            return False
 
     # ---------- приём ответов ----------
     def poll(self) -> None:
@@ -578,7 +581,11 @@ class LiveTranslator:
                 msg["op_id"] = str(op_id)
             if capture:
                 msg["capture"] = dict(capture)
-            self._send(msg)
+            if not self._send(msg):
+                # Фраза не ушла: нельзя оставлять busy=True и ждать done,
+                # которого не будет, и врать вызывающему про успех.
+                self.busy = False
+                return False
         return True
 
     def stop(self) -> None:
@@ -607,9 +614,13 @@ class LiveTranslator:
             # процесс.
             for cmd in ({"cmd": "unload"}, {"cmd": "quit"}):
                 try:
-                    if proc.stdin:
-                        proc.stdin.write(json.dumps(cmd, ensure_ascii=False) + "\n")
-                        proc.stdin.flush()
+                    # Тот же замок, что у _send: иначе строки двух потоков
+                    # перемешаются в stdin и движок получит битый JSON.
+                    with self._lock:
+                        if proc.stdin:
+                            proc.stdin.write(
+                                json.dumps(cmd, ensure_ascii=False) + "\n")
+                            proc.stdin.flush()
                 except Exception:
                     pass
             try:
