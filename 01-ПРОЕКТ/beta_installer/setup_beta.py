@@ -83,7 +83,12 @@ def copy_tree(src: str, dst: str, label: str) -> int:
             s = os.path.join(root, name)
             d = os.path.join(out, name)
             try:
-                if os.path.exists(d) and os.path.getsize(d) == os.path.getsize(s):
+                # Пропускать файл можно только если он не старше источника:
+                # совпадения одного размера недостаточно — обновлённый файл
+                # того же размера раньше молча оставался старым.
+                if (os.path.exists(d)
+                        and os.path.getsize(d) == os.path.getsize(s)
+                        and os.path.getmtime(d) >= os.path.getmtime(s)):
                     total += 1
                     continue
                 shutil.copyfile(s, d)
