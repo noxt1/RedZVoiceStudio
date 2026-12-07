@@ -7,8 +7,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -180,6 +182,55 @@ class RollbackManagerTests(unittest.TestCase):
                 (record_b.version, record_b.artifact_path, record_b.checksum,
                  record_b.state), expected_b)
             self.assertEqual(manager.get("comp.a").version, "1.0.0")
+
+    def test_restore_copies_backup_tree_over_modified_artifact(self):
+        artifact = self._artifact("v1", {
+            "plugin.py": b"v1",
+            "data/weights.bin": b"\x00\x01\x02",
+        })
+        self._register("comp.a", "1.0.0", artifact, "sha-v1")
+        backup = self.rollback.backup_active(
+            "comp.a", os.path.join(self._tmp.name, "backup-a"))
+        # Неудачное обновление уже перезаписало активный артефакт.
+        self._write(artifact, "plugin.py", b"v2-broken")
+        os.remove(os.path.join(artifact, "data", "weights.bin"))
+        self._write(artifact, "extra.txt", b"leftover")
+        restored = self.rollback.restore("comp.a", backup=backup)
+        self.assertEqual(self._tree(artifact), {
+            "plugin.py": b"v1",
+            "data/weights.bin": b"\x00\x01\x02",
+        })
+        verification = restored.metadata.get("restore_verification", {})
+        self.assertTrue(verification.get("ok"), verification)
+        self.assertEqual(verification.get("method"), "tree")
+
+    def test_restore_verifies_sha256_of_file_artifact(self):
+        payload = b"v1-bytes"
+        artifact = self._write(self._tmp.name, "artifact/live.py", payload)
+        digest = hashlib.sha256(payload).hexdigest()
+        self._register("comp.file", "1.0.0", artifact, digest)
+        backup = self.rollback.backup_active(
+            "comp.file", os.path.join(self._tmp.name, "backup-file"))
+        with open(artifact, "wb") as fh:
+            fh.write(b"broken")
+        restored = self.rollback.restore("comp.file", backup=backup)
+        with open(artifact, "rb") as fh:
+            self.assertEqual(fh.read(), payload)
+        verification = restored.metadata["restore_verification"]
+        self.assertEqual(verification["method"], "sha256")
+        self.assertEqual(verification["sha256"], digest)
+
+    def test_restore_fails_when_backup_artifact_is_gone(self):
+        artifact = self._artifact("v1", {"a.txt": b"v1"})
+        self._register("comp.a", "1.0.0", artifact, "sha-v1")
+        backup = self.rollback.backup_active(
+            "comp.a", os.path.join(self._tmp.name, "backup-a"))
+        shutil.rmtree(backup["backup_artifact_path"])
+        with self.assertRaises(RuntimeError) as ctx:
+            self.rollback.restore("comp.a", backup=backup)
+        self.assertIn("backup", str(ctx.exception))
+        self.assertNotEqual(self.manager.get("comp.a").state,
+                            ComponentStatus.RESTORED.value)
 
     def test_restore_requires_backup_source(self):
         self._register("comp.a", "1.0.0", "", "sha")

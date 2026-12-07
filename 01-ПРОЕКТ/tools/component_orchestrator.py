@@ -18,7 +18,7 @@ from component_contracts import (
 )
 from component_health import ComponentHealthMonitor, HealthResult
 from component_manager import ComponentManager
-from component_rollback import RollbackManager
+from component_rollback import RollbackManager, is_sha256
 
 
 class UpdateOrchestrator:
@@ -179,10 +179,29 @@ class UpdateOrchestrator:
             self.manager.set_state(component_id, ComponentStatus.ROLLING_BACK.value)
             tx.add_stage("rollback", "STARTED")
             try:
-                self.rollback.restore(component_id, backup_dir=backup_dir) if backup_dir else self.rollback.restore(component_id)
+                record = (self.rollback.restore(component_id, backup_dir=backup_dir)
+                          if backup_dir else self.rollback.restore(component_id))
+                verification = dict(
+                    (record.metadata or {}).get("restore_verification") or {})
+                if not verification.get("ok"):
+                    raise RuntimeError(
+                        "rollback verification failed: "
+                        + str(verification.get("reason") or "not verified"))
+                expected = str((tx.before or {}).get("checksum") or "")
+                actual = str(verification.get("sha256") or "")
+                if (is_sha256(expected)
+                        and verification.get("method") == "sha256"
+                        and actual.lower() != expected.lower()):
+                    raise RuntimeError(
+                        f"rollback sha256 mismatch: {actual} != {expected}")
                 self.manager.set_state(component_id, ComponentStatus.RESTORED.value)
-                tx.rollback = {"ok": True, "detail": "previous version restored"}
-                tx.add_stage("rollback", "PASS")
+                tx.rollback = {
+                    "ok": True,
+                    "detail": "previous version restored",
+                    "verification": verification,
+                }
+                tx.add_stage("rollback", "PASS",
+                             detail=tx.rollback["detail"], sha256=actual)
             except Exception as rb_exc:  # noqa: BLE001
                 self.manager.mark_failed(component_id, {
                     "stage": "rollback",
