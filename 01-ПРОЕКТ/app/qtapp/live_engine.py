@@ -59,6 +59,11 @@ PING_INTERVAL = 5.0
 PING_TIMEOUT = 20.0
 OP_STALL_SECONDS = 180.0
 LOAD_STALL_SECONDS = 900.0
+# Опрос очереди событий движка. В простое хватает 100 мс, но пока идёт
+# операция, каждый чанк TTS ждёт таймера: при 100 мс это до 100 мс на
+# событие — заметно, когда цель по задержке первого звука < 1 с.
+POLL_IDLE_MS = 100
+POLL_BUSY_MS = 15
 _LOAD_CMDS = ("load", "models_load")
 _LONG_CMDS = _LOAD_CMDS + ("translate", "speak", "incoming_speak",
                            "peer", "model_download", "pack_install")
@@ -348,7 +353,7 @@ class LiveEngine(QObject):
 
         # --- Qt-таймеры ---
         self._poll_timer = QTimer(self)
-        self._poll_timer.setInterval(100)
+        self._poll_timer.setInterval(POLL_IDLE_MS)
         self._poll_timer.timeout.connect(self._poll)
 
         self._hold_timer = QTimer(self)
@@ -3556,6 +3561,19 @@ class LiveEngine(QObject):
                 pass
             self._ping_engine()
             self._monitor_engine()
+        self._retune_poll()
+
+    def _retune_poll(self) -> None:
+        """Чаще опрашивать движок, пока идёт операция.
+
+        Чанк TTS, пришедший в очередь, иначе ждёт тика таймера до 100 мс:
+        это прямая добавка к задержке первого звука. В простое остаётся
+        100 мс, чтобы не будить GUI впустую.
+        """
+        busy = bool(self._busy or self._active_cmd or self._hold_wait_play)
+        want = POLL_BUSY_MS if busy else POLL_IDLE_MS
+        if self._poll_timer.interval() != want:
+            self._poll_timer.setInterval(want)
 
     def _ping_engine(self) -> None:
         """Проверить основной IPC-цикл запросом ping (ответ — pong).
