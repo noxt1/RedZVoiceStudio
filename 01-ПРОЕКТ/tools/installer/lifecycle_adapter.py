@@ -38,6 +38,9 @@ COMPONENT_ID = "platform.application"
 
 # Модули, без которых адаптер (и MT.Marian-путь) не работает. Список
 # сверяется с packaging_rules.APP_TOOL_FILES в тестах.
+# component_runtime.py нужен для обновления Engine Runtime через
+# оркестратор; packaging_rules.py он импортирует для набора файлов движка
+# (ENGINE_REQUIRED/iter_engine_files), поэтому оба обязаны ехать в Setup.
 REQUIRED_LIFECYCLE_MODULES = (
     "component_compatibility.py",
     "component_contracts.py",
@@ -45,6 +48,8 @@ REQUIRED_LIFECYCLE_MODULES = (
     "component_manager.py",
     "component_orchestrator.py",
     "component_rollback.py",
+    "component_runtime.py",
+    "packaging_rules.py",
     "update_journal.py",
 )
 
@@ -86,8 +91,17 @@ def stage_percent(name: str) -> int | None:
     name = str(name or "")
     if name in STAGE_PERCENT:
         return STAGE_PERCENT[name]
-    if name.startswith("health:"):
+    if name.startswith("health"):
         return _HEALTH_MIN
+    # Стадии Engine Runtime (component_runtime.RuntimeUpdater).
+    if name in ("discover", "identify_current"):
+        return STAGE_PERCENT["plan"]
+    if name == "verify_manifest":
+        return STAGE_PERCENT["integrity"]
+    if name.startswith("prepare"):
+        return STAGE_PERCENT["process_restart"]
+    if name.startswith("activate"):
+        return STAGE_PERCENT["activation"]
     return None
 
 
@@ -381,7 +395,10 @@ class LifecycleAdapter:
                 orchestrator.update_component).parameters
         except (TypeError, ValueError):
             params = {}
-        if "progress" in params:
+        if "progress_cb" in params:
+            kwargs["progress_cb"] = self._on_stage
+        elif "progress" in params:
+            # Совместимость со старым именем параметра.
             kwargs["progress"] = self._on_stage
         if "cancel_token" in params:
             kwargs["cancel_token"] = self.cancel

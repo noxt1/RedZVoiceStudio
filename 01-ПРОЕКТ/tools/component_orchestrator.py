@@ -21,17 +21,26 @@ from component_manager import ComponentManager
 from component_rollback import RollbackManager, is_sha256
 
 
+class UpdateCancelled(RuntimeError):
+    """Операция отменена вызывающим кодом до необратимой стадии."""
+
+
 class UpdateOrchestrator:
     def __init__(self, manager: ComponentManager | None = None,
                  compatibility: CompatibilityValidator | None = None,
                  health: ComponentHealthMonitor | None = None,
                  rollback: RollbackManager | None = None,
-                 journal: Any = None) -> None:
+                 journal: Any = None,
+                 runtime_adapter: Any = None) -> None:
         self.manager = manager or ComponentManager()
         self.compatibility = compatibility or CompatibilityValidator()
         self.health = health or ComponentHealthMonitor()
         self.rollback = rollback or RollbackManager(self.manager)
         self.journal = journal
+        # Engine Runtime владеет собственной rename-транзакцией на диске.
+        # Адаптер (component_runtime.RuntimeComponentAdapter) вызывается
+        # только когда component_id совпадает, поэтому generic-путь не меняется.
+        self.runtime_adapter = runtime_adapter
 
     def update_component(
         self,
@@ -48,11 +57,24 @@ class UpdateOrchestrator:
         control_operation: Callable[[dict[str, Any]], Any] | None = None,
         transaction_root: str | None = None,
         activation_actuator: Callable[[dict[str, Any]], Any] | None = None,
+        progress_cb: Callable[..., Any] | None = None,
+        cancel_token: Any = None,
     ) -> dict[str, Any]:
-        if isinstance(candidate_manifest, dict):
-            candidate_manifest = ComponentManifest.from_dict(candidate_manifest)
         context = dict(context or {})
         context.setdefault("component_id", component_id)
+        adapter = self.runtime_adapter
+        if adapter is not None and component_id == getattr(
+                adapter, "component_id", None):
+            return self._update_runtime(
+                component_id, candidate_manifest, artifact_source,
+                context=context, health_checks=health_checks,
+                integration_check=integration_check,
+                control_operation=control_operation,
+                progress_cb=progress_cb, cancel_token=cancel_token)
+        if self._cancelled(cancel_token):
+            return self._cancelled_result(component_id, progress_cb)
+        if isinstance(candidate_manifest, dict):
+            candidate_manifest = ComponentManifest.from_dict(candidate_manifest)
         transaction_id = str(uuid.uuid4())
         tx = UpdateTransaction(
             transaction_id=transaction_id,
@@ -65,6 +87,8 @@ class UpdateOrchestrator:
 
         before_record = self.manager.get(component_id)
         backup_dir = None
+        staged_path = ""
+        changed = False
         try:
             # 1. Совместимость
             installed = {r.component_id: r for r in self.manager.list_components()}
@@ -72,6 +96,8 @@ class UpdateOrchestrator:
                 candidate_manifest, host_version, engine_version, python_version, installed)
             tx.add_stage("compatibility", "PASS" if compat.ok else "FAIL",
                          compat_ok=compat.ok, errors=compat.errors)
+            self._emit(progress_cb, "compatibility",
+                       "PASS" if compat.ok else "FAIL")
             if not compat.ok:
                 raise RuntimeError("compatibility failed: " + "; ".join(compat.errors))
 
@@ -94,6 +120,7 @@ class UpdateOrchestrator:
                 raise RuntimeError(
                     f"integrity failed: {actual_sha} != {candidate_manifest.artifact_sha256}")
             tx.add_stage("integrity", "PASS", sha256=actual_sha)
+            self._emit(progress_cb, "integrity", "PASS")
 
             # 4. Health checks компонента
             context["artifact_path"] = staged_path
@@ -103,6 +130,7 @@ class UpdateOrchestrator:
                     result = self.health.run_check(component_id, level, stage, check, context)
                     tx.add_stage(f"health:{stage}", result.status, detail=result.detail,
                                  elapsed_s=result.elapsed_s, level=level)
+                    self._emit(progress_cb, f"health:{stage}", result.status)
                     if result.status == "FAIL":
                         raise RuntimeError(f"health check failed: {stage}: {result.detail}")
             elif health_profile:
@@ -111,22 +139,27 @@ class UpdateOrchestrator:
                     tx.add_stage(f"health:{result.stage}", result.status,
                                  detail=result.detail, elapsed_s=result.elapsed_s,
                                  level=result.level)
+                    self._emit(progress_cb, f"health:{result.stage}", result.status)
                 summary = self.health.summarize(results)
                 if summary["failed"]:
                     raise RuntimeError("health profile failed: " + ", ".join(summary["failed_stages"]))
 
             # 5. Подготовка активации: component manager -> STAGED/VALIDATING
+            self._check_cancel(cancel_token, "registry state change")
             self.manager.set_state(component_id, ComponentStatus.STAGED.value)
+            changed = True
             self.manager.set_state(component_id, ComponentStatus.VALIDATING.value)
 
             # 6. Перезапуск процесса (в реальной системе здесь останавливается worker)
             tx.add_stage("process_restart", "PASS", detail="required process restart recorded")
+            self._emit(progress_cb, "process_restart", "PASS")
 
             # 7. Активация. ComponentManager.activate меняет только реестр;
             # файлы на диск кладёт actuator, если он передан. Без actuator
             # стадия честно помечается METADATA_ONLY, а не PASS.
             activation_path = staged_path
             activation_checksum = actual_sha or candidate_manifest.artifact_sha256
+            self._check_cancel(cancel_token, "activation")
             if activation_actuator is not None:
                 outcome = activation_actuator({
                     "component_id": component_id,
@@ -160,27 +193,34 @@ class UpdateOrchestrator:
                 tx.add_stage("activation", "PASS",
                              detail="file swap applied by actuator",
                              artifact_path=activation_path)
+                self._emit(progress_cb, "activation", "PASS")
             else:
                 tx.add_stage("activation", "METADATA_ONLY",
                              detail="registry metadata only; no files were swapped")
+                self._emit(progress_cb, "activation", "METADATA_ONLY")
 
             # 8. Integration health
             if integration_check is not None:
                 ok = self._call_check(integration_check, context)
                 tx.add_stage("integration", "PASS" if ok else "FAIL")
+                self._emit(progress_cb, "integration", "PASS" if ok else "FAIL")
                 if not ok:
                     raise RuntimeError("integration health check failed")
             else:
                 tx.add_stage("integration", "NOT_APPLICABLE")
+                self._emit(progress_cb, "integration", "NOT_APPLICABLE")
 
             # 9. Контрольная операция
             if control_operation is not None:
                 ok = self._call_check(control_operation, context)
                 tx.add_stage("control_operation", "PASS" if ok else "FAIL")
+                self._emit(progress_cb, "control_operation",
+                           "PASS" if ok else "FAIL")
                 if not ok:
                     raise RuntimeError("control operation failed")
             else:
                 tx.add_stage("control_operation", "NOT_APPLICABLE")
+                self._emit(progress_cb, "control_operation", "NOT_APPLICABLE")
 
             # 10. Commit
             self.manager.set_state(component_id, ComponentStatus.ACTIVE.value)
@@ -200,16 +240,38 @@ class UpdateOrchestrator:
                 "transaction": tx.to_dict(),
             }
         except Exception as exc:  # noqa: BLE001
-            tx.status = "FAILED"
+            cancelled = isinstance(exc, UpdateCancelled)
+            tx.status = "CANCELLED" if cancelled else "FAILED"
             tx.finished_at = time.time()
             tx.failure = {
                 "type": type(exc).__name__,
                 "message": str(exc),
             }
             tx.add_stage("failure", "FAIL", detail=str(exc))
+            self._emit_safe(progress_cb, "failure", "FAIL")
+            if cancelled and not changed:
+                # Отмена до первой мутации реестра/файлов: откатывать нечего,
+                # поэтому компонент не помечается FAILED.
+                self._discard_staged(component_id, candidate_manifest.version)
+                tx.add_stage("cancel", "CANCELLED",
+                             detail="cancelled before any change")
+                self._emit_safe(progress_cb, "cancel", "CANCELLED")
+                self._journal("cancelled", tx)
+                return {
+                    "ok": False,
+                    "transaction_id": transaction_id,
+                    "component_id": component_id,
+                    "status": tx.status,
+                    "cancelled": True,
+                    "error": str(exc),
+                    "rollback": {"ok": True,
+                                 "detail": "cancelled before any change"},
+                    "transaction": tx.to_dict(),
+                }
             # Rollback
             self.manager.set_state(component_id, ComponentStatus.ROLLING_BACK.value)
             tx.add_stage("rollback", "STARTED")
+            self._emit_safe(progress_cb, "rollback", "STARTED")
             try:
                 record = (self.rollback.restore(component_id, backup_dir=backup_dir)
                           if backup_dir else self.rollback.restore(component_id))
@@ -234,6 +296,7 @@ class UpdateOrchestrator:
                 }
                 tx.add_stage("rollback", "PASS",
                              detail=tx.rollback["detail"], sha256=actual)
+                self._emit_safe(progress_cb, "rollback", "PASS")
             except Exception as rb_exc:  # noqa: BLE001
                 self.manager.mark_failed(component_id, {
                     "stage": "rollback",
@@ -243,6 +306,7 @@ class UpdateOrchestrator:
                 tx.rollback = {"ok": False, "type": type(rb_exc).__name__,
                               "message": str(rb_exc)}
                 tx.add_stage("rollback", "FAIL", detail=str(rb_exc))
+                self._emit_safe(progress_cb, "rollback", "FAIL")
             tx.after = self._after_state(component_id)
             self._journal("failed", tx)
             # Неисправная новая версия остаётся в transaction dir для диагностики.
@@ -251,10 +315,285 @@ class UpdateOrchestrator:
                 "transaction_id": transaction_id,
                 "component_id": component_id,
                 "status": tx.status,
+                "cancelled": cancelled,
                 "error": str(exc),
                 "rollback": tx.rollback,
                 "transaction": tx.to_dict(),
             }
+
+    # -- progress / cancellation ------------------------------------------
+    @staticmethod
+    def _emit(progress_cb: Callable[..., Any] | None, name: str,
+              status: str = "") -> None:
+        if progress_cb is not None:
+            progress_cb(name, status)
+
+    @staticmethod
+    def _emit_safe(progress_cb: Callable[..., Any] | None, name: str,
+                   status: str = "") -> None:
+        # После мутации репорт не должен прерывать откат/фиксацию.
+        try:
+            UpdateOrchestrator._emit(progress_cb, name, status)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _stage(self, tx: UpdateTransaction,
+               progress_cb: Callable[..., Any] | None, name: str,
+               status: str, detail: str = "", elapsed_s: float = 0.0,
+               **extra: Any) -> None:
+        tx.add_stage(name, status, detail, elapsed_s, **extra)
+        self._emit(progress_cb, name, status)
+
+    def _stage_safe(self, tx: UpdateTransaction,
+                    progress_cb: Callable[..., Any] | None, name: str,
+                    status: str, detail: str = "", elapsed_s: float = 0.0,
+                    **extra: Any) -> None:
+        tx.add_stage(name, status, detail, elapsed_s, **extra)
+        self._emit_safe(progress_cb, name, status)
+
+    @staticmethod
+    def _cancelled(cancel_token: Any) -> bool:
+        if cancel_token is None:
+            return False
+        value = getattr(cancel_token, "cancelled", None)
+        if value is not None:
+            return bool(value() if callable(value) else value)
+        is_set = getattr(cancel_token, "is_set", None)
+        if callable(is_set):
+            return bool(is_set())
+        return bool(cancel_token) if isinstance(cancel_token, bool) else False
+
+    def _check_cancel(self, cancel_token: Any, stage: str) -> None:
+        if self._cancelled(cancel_token):
+            raise UpdateCancelled(f"cancelled before {stage}")
+
+    def _cancelled_result(self, component_id: str,
+                          progress_cb: Callable[..., Any] | None) -> dict[str, Any]:
+        self._emit(progress_cb, "cancel", "CANCELLED")
+        return {
+            "ok": False,
+            "component_id": component_id,
+            "status": "CANCELLED",
+            "cancelled": True,
+            "error": "cancelled",
+            "rollback": {"ok": True, "detail": "cancelled before any change"},
+            "transaction": {
+                "transaction_id": "",
+                "component_id": component_id,
+                "status": "CANCELLED",
+                "stages": [{"name": "cancel", "status": "CANCELLED",
+                            "detail": "cancelled before any change",
+                            "elapsed_s": 0.0, "timestamp": time.time()}],
+            },
+        }
+
+    # -- engine runtime delegation ---------------------------------------
+    def _update_runtime(
+        self,
+        component_id: str,
+        candidate_manifest: Any,
+        candidate_root: str,
+        *,
+        context: dict[str, Any],
+        health_checks: list[tuple[int, str, Callable[[dict[str, Any]], tuple[str, str, dict[str, Any]]]]] | None,
+        integration_check: Callable[[dict[str, Any]], Any] | None,
+        control_operation: Callable[[dict[str, Any]], Any] | None,
+        progress_cb: Callable[..., Any] | None,
+        cancel_token: Any,
+    ) -> dict[str, Any]:
+        """Один шаг Engine Runtime через RuntimeComponentAdapter.
+
+        Манифест кандидата передаётся объектом ``RuntimeManifest`` или его
+        ``to_dict()`` в ``candidate_manifest``/``context['runtime_manifest']``.
+        Файловую транзакцию, marker и откат ведёт ``component_runtime``; здесь
+        ведётся только журнал/реестр компонента и зеркалятся стадии.
+        """
+        adapter = self.runtime_adapter
+        if self._cancelled(cancel_token):
+            return self._cancelled_result(component_id, progress_cb)
+        runtime_manifest = self._runtime_manifest(candidate_manifest, context)
+        if runtime_manifest is None:
+            raise ValueError(
+                "runtime update requires a RuntimeManifest in candidate_manifest "
+                "or context['runtime_manifest']")
+        revision = self._runtime_revision(runtime_manifest)
+        digest = self._runtime_digest(runtime_manifest)
+
+        transaction_id = str(uuid.uuid4())
+        tx = UpdateTransaction(
+            transaction_id=transaction_id,
+            component_id=component_id,
+            mode="component",
+            before=self._before_state(component_id),
+            candidate={"component_id": component_id, "revision": revision,
+                       "manifest_digest": digest},
+        )
+        self._journal("started", tx)
+
+        current = getattr(getattr(adapter, "updater", None),
+                          "current_manifest", None)
+        self._stage(
+            tx, progress_cb, "discover",
+            "PASS" if current is not None else "INCONCLUSIVE",
+            detail=(f"active runtime revision {current.revision}" if current
+                    else "no active runtime manifest recorded"))
+
+        def prepare_hook(_ctx: dict[str, Any]) -> bool:
+            # Последняя точка до marker PREPARED и двух rename-ов.
+            return not self._cancelled(cancel_token)
+
+        runtime_health = [check for _level, _stage, check
+                          in (health_checks or [])]
+        if control_operation is not None:
+            def control_check(ctx: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
+                ok = self._call_check(control_operation, ctx)
+                return ("PASS" if ok else "FAIL", "control operation", {})
+            runtime_health.append(control_check)
+        health_argument = (runtime_health
+                           if (health_checks is not None
+                               or control_operation is not None) else None)
+        compatibility_hook = context.get("runtime_compatibility_hook")
+        if not callable(compatibility_hook):
+            compatibility_hook = None
+
+        try:
+            runtime_result = adapter.apply(
+                candidate_root, runtime_manifest,
+                compatibility_hook=compatibility_hook,
+                prepare_hook=prepare_hook,
+                health_checks=health_argument,
+                integration_hook=integration_check,
+                transaction_id=transaction_id)
+        except Exception as exc:  # noqa: BLE001 - BaseException must escape (crash)
+            tx.status = "FAILED"
+            tx.finished_at = time.time()
+            tx.failure = {"type": type(exc).__name__, "message": str(exc)}
+            self._stage_safe(tx, progress_cb, "failure", "FAIL", detail=str(exc))
+            self._journal("failed", tx)
+            return {
+                "ok": False,
+                "transaction_id": transaction_id,
+                "component_id": component_id,
+                "status": tx.status,
+                "error": f"{type(exc).__name__}: {exc}",
+                "rollback": {"ok": None, "detail": "runtime adapter raised"},
+                "transaction": tx.to_dict(),
+            }
+
+        runtime_result = dict(runtime_result or {})
+        for stage in runtime_result.get("stages") or []:
+            self._stage_safe(
+                tx, progress_cb, str(stage.get("name") or "runtime"),
+                str(stage.get("status") or ""),
+                detail=str(stage.get("detail") or ""),
+                elapsed_s=float(stage.get("elapsed_s") or 0.0))
+
+        status = str(runtime_result.get("status") or "")
+        ok = bool(runtime_result.get("ok")) and status == "COMMITTED"
+        rollback_ok = runtime_result.get("rollback_ok")
+        if rollback_ok is None and status in ("ABORTED", "INCOMPATIBLE"):
+            rollback_ok = True
+        rollback = {
+            "ok": rollback_ok,
+            "detail": str(runtime_result.get("rollback_detail")
+                          or ("no activation; staged tree removed"
+                              if status in ("ABORTED", "INCOMPATIBLE") else "")),
+            "status": status,
+        }
+        if ok:
+            tx.status = "COMMITTED"
+            tx.finished_at = time.time()
+            registry_error = self._record_runtime_component(
+                component_id, revision, digest)
+            if registry_error:
+                self._stage_safe(tx, progress_cb, "registry", "WARN",
+                                 detail=registry_error)
+            tx.after = self._after_state(component_id)
+            self._journal("committed", tx)
+            return {
+                "ok": True,
+                "transaction_id": transaction_id,
+                "component_id": component_id,
+                "version": revision,
+                "status": tx.status,
+                "runtime": runtime_result,
+                "transaction": tx.to_dict(),
+            }
+
+        cancelled = (status == "ABORTED"
+                     and self._cancelled(cancel_token))
+        tx.status = "CANCELLED" if cancelled else "FAILED"
+        tx.finished_at = time.time()
+        tx.failure = {"type": "RuntimeUpdateError",
+                      "message": str(runtime_result.get("error") or status)}
+        tx.rollback = rollback
+        self._journal("cancelled" if cancelled else "failed", tx)
+        return {
+            "ok": False,
+            "transaction_id": transaction_id,
+            "component_id": component_id,
+            "status": tx.status,
+            "cancelled": cancelled,
+            "error": str(runtime_result.get("error")
+                         or f"runtime update status {status or 'unknown'}"),
+            "rollback": rollback,
+            "runtime": runtime_result,
+            "transaction": tx.to_dict(),
+        }
+
+    @staticmethod
+    def _runtime_manifest(candidate_manifest: Any,
+                          context: dict[str, Any]) -> Any:
+        value = context.get("runtime_manifest")
+        if value is None:
+            value = candidate_manifest
+        if isinstance(value, dict):
+            return value if ("files" in value and "component_id" in value) else None
+        if hasattr(value, "files") and hasattr(value, "digest"):
+            return value
+        return None
+
+    @staticmethod
+    def _runtime_revision(value: Any) -> str:
+        if isinstance(value, dict):
+            return str(value.get("revision") or "")
+        return str(getattr(value, "revision", "") or "")
+
+    @staticmethod
+    def _runtime_digest(value: Any) -> str:
+        if hasattr(value, "digest"):
+            try:
+                return str(value.digest())
+            except Exception:  # noqa: BLE001
+                return ""
+        try:  # dict: восстановить manifest тем же модулем, что и записал его
+            from component_runtime import RuntimeManifest
+            return RuntimeManifest.from_dict(dict(value)).digest()
+        except Exception:  # noqa: BLE001
+            return ""
+
+    def _record_runtime_component(self, component_id: str, revision: str,
+                                  digest: str) -> str:
+        """Best-effort запись Engine Runtime в реестр компонентов."""
+        try:
+            record = self.manager.get(component_id)
+            manifest = ComponentManifest(
+                component_id=component_id,
+                name=(record.name if record is not None else "Engine Runtime"),
+                version=(revision or (record.version if record is not None
+                                     else "0.0.0")),
+                build_id=(digest[:16] if digest else "runtime"),
+                api_contract=(record.api_contract if record is not None else 1),
+                artifact_sha256=digest,
+            )
+            self.manager.register(
+                manifest, artifact_path=getattr(
+                    getattr(self.runtime_adapter, "updater", None),
+                    "runtime_root", ""),
+                state=ComponentStatus.ACTIVE.value)
+        except Exception as exc:  # noqa: BLE001 - runtime already committed
+            return f"registry not updated: {type(exc).__name__}: {exc}"
+        return ""
 
     def _before_state(self, component_id: str) -> dict[str, Any]:
         record = self.manager.get(component_id)
@@ -283,6 +622,27 @@ class UpdateOrchestrator:
             "checksum": record.checksum,
             "api_contract": record.api_contract,
         }
+
+    def _discard_staged(self, component_id: str, version: str) -> None:
+        """Удалить каталог кандидата, не трогая активный артефакт."""
+        if not version:
+            return
+        try:
+            root = os.path.abspath(self.manager.root)
+            target = os.path.abspath(
+                self.manager.component_dir(component_id, version))
+            if os.path.commonpath([target, root]) != root or target == root:
+                return
+            record = self.manager.get(component_id)
+            active = (os.path.normcase(os.path.abspath(record.artifact_path))
+                      if record is not None and record.artifact_path else "")
+            if active and (os.path.normcase(target) == active
+                           or active.startswith(os.path.normcase(target) + os.sep)):
+                return
+            if os.path.isdir(target):
+                shutil.rmtree(target, ignore_errors=True)
+        except (OSError, ValueError):
+            pass
 
     def _stage_artifact(self, source: str, destination: str) -> None:
         os.makedirs(os.path.dirname(destination), exist_ok=True)

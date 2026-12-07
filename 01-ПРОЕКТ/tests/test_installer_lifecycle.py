@@ -361,6 +361,11 @@ class PackagingLifecycleModulesTest(unittest.TestCase):
         for name in lifecycle_adapter.REQUIRED_LIFECYCLE_MODULES:
             self.assertIn(name, packaging_rules.APP_TOOL_FILES)
             self.assertTrue(os.path.isfile(os.path.join(TOOLS, name)), name)
+        # Engine Runtime обновляется через оркестратор, а его manifest-код
+        # требует packaging_rules.
+        for name in ("component_runtime.py", "packaging_rules.py"):
+            self.assertIn(name, lifecycle_adapter.REQUIRED_LIFECYCLE_MODULES)
+            self.assertIn(name, packaging_rules.APP_TOOL_FILES)
 
     def test_missing_lifecycle_module_is_detected(self):
         # Негативный тест: без файла проверка состава обязана его увидеть.
@@ -372,7 +377,55 @@ class PackagingLifecycleModulesTest(unittest.TestCase):
         missing = packaging_rules.app_tool_missing(fake_root)
         self.assertIn("component_manager.py", missing)
         self.assertIn("component_orchestrator.py", missing)
+        self.assertIn("component_runtime.py", missing)
         self.assertNotIn("component_contracts.py", missing)
+
+    def test_setup_pyinstaller_searches_tools_and_installer(self):
+        import build_kit
+        cmd = build_kit.installer_pyinstaller_cmd(
+            "Auraloom-Setup", "main.py", "dist", "work")
+        paths = [cmd[index + 1] for index, part in enumerate(cmd)
+                 if part == "--paths"]
+        self.assertIn(os.path.join(ROOT, "tools"), paths)
+        self.assertIn(os.path.join(ROOT, "tools", "installer"), paths)
+        # Каждый lifecycle-модуль лежит в одном из путей поиска PyInstaller.
+        for name in lifecycle_adapter.REQUIRED_LIFECYCLE_MODULES:
+            self.assertTrue(
+                any(os.path.isfile(os.path.join(path, name))
+                    for path in paths), name)
+
+    def test_lifecycle_modules_are_reachable_from_setup_entry(self):
+        """Замыкание импортов от main.py реально приводит к каждому модулю."""
+        import ast
+        search = [os.path.join(ROOT, "tools", "installer"),
+                  os.path.join(ROOT, "tools")]
+
+        def imports(path):
+            with open(path, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            names = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    names.update(alias.name.split(".")[0]
+                                 for alias in node.names)
+                elif (isinstance(node, ast.ImportFrom) and node.level == 0
+                      and node.module):
+                    names.add(node.module.split(".")[0])
+            return names
+
+        seen, queue = set(), ["main"]
+        while queue:
+            name = queue.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            for directory in search:
+                path = os.path.join(directory, name + ".py")
+                if os.path.isfile(path):
+                    queue.extend(imports(path) - seen)
+                    break
+        for module in lifecycle_adapter.REQUIRED_LIFECYCLE_MODULES:
+            self.assertIn(module[:-len(".py")], seen, module)
 
     def tmp_dir(self):
         if not hasattr(self, "_tmp"):

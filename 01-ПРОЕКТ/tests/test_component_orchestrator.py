@@ -28,6 +28,13 @@ from component_manager import ComponentManager  # noqa: E402
 from component_orchestrator import UpdateOrchestrator  # noqa: E402
 
 
+class _Token:
+    """Минимальный токен отмены: тот же контракт, что у installer."""
+
+    def __init__(self):
+        self.cancelled = False
+
+
 class UpdateOrchestratorTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -164,6 +171,52 @@ class UpdateOrchestratorTests(unittest.TestCase):
         self.assertNotEqual(
             self._stages(result).get("activation", {}).get("status"), "PASS")
         self.assertTrue(result["rollback"]["ok"], result["rollback"])
+
+    def test_progress_callback_receives_stages(self):
+        self._register_base()
+        candidate, manifest = self._candidate()
+        seen = []
+        result = self.orchestrator.update_component(
+            "mt.marian", manifest, candidate,
+            progress_cb=lambda name, status="": seen.append((name, status)))
+        self.assertTrue(result["ok"], result.get("error"))
+        names = [name for name, _status in seen]
+        for needed in ("compatibility", "integrity", "process_restart",
+                       "activation", "integration", "control_operation"):
+            self.assertIn(needed, names)
+
+    def test_cancel_before_start_changes_nothing(self):
+        self._register_base()
+        candidate, manifest = self._candidate()
+        token = _Token()
+        token.cancelled = True
+        result = self.orchestrator.update_component(
+            "mt.marian", manifest, candidate, cancel_token=token)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["status"], "CANCELLED")
+        self.assertTrue(result["rollback"]["ok"])
+        self.assertEqual(sha256_file(self.base_artifact), self.base_sha)
+        self.assertEqual(self.manager.get("mt.marian").state,
+                         ComponentStatus.ACTIVE.value)
+
+    def test_cancel_before_activation_rolls_back_cleanly(self):
+        self._register_base()
+        candidate, manifest = self._candidate()
+        token = _Token()
+
+        def progress(name, status=""):
+            if name == "process_restart":
+                token.cancelled = True
+
+        result = self.orchestrator.update_component(
+            "mt.marian", manifest, candidate,
+            progress_cb=progress, cancel_token=token)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["status"], "CANCELLED")
+        self.assertTrue(result["rollback"]["ok"], result["rollback"])
+        self.assertEqual(sha256_file(self.base_artifact), self.base_sha)
+        self.assertNotEqual(
+            self._stages(result).get("activation", {}).get("status"), "PASS")
 
     def test_rollback_is_not_reported_pass_when_nothing_can_be_restored(self):
         # Активного артефакта нет: backup не содержит файлов, восстановить

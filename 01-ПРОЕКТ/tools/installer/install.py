@@ -426,7 +426,21 @@ def install(package_dir: str, target: str, *, update: bool = False,
     (`lifecycle_adapter`): ядро владеет backup/rollback/commit, этот модуль
     распаковывает пакет и выполняет файловую активацию.
     """
-    report = progress or (lambda percent, stage: None)
+    raw_report = progress or (lambda percent, stage: None)
+    last_percent = [-1]
+
+    def monotonic_report(percent, stage):
+        # Общий прогресс установки монотонен: стадии Component Lifecycle
+        # выполняются после распаковки и не должны откатывать шкалу назад.
+        try:
+            percent = int(percent)
+        except (TypeError, ValueError):
+            return
+        if percent <= last_percent[0]:
+            return
+        last_percent[0] = percent
+        raw_report(percent, stage)
+    report = monotonic_report
     target = os.path.abspath(target)
     report(2, "проверка пакета")
     manifest = payload_mod.load_manifest(package_dir)
@@ -462,7 +476,7 @@ def install(package_dir: str, target: str, *, update: bool = False,
 
         app_zip = _find_payload_zip(package_dir, payload_mod.APP_ZIP)
         report(20, "распаковка приложения")
-        _extract(app_zip, staging, "app", progress, base=20, span=35,
+        _extract(app_zip, staging, "app", report, base=20, span=35,
                  stage="распаковка приложения")
 
         engine_zip = _find_payload_zip(package_dir, payload_mod.ENGINE_ZIP)
@@ -480,7 +494,7 @@ def install(package_dir: str, target: str, *, update: bool = False,
         if update_engine and not same_engine:
             payload_mod.verify_payload(package_dir, manifest, check_engine=True)
             report(55, "распаковка движка")
-            _extract(engine_zip, staging, "engine", progress, base=55, span=30,
+            _extract(engine_zip, staging, "engine", report, base=55, span=30,
                      stage="распаковка движка")
 
         new_exe = os.path.join(staging, "app", "Auraloom.exe")

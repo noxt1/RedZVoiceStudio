@@ -109,6 +109,21 @@ def engine_signature(engine: str) -> str:
     return h.hexdigest()[:32]
 
 
+def installer_pyinstaller_cmd(name: str, entry: str, dist: str,
+                              work: str) -> list[str]:
+    """Команда PyInstaller для Setup/Uninstall.
+
+    ``tools/`` в ``--paths`` обязателен: lifecycle_adapter и оркестратор
+    импортируют component_* модули из ``tools/``, а не из ``tools/installer``.
+    """
+    return [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
+            "--onefile", "--windowed", "--name", name,
+            "--paths", os.path.join(APP, "tools"),
+            "--paths", os.path.join(APP, "tools", "installer"),
+            "--distpath", dist, "--workpath", work,
+            "--specpath", work, entry]
+
+
 def build_setup(out_dir: str) -> str:
     work = os.path.join(APP, "build", "setup")
     dist = os.path.join(APP, "build", "setup_dist")
@@ -116,11 +131,7 @@ def build_setup(out_dir: str) -> str:
         if os.path.isdir(path):
             shutil.rmtree(path)
     entry = os.path.join(APP, "tools", "installer", "main.py")
-    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
-           "--onefile", "--windowed", "--name", "Auraloom-Setup",
-           "--paths", os.path.join(APP, "tools", "installer"),
-           "--distpath", dist, "--workpath", work,
-           "--specpath", work, entry]
+    cmd = installer_pyinstaller_cmd("Auraloom-Setup", entry, dist, work)
     log("PyInstaller: Setup.exe")
     code = subprocess.call(cmd, cwd=APP)
     if code != 0:
@@ -142,11 +153,7 @@ def build_uninstaller(out_dir: str) -> str:
         if os.path.isdir(path):
             shutil.rmtree(path)
     entry = os.path.join(APP, "tools", "installer", "uninstall_main.py")
-    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
-           "--onefile", "--windowed", "--name", "Uninstall",
-           "--paths", os.path.join(APP, "tools", "installer"),
-           "--distpath", dist, "--workpath", work,
-           "--specpath", work, entry]
+    cmd = installer_pyinstaller_cmd("Uninstall", entry, dist, work)
     log("PyInstaller: Uninstall.exe")
     code = subprocess.call(cmd, cwd=APP)
     if code != 0:

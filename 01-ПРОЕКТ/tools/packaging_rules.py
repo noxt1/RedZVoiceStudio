@@ -44,6 +44,10 @@ import os
 # Статическое замыкание импортов live_translate.py (запускается отдельным
 # процессом из рабочей папки), release_policy.py (импортируется из
 # qtapp/licensing.py) и voice_lang.py (studio_core -> tool_path).
+# Component Lifecycle (installer/lifecycle_adapter -> component_orchestrator)
+# добавляет component_* и update_journal.py; component_runtime.py импортирует
+# packaging_rules для набора файлов движка (ENGINE_REQUIRED/iter_engine_files),
+# поэтому packaging_rules.py тоже обязан быть в поставке.
 APP_TOOL_FILES = (
     "audio_post.py",
     "component_compatibility.py",
@@ -52,11 +56,13 @@ APP_TOOL_FILES = (
     "component_manager.py",
     "component_orchestrator.py",
     "component_rollback.py",
+    "component_runtime.py",
     "diagnostics_core.py",
     "glossary.py",
     "live_translate.py",
     "model_discovery.py",
     "model_registry.py",
+    "packaging_rules.py",
     "prosody.py",
     "release_policy.py",
     "tts_backends.py",

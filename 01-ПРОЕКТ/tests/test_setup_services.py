@@ -135,6 +135,7 @@ class PackageCase(unittest.TestCase):
         install_service.install(self.pkg, target, update=True,
                                 progress=report, shortcuts_enabled=False)
         self.assertIn("резервная копия", [stage for _p, stage in calls])
+        self.assertEqual([p for p, _ in calls], sorted(p for p, _ in calls))
         self.assertEqual(calls[-1], (100, "завершение"))
 
     def test_extract_reports_percent_and_stage_for_app(self):
