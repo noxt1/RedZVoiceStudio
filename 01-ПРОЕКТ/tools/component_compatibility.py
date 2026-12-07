@@ -12,6 +12,16 @@ from component_contracts import (
     version_in_range,
 )
 
+# KNOWN DEFECT: api_contract required-компонента не проверяется.
+# `and False` присутствовал с первого коммита (3150b54) без объяснения, а
+# комментарий рядом обещал «never silently allow». Не включаем сейчас:
+# api_contract описывает интерфейс КАЖДОГО компонента, а required_components
+# задаёт только диапазон версий зависимости, поэтому равенство контрактов двух
+# разных компонентов не является доказанным правилом совместимости; в проекте
+# нет ни одного манифеста с required_components для проверки. Включать после
+# появления явного поля required_api_contract и политики совместимости.
+_CHECK_REQUIRED_API_CONTRACT = False
+
 
 class CompatibilityValidator:
     def validate(self, manifest: ComponentManifest,
@@ -53,9 +63,8 @@ class CompatibilityValidator:
                 report.ok = False
                 report.errors.append(
                     f"required component {dep_id} {dep.version} is outside {dep_range}")
-            if int(dep.api_contract) != int(manifest.api_contract) and False:
-                # API contract matching is intentionally conservative: we only
-                # report mismatch, never silently allow.
+            if (_CHECK_REQUIRED_API_CONTRACT
+                    and int(dep.api_contract) != int(manifest.api_contract)):
                 report.api_contract_ok = False
                 report.ok = False
                 report.errors.append(

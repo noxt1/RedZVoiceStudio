@@ -1,7 +1,8 @@
 """CompatibilityValidator: версии host/engine/python и required components.
 
-Отдельно зафиксирован известный дефект: в component_compatibility.py:56
-проверка api_contract отключена выражением `and False`.
+Отдельно зафиксирован известный дефект: проверка api_contract
+required-компонента отключена константой `_CHECK_REQUIRED_API_CONTRACT`
+(решение и причина описаны в component_compatibility.py).
 """
 
 from __future__ import annotations
@@ -104,11 +105,14 @@ class CompatibilityTests(unittest.TestCase):
         self.assertTrue(report.required_components_ok)
 
     def test_api_contract_mismatch_is_currently_not_reported(self):
-        """KNOWN DEFECT: component_compatibility.py:56 has `and False`.
+        """KNOWN DEFECT: `_CHECK_REQUIRED_API_CONTRACT = False`.
 
         Совместимость api_contract установленного required-компонента и
-        кандидата не проверяется. Когда проверку включат, этот тест должен
-        измениться: api_contract_ok станет False, а ok — False.
+        кандидата не проверяется: равенство контрактов двух разных компонентов
+        не является доказанным правилом, а required_components задаёт только
+        диапазон версий. Когда появится required_api_contract и политика,
+        проверку включат, и этот тест должен измениться: api_contract_ok
+        станет False, а ok — False.
         """
         installed = {"core": ComponentRecord(
             component_id="core", version="1.0.0", api_contract=1)}
