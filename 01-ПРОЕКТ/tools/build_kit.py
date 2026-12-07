@@ -79,12 +79,33 @@ def version_of(bundle: str) -> str:
 
 
 def engine_signature(engine: str) -> str:
+    """Отпечаток содержимого движка по всем поставляемым файлам.
+
+    Раньше хэшировались только python.exe и torch/version.py, поэтому
+    обновление любого другого пакета не меняло подпись, и установщик
+    пропускал переустановку движка. Считается по тому же списку файлов,
+    что попадает в engine.zip (tools/packaging_rules.py), поэтому мусор
+    и тестовые данные на подпись не влияют.
+    """
     h = hashlib.sha256()
-    for rel in ("python/python.exe", "Lib/site-packages/torch/version.py"):
-        path = os.path.join(engine, rel)
-        if os.path.isfile(path):
-            h.update(rel.encode())
-            h.update(sha256(path).encode())
+    try:
+        entries = sorted(packaging_rules.iter_engine_files(engine),
+                         key=lambda item: item[1])
+    except Exception:  # noqa: BLE001
+        entries = []
+    if not entries:
+        # Нет дерева движка (или правила недоступны): хотя бы не совпадать
+        # с подписью настоящего движка.
+        h.update(b"empty-engine")
+        return h.hexdigest()[:32]
+    for src, rel in entries:
+        h.update(rel.replace("\\", "/").encode("utf-8"))
+        h.update(b"\0")
+        try:
+            h.update(sha256(src).encode())
+        except OSError:
+            h.update(b"missing")
+        h.update(b"\n")
     return h.hexdigest()[:32]
 
 
