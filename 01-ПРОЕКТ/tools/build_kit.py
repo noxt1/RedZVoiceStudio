@@ -327,7 +327,9 @@ def verify_engine_zip(zip_path: str, engine_dir: str,
     if expected_sig:
         sig = engine_signature(engine_dir)
         if sig != expected_sig:
-            raise SystemExit(f"движок в бандле другой: {sig} != {expected_sig}")
+            raise SystemExit(
+                f"движок в бандле не идентичен манифесту: "
+                f"{sig} != {expected_sig}")
     problems: list[str] = []
     seen: set[str] = set()
     seen_rel: set[str] = set()
