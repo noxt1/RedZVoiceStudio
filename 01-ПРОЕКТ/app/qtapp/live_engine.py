@@ -1722,8 +1722,8 @@ class LiveEngine(QObject):
                 self._begin_capture("continuous")
         self._ensure_segment_worker()
         try:
-            self._seg_queue.put_nowait((list(buf), cap_sr, op_id, capture,
-                                        int(strong)))
+            self._seg_queue.put_nowait(("mic", list(buf), cap_sr, op_id,
+                                        capture, int(strong)))
         except queue.Full:
             self._seg_dropped += 1
 
@@ -1742,7 +1742,13 @@ class LiveEngine(QObject):
             try:
                 if item is None:
                     return
-                self._process_segment(*item)
+                kind = item[0]
+                if kind == "mic":
+                    self._process_segment(*item[1:])
+                elif kind == "peer":
+                    self._process_peer_segment(*item[1:])
+                elif kind == "peer_partial":
+                    self._process_peer_partial(*item[1:])
             except Exception:  # noqa: BLE001
                 # Воркер не должен умирать: иначе очередь застрянет навсегда.
                 pass
@@ -2473,7 +2479,11 @@ class LiveEngine(QObject):
         return self._peer_join_end
 
     def _flush_peer_segment(self) -> None:
-        """Отправить накопленную фразу собеседника в движок."""
+        """Забрать фразу собеседника из колбэка и отдать воркеру.
+
+        В аудио-колбэке остаются только снимок состояния и сброс VAD:
+        обрезка, конвертация и запись в stdin движка идут в отдельном потоке.
+        """
         buf = self._peer_buf
         had_speech = self._peer_speech
         strong = self._peer_strong
@@ -2486,9 +2496,18 @@ class LiveEngine(QObject):
         self._peer_partial_acc = 0.0
         self._peer_partial = ""
         self.peerPartialChanged.emit()
-        tr = self._translator
         if not buf or not had_speech or strong < 3:
             return
+        self._ensure_segment_worker()
+        try:
+            self._seg_queue.put_nowait(("peer", list(buf), int(sr),
+                                        int(strong)))
+        except queue.Full:
+            self._seg_dropped += 1
+
+    def _process_peer_segment(self, buf: list, sr: int, strong: int) -> None:
+        """Тяжёлая часть обработки фразы собеседника (вне колбэка)."""
+        tr = self._translator
         if tr is None or not tr.ready:
             return
         audio = self._trim_silence(np.concatenate(buf))
@@ -2533,21 +2552,37 @@ class LiveEngine(QObject):
             self.errorMessage.emit(f"движок не принял звук собеседника: {err}")
 
     def _send_peer_partial(self) -> None:
-        """Отправить движку срез ещё не законченной реплики (только показ)."""
+        """Поставить срез незаконченной реплики в очередь (только показ).
+
+        В колбэке — только снимок буфера: склейка и отправка идут в воркере.
+        Промежуточный срез можно потерять, это не реплика, поэтому при
+        переполнении очереди он просто пропускается.
+        """
         tr = self._translator
         if tr is None or not tr.ready or not self._peer_buf:
             return
+        self._ensure_segment_worker()
         try:
-            audio = np.concatenate(self._peer_buf)
+            self._seg_queue.put_nowait(("peer_partial", list(self._peer_buf),
+                                        int(self._peer_sr)))
+        except queue.Full:
+            pass
+
+    def _process_peer_partial(self, buf: list, sr: int) -> None:
+        tr = self._translator
+        if tr is None or not tr.ready:
+            return
+        try:
+            audio = np.concatenate(buf)
         except Exception:
             return
         # не больше 12 секунд: промежуточный срез нужен только для показа
-        max_len = int(12.0 * self._peer_sr)
+        max_len = int(12.0 * sr)
         if len(audio) > max_len:
             audio = audio[-max_len:]
         pcm = (np.clip(audio, -1.0, 1.0) * 32767).astype(np.int16).tobytes()
         try:
-            tr.send_peer_pcm(pcm, self._peer_sr, partial=True)
+            tr.send_peer_pcm(pcm, sr, partial=True)
         except Exception:
             pass
 

@@ -123,11 +123,14 @@ class PeerSegmentationTests(unittest.TestCase):
             data = (np.full(block_len, level, dtype=np.float32) * 32767)
             self.live._on_loopback_pcm(data.astype(np.int16).tobytes(), sr)
             self.app.processEvents()
+        # Отправка фразы собеседника вынесена из аудио-колбэка в воркер.
+        self.live._seg_queue.join()
 
     def test_speech_segment_goes_to_engine(self):
         self._feed(1.5)
         # PEER_JOIN_END: реплика отдаётся только после 1.3 с тишины
         self.live._on_loopback_pcm(b"\x00\x00" * int(48000 * 1.4), 48000)
+        self.live._seg_queue.join()
         self.assertTrue(self.sent)
         self.assertGreater(self.sent[0][0], 0)
 

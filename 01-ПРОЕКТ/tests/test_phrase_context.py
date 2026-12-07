@@ -165,10 +165,13 @@ class PeerJoinWindowTests(unittest.TestCase):
             data = (np.full(block_len, level, dtype=np.float32) * 32767)
             self.live._on_loopback_pcm(data.astype(np.int16).tobytes(), sr)
             self.app.processEvents()
+        # Отправка фразы собеседника вынесена из аудио-колбэка в воркер.
+        self.live._seg_queue.join()
 
     def _silence(self, seconds: float, sr: int = 48000) -> None:
         self.live._on_loopback_pcm(b"\x00\x00" * int(sr * seconds), sr)
         self.app.processEvents()
+        self.live._seg_queue.join()
 
     def test_clause_pause_keeps_one_phrase(self) -> None:
         self._feed(1.5)
