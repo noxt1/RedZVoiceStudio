@@ -4648,6 +4648,12 @@ def main() -> None:
         except Exception as exc:
             emit({"event": "error", "message": f"плохой JSON: {exc}"})
             continue
+        if not isinstance(msg, dict):
+            # Валидный JSON, но не объект (null, [], 42): .get() уронил бы
+            # весь IPC-цикл, и движок молча умер бы.
+            emit({"event": "error",
+                  "message": f"ожидался JSON-объект, пришло: {type(msg).__name__}"})
+            continue
 
         cmd = msg.get("cmd")
         log(f"[engine] команда: {cmd}")

@@ -148,6 +148,10 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001
             emit({"event": "error", "message": f"bad json: {exc}"})
             continue
+        if not isinstance(msg, dict):
+            emit({"event": "error",
+                  "message": f"expected JSON object, got {type(msg).__name__}"})
+            continue
         cmd = msg.get("cmd")
         if cmd == "quit":
             break
