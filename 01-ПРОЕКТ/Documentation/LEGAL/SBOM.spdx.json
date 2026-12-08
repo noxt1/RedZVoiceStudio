@@ -2,10 +2,10 @@
  "spdxVersion": "SPDX-2.3",
  "dataLicense": "CC0-1.0",
  "SPDXID": "SPDXRef-DOCUMENT",
- "name": "Auraloom-2026.12.02-rc4",
- "documentNamespace": "https://auraloom.local/spdx/REDZVoiceStudio/rc4-2026-12-02",
+ "name": "Auraloom-2026.12.10-rc5.13",
+ "documentNamespace": "https://auraloom.local/spdx/REDZVoiceStudio/rc5-13-2026-12-08",
  "creationInfo": {
-  "created": "2026-12-02T00:00:00Z",
+  "created": "2026-12-08T00:00:00Z",
   "creators": [
    "Tool: tools/legal_report.py"
   ],
@@ -2387,6 +2387,50 @@
    "licenseDeclared": "Apache-2.0",
    "copyrightText": "NOASSERTION",
    "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-217",
+   "name": "silero-vad-v6.onnx (faster-whisper 1.2.1 asset)",
+   "versionInfo": "v6",
+   "downloadLocation": "https://github.com/snakers4/silero-vad",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-218",
+   "name": "voices/prompts/tts_ref (reference WAV)",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "NOASSERTION",
+   "licenseDeclared": "NOASSERTION",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-219",
+   "name": "player/mp3 (132 phrase MP3)",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "NOASSERTION",
+   "licenseDeclared": "NOASSERTION",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-220",
+   "name": "tools/fixtures/outgoing_ru.wav (XTTS-derived)",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "CPML derivative (Coqui Public Model License)",
+   "licenseDeclared": "CPML derivative (Coqui Public Model License)",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
   }
  ],
  "relationships": [
@@ -3469,6 +3513,26 @@
    "spdxElementId": "SPDXRef-DOCUMENT",
    "relationshipType": "DESCRIBES",
    "relatedSpdxElement": "SPDXRef-Package-216"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-217"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-218"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-219"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-220"
   }
  ]
 }

@@ -33,19 +33,20 @@
 | A10 | 2026-12-08 | Полный набор + compileall, HEAD `8e63854` | **933 теста OK, 1 skip**, 80 с; compileall OK | `AUDIT/DEEP_AUDIT_LATENCY_MT_LICENSES_2026-12-08.md` §0; CHANGELOG | `MEASURED` |
 | A10b | 2026-12-08 | То же на `8b393fb` (docs-коммит поверх `8e63854`) | 933 OK, 1 skip, **75,8 с**; QML offscreen exit 0 | `PROJECT_STATUS.md` | `MEASURED` |
 | A10c | 2026-12-08 | Полный набор на `1e77697` (docs-коммит поверх `1fed1d8`; код не менялся) | **960 OK, 1 skip**, 58,4 с | Прогон юнита 4–8, `REPORTS/COMPLIANCE_AND_RUNTIME_RECONCILIATION.md` §D8 | `MEASURED` |
+| A10d | 2026-12-08 | Полный набор на `554832f` (HEAD legal/packaging-юнита; после UI-policy фикса) | **973 OK, 1 skip**, 59,1 с; `compileall` exit 0 | Прогон этого юнита, `REPORTS/COMMERCIAL_READINESS_UI_CLOSURE.md` | `MEASURED` |
 | A11 | 2026-12-04 | `tools/run_tests.py` core+ui+models на дереве DEEP_AUDIT | 632 теста, **1 failure** (`test_model_download`), 2 skip | `AUDIT/DEEP_AUDIT_2026-12-04/AUDIT_TESTS.md` | `MEASURED` (другой runner; failure не воспроизводился в discover-прогонах) |
 
 Ряд числа тестов по релизам (B-аудит, §16): 524 (02.12) → 582 (RC5.2) → 597
 (RC5.3) → 616 (RC5.3 hardening) → 629 (RC5.4) → 750 (RC5.7) → 772 (fix plan) →
 853 (stabilization) → 913 (GUI integration) → **933** (`8e63854`) → **960**
-(`1fed1d8`, policy-юнит: +27 тестов).
+(`1fed1d8`, policy-юнит: +27 тестов) → **973** (`554832f`, UI-policy: +13).
 `AI_HANDOFF.md` (616) и старый README (733, 2026-12-05) — снимки прошлых точек,
 не текущее состояние.
 
 **Наследование результатов.** 933 снято на `8e63854` и повторено на `8b393fb`;
-960 снято на `1fed1d8` и повторено на `1e77697` (A10c). На другие docs-коммиты
-(`f006de6`, `2c90e5c`) результаты не переносились прогоном: они наследуются от
-указанного code-коммита, и в текстах это должно указываться явно.
+960 снято на `1fed1d8` и повторено на `1e77697` (A10c); 973 снято на `554832f`
+(A10d). На другие docs-коммиты результаты не переносились прогоном: они
+наследуются от указанного code-коммита, и в текстах это должно указываться явно.
 
 ## 3. Component Lifecycle / RuntimeUpdater
 
@@ -173,6 +174,8 @@ E20 не даёт перцентилей, а E9 показывает, что 500
 |---|---|---|---|---|---|
 | B8 | 2026-12-06 | Реальные Setup.exe и Uninstall.exe в temp (подменённые `LOCALAPPDATA`/`APPDATA`, тестовый ключ реестра, `--no-shortcuts`) | `INSTALL_RC 0`; SHA exe совпадает с manifest; записи реестра есть; `UNINSTALL_RC 0`; app/engine/uninstaller удалены, workspace сохранён | `AUDIT/RC57_OWNER_MANUAL_TEST_PREPARATION_2026-12-06/TEST_RESULTS.md` | `MEASURED` |
 | B11 | 2026-12-06 | Гейты на тестовом комплекте | `ci_release_gate` 3/4 (steam-marker FAIL — ожидаемо для test kit); `check_distribution` 8/8; engine licences: 141 пакет, 0 несовместимых, 7 `UNVERIFIED` | там же | `MEASURED` |
+| B12 | 2026-12-08 | Изолированная коммерческая упаковка **вымышленных** файлов (temp `B:`, реальный `build_kit.build_payload` + `packaging_rules`; без реальных голосовых данных) | Commercial app.zip **14 файлов** против **40** в test; **26 исключены** (18 WAV, `tts_ref`, 2 MP3, XTTS-fixture, `xtts_clone.py`, MOSS worker/`moss-py`/`models/MOSS-TTS`); `materialize_app(commercial=True)` — те же 26; в commercial app.zip нет маркеров `prompt_`, `tts_ref`, `mp3/`, `xtts`, `moss`, `fixtures/`; commercial allowlist движков: Zonos/Qwen, XTTS/MOSS запрещены. Engine-путь `commercial_excluded` не применяет — при наличии XTTS/MOSS в движке они попадут в engine.zip (в реальном движке их нет: 21 696 файлов, только XTTS-код coqui MPL) | `REPORTS/COMMERCIAL_READINESS_UI_CLOSURE.md`; evidence `B:\Auraloom-PayloadCheck-2026-12-08\result.json` | `MEASURED` (изолированно, вымышленные файлы) |
+| B13 | 2026-12-08 | Commercial Gate на текущем test-ONEDIR (+ профиль 13 компонентов) | Профиль и policy: **PASS**; bundle: **FAIL** (`4/5`, **418 findings** — 348 unknown voice resources, 70 binary artifacts). Ожидаемо: тестовый ONEDIR не является коммерческим payload | `REPORTS/COMMERCIAL_READINESS_UI_CLOSURE.md` | `MEASURED` (FAIL ожидаем) |
 | B2 | 2026-12-04 | `Auraloom.exe --selftest-report` | ZIP собран, `report_schema_version 2`, verdict `INDETERMINATE/INSUFFICIENT_DIAGNOSTIC_DATA` | `AURALOOM_RC5_3_RELEASE_HANDOFF_2026-12-04.md` | `MEASURED` (служебный путь, не клик мышью) |
 | B5 | 2026-12-04..06 | Реальный PTT с микрофоном и клик в EXE | Не выполнялся | RC5.3/RC5.4 handoff | `NOT VERIFIED` |
 | B9 | 2026-12-06 | Удаление при запущенном движке | Не выполнялся | `RC57 UNINSTALLER_AUDIT.md` | `NOT VERIFIED` |

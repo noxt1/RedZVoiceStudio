@@ -1,5 +1,5 @@
 {
- "audit_date": "2026-12-02",
+ "audit_date": "2026-12-08",
  "components": [
   {
    "component": "Python",
@@ -1944,6 +1944,42 @@
    "status": "VERIFIED_WITH_OBLIGATIONS",
    "obligations": "уведомление Apache-2.0",
    "source": "https://huggingface.co/Helsinki-NLP/opus-mt-zh-it"
+  },
+  {
+   "component": "silero-vad-v6.onnx (faster-whisper 1.2.1 asset)",
+   "kind": "vad-model",
+   "version": "v6",
+   "license": "MIT",
+   "status": "VERIFIED",
+   "obligations": "уведомление MIT: Copyright (c) 2020-present Silero Team; upstream https://github.com/snakers4/silero-vad",
+   "source": "https://github.com/snakers4/silero-vad"
+  },
+  {
+   "component": "voices/prompts/tts_ref (reference WAV)",
+   "kind": "voice-resource",
+   "version": "",
+   "license": "UNVERIFIED",
+   "status": "UNVERIFIED",
+   "obligations": "права на голос не подтверждены; commercial payload исключает (packaging_rules)",
+   "source": "local"
+  },
+  {
+   "component": "player/mp3 (132 phrase MP3)",
+   "kind": "voice-resource",
+   "version": "",
+   "license": "UNVERIFIED",
+   "status": "UNVERIFIED",
+   "obligations": "права на голос не подтверждены; commercial payload исключает (packaging_rules)",
+   "source": "local"
+  },
+  {
+   "component": "tools/fixtures/outgoing_ru.wav (XTTS-derived)",
+   "kind": "voice-fixture",
+   "version": "",
+   "license": "CPML derivative (Coqui Public Model License)",
+   "status": "BLOCKED",
+   "obligations": "производное CPML-весов: не распространять; выведен из commercial payload",
+   "source": "local"
   }
  ]
 }

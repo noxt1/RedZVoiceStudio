@@ -6,7 +6,8 @@
 
 **Дата сверки:** 2026-12-08 (аудит 2026-12-02 дополнен).
 **Проверяемая сборка:** ветка `fix/compliance-policy-2026-12-08`, коммит кода
-`1fed1d8`; версия приложения `2026.12.10-rc5.13` (`app/branding.py`).
+`554832f` (HEAD на старте этого юнита); версия приложения `2026.12.10-rc5.13`
+(`app/branding.py`).
 **Статус готовности к коммерческому выпуску:** не готов. Блокеры: права на
 голосовые WAV/MP3/tts_ref (`UNVERIFIED`), неполные notices, лицензия
 собственного кода. XTTS-v2 (CPML) запрещён в коммерческой редакции
@@ -57,7 +58,7 @@ python tools/legal_report.py --engine <движок> --out Documentation/LEGAL  
 | Qwen3-TTS (0.6B / 1.7B + токенизатор) | `VERIFIED` | Apache-2.0 |
 | MOSS-TTS-Realtime + кодек | `VERIFIED` (лицензия) / `EXCLUDED` (решение D-03) | веса и код рантайма — Apache-2.0; владелец исключил из commercial по техническим причинам, не по лицензии |
 | XTTS-v2 (CPML) | `BLOCKED` для коммерческой сборки | CPML запрещает коммерческое использование весов; в commercial движок запрещён безусловно (`release_policy`, 1fed1d8), research — только после принятия CPML |
-| Silero VAD v6 ONNX (в движке) | `APPROVED` (MIT), оформление `PARTIAL` | ONNX-ассет `faster-whisper 1.2.1` (MIT, SYSTRAN); upstream `snakers4/silero-vad` MIT, веса MIT по заявлению мейнтейнера. SHA-256 `4cbf549b…be17d2`; строки в матрице нет, upstream-ревизия не закреплена |
+| Silero VAD v6 ONNX (в движке) | `APPROVED` (MIT), оформление `PARTIAL` | ONNX-ассет `faster-whisper 1.2.1` (MIT, SYSTRAN); upstream `snakers4/silero-vad` MIT, веса MIT по заявлению мейнтейнера. SHA-256 `4cbf549b…be17d2`; строка в матрице есть (сгенерирована 2026-12-08), полный MIT-текст — в `THIRD_PARTY_NOTICES.md`; upstream-ревизия не закреплена |
 | Qt / PySide6 6.12 | `COMPLIANT AFTER FIXES` | LGPLv3 допустим, но из бандла убраны GPLv3-only модули (сделано в этой ветке) |
 | VB-CABLE | `VERIFIED_WITH_OBLIGATIONS` | распространение с коммерческим ПО разрешено при атрибуции и donationware |
 | `piper_tts` в движке | `FIXED` | пакет удалён из движка 02.12; гейт движка — 0 блокеров |
@@ -68,23 +69,46 @@ python tools/legal_report.py --engine <движок> --out Documentation/LEGAL  
 **Коммерческие блокеры (2026-12-08):**
 1. **Голосовые ресурсы (P0/P1):** 18 WAV, `tts_ref`, 132 MP3 и XTTS-fixture
    имеют статус `UNVERIFIED`/`BLOCKED`. Commercial payload исключает их кодом
-   (`packaging_rules.py` → `build_kit.py` app.zip, `build_installer.py`), но в
-   текущем ONEDIR/test-бандле они есть, а рантайм умеет их загружать. Нужно
-   разрешение правообладателя, замена или окончательное исключение.
+   (`packaging_rules.py` → `build_kit.py` app.zip, `build_installer.py`);
+   изолированная пробная упаковка вымышленных файлов (2026-12-08) подтвердила
+   исключение: commercial app.zip 14 файлов против 40 в test, 26 исключены,
+   `materialize_app` — те же 26. Но в текущем ONEDIR/test-бандле они есть, а
+   рантайм умеет их загружать, если они есть. Нужно разрешение
+   правообладателя, замена или окончательное исключение.
 2. **XTTS-v2 (CPML):** в коммерческой редакции запрещён безусловно (код
    `1fed1d8`); веса не поставляются. Правового разрешения на веса нет.
-3. **Notices:** полные тексты и обязательные атрибуции (Silero MIT, Zonos
-   Apache/NOTICE, Unicode/SentencePiece, Joe & Kuo, librosa ISC) не оформлены
-   полностью.
-4. **Матрица:** `LICENSE_MATRIX.csv/json` и `SBOM.spdx.json` сгенерированы
-   `tools/legal_report.py`; в них нет Silero VAD и голосовых ресурсов. Нужна
-   правка списка компонентов в `legal_report.py` и перегенерация, а не ручная
-   правка CSV.
-5. **Лицензия собственного кода Auraloom** не выбрана.
+3. **Notices:** полные тексты и обязательные атрибуции (Zonos Apache/NOTICE,
+   Unicode/SentencePiece, Joe & Kuo, librosa ISC) не оформлены полностью.
+   MIT-текст Silero VAD добавлен 2026-12-08.
+4. **Матрица:** `LICENSE_MATRIX.csv/json` и `SBOM.spdx.json` перегенерированы
+   2026-12-08 (220 строк; Silero VAD и голосовые ресурсы включены). Остаётся
+   upstream-ревизия Silero и provenance весов; правится только генератор,
+   не CSV вручную.
+5. **Лицензия собственного кода Auraloom** не выбрана — решение владельца
+   (`LICENSE_DECISIONS.md` Q-06), не выводится из документов.
 
 Источник деталей: `../REPORTS/COMPLIANCE_AND_RUNTIME_RECONCILIATION.md` §D4,
 `../DECISIONS.md` D-11…D-12, `MODEL_LICENSES.md`,
 `AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md`.
+
+---
+
+## Права по слоям (code / model / weights / training data / voice / output)
+
+Одна лицензия не переносится на другой слой. Эти слои учитываются отдельно:
+
+| Слой | Что это в Auraloom | Чей | Статус / что известно |
+|---|---|---|---|
+| Код Auraloom | `app/`, `tools/`, QML, установщик | авторы/владелец проекта | **Лицензия не выбрана** (`OWNER_POLICY_PENDING`): файла `LICENSE` нет; решение владельца — `LICENSE_DECISIONS.md` Q-06 |
+| Сторонний код | Qt/PySide6, PyInstaller bootloader, coqui-tts, пакеты движка | соответствующие правообладатели | По матрице: `VERIFIED` / `VERIFIED_WITH_OBLIGATIONS`; LGPL/MPL-обязательства в notices |
+| Модели (upstream-артефакты) | Zonos/Whisper/OPUS-MT/Qwen | Zyphra, OpenAI/SYSTRAN, Helsinki-NLP, Alibaba Qwen | `VERIFIED` по карточкам; распространяются правообладателем, не Auraloom |
+| Веса моделей | ни одного файла весов в поставке (D-07) | правообладатели моделей | Не распространяются; пользователь скачивает сам |
+| Обучающие данные | Auraloom не распространяет данные обучения | upstream-датасеты (напр. `HirCoir/Piper-TTS-Spanish`) | Auraloom их не поставляет и не лицензирует; условия датасетов не переносятся на веса |
+| Voice prompt-reference | `reference.wav`, `tts_ref/*.wav` | пользователь + права на голос/тембр | `UNVERIFIED`: права на голос не подтверждены; commercial payload исключает `tts_ref` |
+| Синтезированный вывод | TTS-аудио, 132 MP3, XTTS-fixture | зависит от условий весов и прав на голос | Auraloom не заявляет собственных прав на вывод; MP3 `UNVERIFIED`, XTTS-fixture `BLOCKED` (CPML-производное) |
+
+«Код MIT» модели не делает веса MIT, а лицензия весов не делает обучающие
+данные лицензированными. Для каждого слоя нужен свой первоисточник.
 
 ---
 

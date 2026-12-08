@@ -45,9 +45,10 @@ Copyright (c) Python Software Foundation.
 
 ## PyInstaller
 
-The executable is built with PyInstaller 6.22 (GPLv2-or-later **with a special
-exception** that permits building and distributing proprietary applications).
-The exception applies to the bootloader embedded in this executable.
+The executable is built with PyInstaller 6.22.3 (GPLv2-or-later **with a
+special exception** that permits building and distributing proprietary
+applications). The exception applies to the bootloader embedded in this
+executable.
 
 ## Audio and numerics
 
@@ -120,7 +121,32 @@ Silero VAD v6 (ONNX, shipped with faster-whisper 1.2.1 as
 faster-whisper package that distributes this file is MIT (Copyright (c)
 2023 SYSTRAN), and the upstream repository <https://github.com/snakers4/silero-vad>
 is MIT; the maintainer has stated that the VAD weights are MIT as well. The
-upstream revision of the file is not pinned yet.
+upstream revision of the file is not pinned yet. The full MIT text for this
+component:
+
+```
+MIT License
+
+Copyright (c) 2020-present Silero Team
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## Speech models
 

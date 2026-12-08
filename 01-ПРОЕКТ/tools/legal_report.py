@@ -34,7 +34,7 @@ sys.path.insert(0, os.path.join(APP, "tools"))
 
 import check_engine_licenses as lic  # noqa: E402
 
-AUDIT_DATE = "2026-12-02"
+AUDIT_DATE = "2026-12-08"
 
 # Компоненты бандла приложения: (имя, версия, лицензия, статус, обязательства)
 APP_PACKAGES = [
@@ -96,6 +96,57 @@ MODELS = [
      "лицензия весов не установлена: MODEL_CARD заявляет Apache-2.0 только "
      "для датасета; нужен ответ HirCoir",
      "NOASSERTION"),
+]
+
+# Отдельные поставляемые ассеты, которые не являются HF-моделями: у них свой
+# правообладатель и свой источник. Это не дубликаты строк выше:
+#   * Silero VAD ONNX едет внутри faster-whisper 1.2.1 (ENGINE_REQUIRED в
+#     packaging_rules.py) и APPROVED в commercial-профиле, но в матрице его
+#     не было (DECISIONS.md D-04/D-11);
+#   * tts_ref, MP3-реплики и XTTS-fixture входят в тестовый комплект и
+#     исключаются только из коммерческого payload; права на голос
+#     не подтверждены (MODEL_LICENSES.md, packaging_rules.py:230-239).
+ASSET_COMPONENTS = [
+    {
+        "component": "silero-vad-v6.onnx (faster-whisper 1.2.1 asset)",
+        "kind": "vad-model",
+        "version": "v6",
+        "license": "MIT",
+        "status": "VERIFIED",
+        "obligations": ("уведомление MIT: Copyright (c) 2020-present Silero "
+                        "Team; upstream https://github.com/snakers4/silero-vad"),
+        "source": "https://github.com/snakers4/silero-vad",
+    },
+    {
+        "component": "voices/prompts/tts_ref (reference WAV)",
+        "kind": "voice-resource",
+        "version": "",
+        "license": "UNVERIFIED",
+        "status": "UNVERIFIED",
+        "obligations": ("права на голос не подтверждены; commercial payload "
+                        "исключает (packaging_rules)"),
+        "source": "local",
+    },
+    {
+        "component": "player/mp3 (132 phrase MP3)",
+        "kind": "voice-resource",
+        "version": "",
+        "license": "UNVERIFIED",
+        "status": "UNVERIFIED",
+        "obligations": ("права на голос не подтверждены; commercial payload "
+                        "исключает (packaging_rules)"),
+        "source": "local",
+    },
+    {
+        "component": "tools/fixtures/outgoing_ru.wav (XTTS-derived)",
+        "kind": "voice-fixture",
+        "version": "",
+        "license": "CPML derivative (Coqui Public Model License)",
+        "status": "BLOCKED",
+        "obligations": ("производное CPML-весов: не распространять; выведен "
+                        "из commercial payload"),
+        "source": "local",
+    },
 ]
 
 # Переопределения статусов для пакетов движка.
@@ -201,6 +252,10 @@ def build_rows(engine: str) -> list[dict]:
     if engine:
         rows.extend(_engine_rows(engine))
     rows.extend(_mt_rows())
+    # Новые ассеты добавляются в конец: SPDXID существующих строк не меняются
+    # между перегенерациями.
+    for asset in ASSET_COMPONENTS:
+        rows.append(dict(asset))
     return rows
 
 
@@ -241,9 +296,9 @@ def write_sbom(path: str, rows: list[dict]) -> None:
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
-        "name": "Auraloom-2026.12.02-rc4",
+        "name": "Auraloom-2026.12.10-rc5.13",
         "documentNamespace": ("https://auraloom.local/spdx/REDZVoiceStudio/"
-                              "rc4-2026-12-02"),
+                              "rc5-13-2026-12-08"),
         "creationInfo": {
             "created": f"{AUDIT_DATE}T00:00:00Z",
             "creators": ["Tool: tools/legal_report.py"],

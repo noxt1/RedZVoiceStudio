@@ -215,3 +215,7 @@ Helsinki-NLP/opus-mt-ru-fr,mt-model,344bcc7893f3,Apache-2.0,VERIFIED_WITH_OBLIGA
 Helsinki-NLP/opus-mt-zh-de,mt-model,799162f10e25,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-zh-de
 Helsinki-NLP/opus-mt-zh-en,mt-model,cf109095479d,CC-BY-4.0,VERIFIED_WITH_OBLIGATIONS,обязательна атрибуция Helsinki-NLP / OPUS,https://huggingface.co/Helsinki-NLP/opus-mt-zh-en
 Helsinki-NLP/opus-mt-zh-it,mt-model,b6b0e76640b7,Apache-2.0,VERIFIED_WITH_OBLIGATIONS,уведомление Apache-2.0,https://huggingface.co/Helsinki-NLP/opus-mt-zh-it
+silero-vad-v6.onnx (faster-whisper 1.2.1 asset),vad-model,v6,MIT,VERIFIED,уведомление MIT: Copyright (c) 2020-present Silero Team; upstream https://github.com/snakers4/silero-vad,https://github.com/snakers4/silero-vad
+voices/prompts/tts_ref (reference WAV),voice-resource,,UNVERIFIED,UNVERIFIED,права на голос не подтверждены; commercial payload исключает (packaging_rules),local
+player/mp3 (132 phrase MP3),voice-resource,,UNVERIFIED,UNVERIFIED,права на голос не подтверждены; commercial payload исключает (packaging_rules),local
+tools/fixtures/outgoing_ru.wav (XTTS-derived),voice-fixture,,CPML derivative (Coqui Public Model License),BLOCKED,производное CPML-весов: не распространять; выведен из commercial payload,local

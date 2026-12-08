@@ -328,3 +328,160 @@ commercial payload на диске отсутствует; живой синте
 устройства не проверялись; сетевые вызовы перечислены по коду, не перехватом
 трафика; лицензии Zonos/Silero не перепроверялись у правообладателя в этом
 юните.
+
+---
+
+## H. Стадия 2 (2026-12-08): legal / packaging / notices unit
+
+Разделы A–G выше не переписаны: это отдельная запись следующего юнита.
+
+- **Ветка:** `fix/compliance-policy-2026-12-08`
+- **HEAD на старте:** `554832f5aebd801b5fd5c7a2d877c8289d17f267`
+  («fix(compliance): enforce TTS edition policy in UI and verify Zonos
+  revisions») — совпал с ожидаемым.
+- **main:** `9fc19e4` не изменялся; push/merge не выполнялись.
+- **Ahead/behind vs main на `554832f`:** **241 впереди, 0 позади**.
+- Чужая незавершённая работа (untracked `Documentation/AUDIT/…`) не
+  коммитилась и не удалялась.
+
+### H1. Сверка компонентов (задача 1)
+
+Проверялись фактические файлы и версии, а не только документы:
+
+| Компонент | Факт | Источник | Совпадает с досье? |
+|---|---|---|---|
+| Silero VAD v6 ONNX | 1 245 151 Б, SHA-256 `4cbf549b…be17d2` | `engine/Lib/site-packages/faster_whisper/assets/silero_vad_v6.onnx`; `commercial_release_profile.json:158` | да; upstream-ревизия не закреплена (`:156` `revision: null`) |
+| faster-whisper | 1.2.1 (MIT, SYSTRAN) | `faster_whisper-1.2.1.dist-info` | да (`THIRD_PARTY_NOTICES.md`) |
+| coqui-tts | 0.28.0 (MPL-2.0) | `coqui_tts-0.28.0.dist-info` | да |
+| OPUS-MT | 52 модели: 49 Apache-2.0, 3 CC-BY-4.0 | `tools/mt_licenses.json` | да (`MODEL_LICENSES.md`) |
+| PyInstaller | 6.22.3 | `requirements-app.txt` | нет: notices писали «6.22» — исправлено на 6.22.3 |
+| PySide6 / shiboken6 | 6.12.0 | `requirements-app.txt` | да |
+| Zonos runtime-ревизия | `e39d30df560125d9c434acd5cb0e83e4c2d64e0d` | `tools/tts_backends.py:186`, профиль `:11` | да; upstream `2921b882…` остаётся только provenance (профиль `:40`) |
+| Голосовые ресурсы | 18 WAV 96 756–190 964 Б, manifest 6 835 Б, `tts_ref` 177 644 Б, XTTS-fixture 118 828 Б, 132 MP3 | рабочее дерево и test-ONEDIR | да (`MODEL_LICENSES.md`, notices) |
+
+### H2. Дефект генератора матрицы (исправлен)
+
+**Подтверждено:** в `LICENSE_MATRIX` не было строк Silero VAD, `tts_ref`,
+MP3-реплик и XTTS-fixture, хотя Silero ONNX входит в `ENGINE_REQUIRED`
+(`packaging_rules.py:138`) и в профиль (`APPROVED`), а остальные файлы есть в
+тестовом комплекте (`DECISIONS.md` D-04/D-11, `LEGAL/README.md` блокер 4).
+
+**Правка:** `tools/legal_report.py` — добавлен `ASSET_COMPONENTS` (4 строки),
+`AUDIT_DATE` = 2026-12-08, имя/namespace SBOM = `rc5-13`. CSV вручную не
+правился.
+
+**Перегенерация:** `python tools/legal_report.py --engine
+..\02-АРХИВ\Auraloom-previous\engine --out Documentation\LEGAL` → **220 строк**
+(было 216): `VERIFIED` 152, `VERIFIED_WITH_OBLIGATIONS` 62, `UNVERIFIED` 3,
+`BLOCKED` 2, `NOT_APPLICABLE` 1.
+
+**Нет потери записей:** engine scan 141 = 141 строка, `mt_licenses` 52 = 52,
+`APP_PACKAGES` 10 = 10, `MODELS` 13 = 13. **Детерминизм:** повторный прогон в
+temp дал побайтово те же `LICENSE_MATRIX.csv` (`DB606E53…`),
+`LICENSE_MATRIX.json` (`908B55D8…`) и `SBOM.spdx.json` (`AB5ABB…`).
+
+### H3. Notices
+
+- В `LEGAL/THIRD_PARTY_NOTICES.md` добавлен **полный MIT-текст** для
+  поставляемого Silero ONNX (Copyright (c) 2020-present Silero Team).
+- Остаются неполными: Apache-2.0 NOTICE Zonos, полные тексты
+  Unicode/SentencePiece, Joe & Kuo (SciPy), ISC librosa.
+- В test-ONEDIR уезжает **старая** копия notices
+  (`_internal/LICENSES/THIRD_PARTY_NOTICES.md`): она обновится только новой
+  сборкой, которая в этом юните не выполнялась.
+
+### H4. Лицензия собственного кода
+
+Файла `LICENSE` нет; лицензия не выведена и не придумана. Записано как
+открытый вопрос владельца **Q-06** в `LEGAL/LICENSE_DECISIONS.md` и как
+`OWNER_POLICY_PENDING` в `LEGAL/README.md`. Слои прав (код Auraloom /
+сторонний код / модели / веса / обучающие данные / voice prompt-reference /
+синтезированный вывод) разведены отдельной таблицей в `LEGAL/README.md`.
+
+### H5. Изолированная проверка коммерческого payload (задача 2)
+
+**Метод.** Temp-каталог `B:\Auraloom-PayloadCheck-2026-12-08\`; вымышленные
+файлы (никаких реальных голосовых данных); реальный код
+`build_kit.build_payload(..., edition="Commercial")` → `zip_tree(...,
+skip_if=packaging_rules.commercial_excluded)`, плюс
+`build_installer.materialize_app(commercial=True)`. Движок тоже вымышленный:
+все пути `ENGINE_REQUIRED` + decoy-файлы.
+
+**Результат app payload:**
+
+- test app.zip — **40 файлов**, commercial app.zip — **14 файлов**,
+  **26 исключены**; `materialize_app` исключил те же 26 (14 скопировано).
+- Исключены: 18 `voices/prompts/prompt_*.wav`, `voices/prompts/tts_ref/
+  zonos3-mini_reference.wav`, `player/mp3/mx_01.mp3`, `mx_132.mp3`,
+  `tools/xtts_clone.py`, `tools/moss_tts_worker.py`, `moss-py/pkg/module.py`,
+  `models/MOSS-TTS/runtime.py`, `tools/fixtures/outgoing_ru.wav`.
+- Сохранены: `voices/prompts/manifest.json`, `player/index.html`,
+  `voices/THIRD-PARTY-NOTICES.md`, `tools/live_translate.py`,
+  `tools/release_policy.py`, `tools/tts_backends.py`, `tools/fixtures_public/
+  keep.py` (префикс `fixtures/` не задевает чужой каталог), `LICENSES/`.
+- В commercial app.zip нет ни одного имени с `prompt_`, `tts_ref`, `mp3/`,
+  `xtts`, `moss`, `fixtures/`. Путь `_internal/...` нормализуется
+  (`packaging_rules.py:248-251`), поэтому вложенность не обходит правило.
+- Runtime allowlist в commercial: Zonos/Qwen разрешены, XTTS и MOSS —
+  `False`.
+
+**Косвенные пути (проверено):**
+
+- `player/index.html`: отсутствующий MP3 → `a.play().catch(() => {})`, без
+  падения (`player/index.html:100-113`).
+- `app_state.playPhrase()` проверяет `os.path.exists` и пишет предупреждение
+  (`app/qtapp/app_state.py:1166-1184`).
+- `prompt_library.audio_path()` возвращает `None`, если WAV нет; manifest
+  при этом читается (`app/prompt_library.py:102-127`).
+- `seed_workspace()` копирует только фактически существующие файлы
+  (`app/studio_paths.py:205-247`); `tts_ref` создаётся из reference
+  пользователя (`tts_backends.prepare_reference`, `:576-614`), не из поставки.
+- `release_policy` фильтрует каталог и загрузчик по редакции; профиль
+  мигрирует на разрешённый движок (`554832f`, `app/qtapp/app_state.py`).
+
+**Engine-путь:** `build_payload` для `engine.zip` вызывает `zip_tree` **без**
+`skip_if` (`build_kit.py:488-495`). Decoy XTTS-веса и MOSS-код попали в
+engine.zip. В реальном движке таких артефактов нет: 21 696 поставляемых файлов,
+по XTTS/MOSS — только код `Lib/site-packages/TTS/.../xtts/...` (coqui, MPL-2.0,
+допустим), весов и MOSS-рантайма нет. Это остаточный риск пути, не текущая
+находка.
+
+**Что NOT RUN:** полная сборка комплекта (`build_kit.py main` с Setup.exe) и
+Commercial Gate на этом вымышленном payload. Причины: (1) для Setup нужен
+PyInstaller и реальный бандл, а сборка комплекта упирается в Commercial Gate по
+реальному профилю; (2) профиль требует реальных путей компонентов (Silero и
+др.), которых в вымышленном payload нет. Ручной архив вместо кода не
+подставлялся: app.zip/engine.zip сделаны фактическими функциями.
+
+### H6. Проверки (задача 4)
+
+Все команды на `554832f` (до коммита этого отчёта), рабочая папка `01-ПРОЕКТ`:
+
+| Проверка | Команда | Результат |
+|---|---|---|
+| Матрица | `python tools\legal_report.py --engine ..\02-АРХИВ\Auraloom-previous\engine --out <temp>` | **PASS** — 220 строк, побайтово совпадает с committed |
+| Notices | `python tools\check_distribution.py --dist ..\03-ТЕСТОВЫЙ-EXE\Auraloom` | **PASS 8/8** (проверяется копия notices в бандле) |
+| Packaging tests | `python -m unittest tests.test_packaging_rules tests.test_commercial_profile tests.test_distribution_gate tests.test_build_kit_reuse tests.test_release_gate tests.test_engine_edition_policy tests.test_zonos_revision_pin tests.test_ui_engine_policy -q` | **PASS** — 117 тестов OK, exit 0 |
+| Commercial gate (policy) | `python tools\ci_release_gate.py --commercial --policy-only` | **PASS 4/4** |
+| Commercial gate (test ONEDIR) | `python tools\ci_release_gate.py --commercial --bundle ..\03-ТЕСТОВЫЙ-EXE\Auraloom` | **FAIL 4/5** — ожидаемо: 418 findings (348 voice resources, 70 binary artifacts); это не коммерческий payload |
+| Compileall | `python -m compileall -q app tools tests` | **PASS** (exit 0) |
+| Полный набор | `python -m unittest discover -s tests -q` | **PASS** — 973 OK, 1 skip, 59,1 с |
+
+### H7. Остаточные риски
+
+1. Реального commercial payload нет; проверка исключений — изолированная, на
+   вымышленных файлах. `PROJECT_STATUS`/ROADMAP это не переквалифицирует.
+2. Голосовые ресурсы: права `UNVERIFIED`; test-ONEDIR их содержит; рантайм
+   умеет загружать, если они есть. Нужно решение владельца (разрешение,
+   замена, окончательное исключение).
+3. `voices/THIRD-PARTY-NOTICES.md:58-61` всё ещё утверждает, что 18 WAV входят
+   в коммерческий ONEDIR-комплект; файл уезжает в поставку. Он вне ownership
+   этого юнита и не изменялся.
+4. Notices неполные; копия в бандле старая до новой сборки.
+5. Лицензия собственного кода не выбрана (Q-06).
+6. Silero upstream-ревизия не закреплена; Zonos использует
+   `trust_remote_code` из закреплённого снапшота.
+7. Engine.zip не фильтруется `commercial_excluded`; защита — только текущий
+   состав движка и отдельный скан.
+8. Копия notices в бандле проверяется гейтом, но не сверяется с
+   `LEGAL/THIRD_PARTY_NOTICES.md` побайтово.
