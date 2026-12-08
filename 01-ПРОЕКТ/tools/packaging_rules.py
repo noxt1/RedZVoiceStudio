@@ -232,6 +232,9 @@ APP_COMMERCIAL_EXCLUDE_PREFIXES = (
     "voices/prompts/tts_ref/",     # tts_ref reference WAV (UNVERIFIED)
     "player/mp3/",                # 132 MP3 реплик (UNVERIFIED)
     "tools/xtts_clone.py",        # XTTS-v2 удалён из коммерческого продукта
+    "tools/moss_tts_worker.py",   # MOSS-TTS-Realtime исключён (D-03)
+    "moss-py/",                  # transformers 5 только для MOSS
+    "models/MOSS-TTS/",          # рантайм MOSS из GitHub
     "tools/fixtures/",            # тестовые голосовые фикстуры (UNVERIFIED)
 )
 

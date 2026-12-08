@@ -7,13 +7,16 @@
    движков лицензия Apache-2.0 и веса разрешено распространять.
 2. XTTS заблокирован без `cpml_acceptance.json`: политика не пускает движок,
    `sanitize_engine` откатывает на дефолт, `tts_backends.create("xtts")`
-   бросает PermissionError; после принятия CPML — разрешает, после отзыва —
-   снова блокирует.
+   бросает PermissionError; после принятия CPML в research-редакции —
+   разрешает, после отзыва — снова блокирует. В коммерческой/Steam-редакции
+   принятие CPML НЕ открывает XTTS.
 3. Steam-маркер: в бандле есть `steam_release.flag` (в корне или в
    `_internal/`, куда его кладёт PyInstaller) с содержимым `steam`, и
    `AURALOOM_RELEASE=steam` даёт профиль `steam`.
 4. В Steam-бандле нет XTTS-весов: ни кэша `models--tts-hub--XTTS-v2`, ни
    файлов весов с `xtts` в пути. Исходники (`tools/*xtts*.py`) допустимы.
+5. Единый allowlist движков по редакциям (`release_policy`): commercial без
+   XTTS/MOSS, research — MOSS доступен, XTTS только после CPML.
 
 Запуск:
     python tools/ci_release_gate.py                       # бандл по умолчанию
@@ -145,27 +148,118 @@ def check_xtts_gate() -> Check:
             if problems:
                 return chk.fail("; ".join(problems))
 
-            # Обратная сторона: принятие действительно открывает XTTS,
-            # а отзыв снова закрывает — файл является единственным ключом.
-            policy.accept_cpml(tmp, method="ci-gate")
+            # Обратная сторона в research-редакции: принятие открывает XTTS,
+            # а отзыв снова закрывает. Редакция задаётся явно, чтобы проверка
+            # не зависела от окружения сборки (commercial выставляет
+            # AURALOOM_EDITION=commercial).
+            old_edition = os.environ.get(policy.EDITION_ENV)
             try:
-                if not policy.cpml_accepted(tmp):
-                    return chk.fail("accept_cpml() не создал валидный файл")
-                backend = tts.create(policy.CPML_ENGINE)
-                if type(backend).__name__ != "XttsBackend":
-                    return chk.fail(
-                        f"после принятия создан {type(backend).__name__}")
+                os.environ[policy.EDITION_ENV] = "research"
+                policy.accept_cpml(tmp, method="ci-gate")
+                try:
+                    if not policy.cpml_accepted(tmp):
+                        return chk.fail("accept_cpml() не создал валидный файл")
+                    backend = tts.create(policy.CPML_ENGINE)
+                    if type(backend).__name__ != "XttsBackend":
+                        return chk.fail(
+                            f"после принятия создан {type(backend).__name__}")
+                finally:
+                    policy.revoke_cpml(tmp)
+                if policy.cpml_accepted(tmp):
+                    return chk.fail("revoke_cpml() не убрал принятие")
+
+                # Коммерческая редакция: принятие CPML не является ключом.
+                os.environ[policy.EDITION_ENV] = "commercial"
+                policy.accept_cpml(tmp, method="ci-gate")
+                try:
+                    if policy.engine_allowed(policy.CPML_ENGINE, tmp):
+                        problems.append(
+                            "commercial: engine_allowed('xtts') после "
+                            "принятия CPML = True")
+                    if policy.sanitize_engine(
+                            policy.CPML_ENGINE, tmp) != policy.DEFAULT_ENGINE:
+                        problems.append(
+                            "commercial: sanitize_engine('xtts') не откатился")
+                    try:
+                        tts.create(policy.CPML_ENGINE)
+                    except PermissionError:
+                        pass
+                    else:
+                        problems.append(
+                            "commercial: create('xtts') создал бэкенд после "
+                            "принятия CPML")
+                    reason = policy.blocked_reason(policy.CPML_ENGINE, tmp)
+                    if not reason or "коммерческ" not in reason.lower():
+                        problems.append(
+                            "commercial: blocked_reason не объясняет запрет "
+                            "редакции")
+                finally:
+                    policy.revoke_cpml(tmp)
             finally:
-                policy.revoke_cpml(tmp)
-            if policy.cpml_accepted(tmp):
-                return chk.fail("revoke_cpml() не убрал принятие")
+                if old_edition is None:
+                    os.environ.pop(policy.EDITION_ENV, None)
+                else:
+                    os.environ[policy.EDITION_ENV] = old_edition
+            if problems:
+                return chk.fail("; ".join(problems))
         finally:
             if old is None:
                 os.environ.pop("AURALOOM_WORKSPACE", None)
             else:
                 os.environ["AURALOOM_WORKSPACE"] = old
     return chk.pass_("без файла — PermissionError; с файлом — XttsBackend; "
-                     "после отзыва — снова блок")
+                     "после отзыва — снова блок; commercial не открывается")
+
+
+def check_engine_editions() -> Check:
+    """Единый allowlist движков по редакциям (research_policy)."""
+    chk = Check("engine-editions", "Allowlist движков по редакциям")
+    problems: list[str] = []
+    old_edition = os.environ.get(policy.EDITION_ENV)
+    old_ws = os.environ.get("AURALOOM_WORKSPACE")
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["AURALOOM_WORKSPACE"] = tmp
+        try:
+            os.environ[policy.EDITION_ENV] = "commercial"
+            for engine_id in policy.COMMERCIAL_ENGINES:
+                if not policy.engine_allowed(engine_id, tmp):
+                    problems.append(f"commercial: {engine_id} запрещён")
+            for engine_id in policy.RESEARCH_ONLY_ENGINES:
+                if policy.engine_allowed(engine_id, tmp):
+                    problems.append(f"commercial: {engine_id} разрешён")
+            if policy.sanitize_engine(
+                    policy.MOSS_ENGINE, tmp) != policy.DEFAULT_ENGINE:
+                problems.append("commercial: sanitize_engine(MOSS) не откатился")
+            if policy.MOSS_ENGINE in tts.engine_ids():
+                problems.append("commercial: MOSS остался в каталоге движков")
+            try:
+                tts.create(policy.MOSS_ENGINE)
+            except PermissionError:
+                pass
+            else:
+                problems.append("commercial: create(MOSS) создал бэкенд")
+
+            os.environ[policy.EDITION_ENV] = "research"
+            for engine_id in policy.COMMERCIAL_ENGINES + (policy.MOSS_ENGINE,):
+                if not policy.engine_allowed(engine_id, tmp):
+                    problems.append(f"research: {engine_id} запрещён")
+            if policy.MOSS_ENGINE not in tts.engine_ids():
+                problems.append("research: MOSS отсутствует в каталоге движков")
+            if policy.engine_allowed(policy.CPML_ENGINE, tmp):
+                problems.append("research: XTTS разрешён без принятия CPML")
+        finally:
+            if old_edition is None:
+                os.environ.pop(policy.EDITION_ENV, None)
+            else:
+                os.environ[policy.EDITION_ENV] = old_edition
+            if old_ws is None:
+                os.environ.pop("AURALOOM_WORKSPACE", None)
+            else:
+                os.environ["AURALOOM_WORKSPACE"] = old_ws
+    if problems:
+        return chk.fail("; ".join(problems))
+    return chk.pass_("commercial: XTTS/MOSS запрещены; research: MOSS доступен, "
+                     "XTTS только по CPML")
 
 
 def find_steam_marker(bundle: str) -> str:
@@ -346,7 +440,8 @@ def run(bundle: str, policy_only: bool, commercial: bool = False,
         unsafe_test_profile: bool = False,
         extra_bundles: tuple[str, ...] = (),
         installers: tuple[str, ...] = ()) -> list[Check]:
-    checks = [check_apache_default(), check_xtts_gate()]
+    checks = [check_apache_default(), check_xtts_gate(),
+              check_engine_editions()]
     if commercial:
         checks.append(check_commercial_profile(profile_path,
                                                unsafe_test_profile))

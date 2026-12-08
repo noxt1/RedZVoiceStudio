@@ -1,13 +1,18 @@
 """Лицензионная политика релиза Auraloom.
 
-Единое место, где решается, какие TTS-движки можно предлагать и загружать.
-Apache-2.0 движки доступны всегда. XTTS-v2 требует отдельного принятия
-Coqui Public Model License (CPML); без него движок нельзя ни выбрать, ни
-скачать, ни загрузить.
+Единый источник правды о том, какие TTS-движки можно предлагать, скачивать
+и загружать в каждой редакции (edition):
 
-Steam-сборка определяется маркером `steam_release.flag` рядом с EXE/в
-`_MEIPASS` или переменной `AURALOOM_RELEASE=steam`. В ней default-движок —
-Apache-2.0, а XTTS остаётся только явной опцией после принятия CPML.
+* ``commercial`` (Steam/платная сборка) — только движки из
+  ``COMMERCIAL_ENGINES``. XTTS-v2 запрещён безусловно: принятие CPML не
+  снимает запрет. MOSS-TTS-Realtime исключён решением D-03.
+* ``research`` (тестовая/исследовательская конфигурация) — все движки;
+  XTTS-v2 дополнительно требует принятия CPML.
+
+Редакция объявляется маркерами сборки: ``commercial_release.flag`` или
+``steam_release.flag`` рядом с EXE/в ``_MEIPASS``, переменными
+``AURALOOM_EDITION``/``AURALOOM_RELEASE``. Без маркеров (dev/test) действует
+``research``: коммерческий режим всегда включается явно, а не по умолчанию.
 """
 
 from __future__ import annotations
@@ -18,16 +23,33 @@ import sys
 import time
 
 # ZONOS3-Mini — Apache-2.0, 43 языка, обычный transformers. Это дефолт
-# релиза; Qwen оставлен альтернативой, MOSS — экспериментальной.
+# релиза; Qwen оставлен альтернативой, MOSS — только для research.
 DEFAULT_ENGINE = "zonos3-mini"
-APACHE_ENGINES = (
+CPML_ENGINE = "xtts"
+MOSS_ENGINE = "moss-tts-realtime"
+
+# --- Редакции и allowlist движков -----------------------------------------
+COMMERCIAL = "commercial"
+RESEARCH = "research"
+EDITION_ENV = "AURALOOM_EDITION"
+COMMERCIAL_MARKER = "commercial_release.flag"
+
+# Единственный allowlist по редакциям. Всё остальное (каталог Model Manager,
+# runtime loader, упаковка, CI-гейт) выводится из этих таблиц.
+COMMERCIAL_ENGINES = (
     "qwen3-tts-0.6b",
     "qwen3-tts-1.7b",
     "zonos3-mini",
-    "moss-tts-realtime",
 )
-CPML_ENGINE = "xtts"
-ALL_ENGINES = APACHE_ENGINES + (CPML_ENGINE,)
+RESEARCH_ONLY_ENGINES = (MOSS_ENGINE, CPML_ENGINE)
+EDITION_ENGINES = {
+    COMMERCIAL: COMMERCIAL_ENGINES,
+    RESEARCH: COMMERCIAL_ENGINES + RESEARCH_ONLY_ENGINES,
+}
+
+# Обратная совместимость с существующим кодом/тестами.
+APACHE_ENGINES = tuple(e for e in EDITION_ENGINES[RESEARCH] if e != CPML_ENGINE)
+ALL_ENGINES = EDITION_ENGINES[RESEARCH]
 
 CPML_LICENSE = "Coqui Public Model License 1.0"
 CPML_URL = "https://coqui.ai/cpml"
@@ -51,6 +73,44 @@ def is_steam_release() -> bool:
             if base and os.path.isfile(os.path.join(base, STEAM_MARKER)):
                 return True
     return False
+
+
+def _release_marker(name: str) -> bool:
+    """Есть ли маркер рядом с EXE или в `_MEIPASS` (только в собранной сборке)."""
+    if not getattr(sys, "frozen", False):
+        return False
+    bases = [getattr(sys, "_MEIPASS", ""), os.path.dirname(sys.executable)]
+    return any(base and os.path.isfile(os.path.join(base, name))
+               for base in bases)
+
+
+def current_edition() -> str:
+    """`commercial` или `research` для текущего процесса.
+
+    Коммерческая редакция не отключается: Steam/коммерческий маркер или
+    `AURALOOM_EDITION=commercial` сильнее любого research-окружения.
+    """
+    value = os.environ.get(EDITION_ENV, "").strip().lower()
+    if value in ("commercial", "steam", "release", "production", "prod"):
+        return COMMERCIAL
+    if is_steam_release():
+        return COMMERCIAL
+    if _release_marker(COMMERCIAL_MARKER):
+        return COMMERCIAL
+    return RESEARCH
+
+
+def is_commercial_edition() -> bool:
+    return current_edition() == COMMERCIAL
+
+
+def is_research_edition() -> bool:
+    return not is_commercial_edition()
+
+
+def edition_engines(edition: str | None = None) -> tuple[str, ...]:
+    """Allowlist движков для редакции (по умолчанию текущей)."""
+    return tuple(EDITION_ENGINES.get(edition or current_edition(), ()))
 
 
 def workspace_dir(explicit: str | None = None) -> str:
@@ -123,30 +183,58 @@ def revoke_cpml(workspace: str | None = None) -> None:
         pass
 
 
-def engine_allowed(engine_id: str, workspace: str | None = None) -> bool:
+def engine_allowed(engine_id: str, workspace: str | None = None,
+                   edition: str | None = None) -> bool:
+    """Разрешён ли движок в редакции.
+
+    Редакция проверяется ДО файла принятия CPML: в коммерческой редакции
+    XTTS запрещён даже при наличии `cpml_acceptance.json`, а MOSS исключён
+    решением D-03.
+    """
+    ed = edition or current_edition()
+    if engine_id not in EDITION_ENGINES.get(ed, ()):
+        return False
     if engine_id == CPML_ENGINE:
         return cpml_accepted(workspace)
-    return engine_id in ALL_ENGINES
+    return True
 
 
-def blocked_reason(engine_id: str, workspace: str | None = None) -> str:
+def blocked_reason(engine_id: str, workspace: str | None = None,
+                   edition: str | None = None) -> str:
+    ed = edition or current_edition()
+    if engine_id not in EDITION_ENGINES.get(ed, ()):
+        if engine_id == CPML_ENGINE:
+            return ("XTTS-v2 запрещён в коммерческой редакции: веса под "
+                    "Coqui Public Model License не допускают коммерческое "
+                    "использование, и принятие CPML не снимает запрет.")
+        if engine_id == MOSS_ENGINE:
+            return ("MOSS-TTS-Realtime исключён из коммерческой редакции "
+                    "(решение D-03: экспериментальный, ~11 ГБ VRAM, "
+                    "remote code).")
+        return f"движок {engine_id!r} недоступен в редакции {ed!r}"
     if engine_id == CPML_ENGINE and not cpml_accepted(workspace):
         return ("XTTS-v2 распространяется по Coqui Public Model License "
                 "(CPML). Примите лицензию, чтобы включить загрузку и синтез.")
     return ""
 
 
-def available_engines(engine_ids, workspace: str | None = None) -> list[str]:
-    return [eid for eid in engine_ids if engine_allowed(eid, workspace)]
+def available_engines(engine_ids, workspace: str | None = None,
+                      edition: str | None = None) -> list[str]:
+    return [eid for eid in engine_ids if engine_allowed(eid, workspace, edition)]
 
 
-def sanitize_engine(engine_id: str, workspace: str | None = None) -> str:
+def sanitize_engine(engine_id: str, workspace: str | None = None,
+                    edition: str | None = None) -> str:
     """Разрешённый id или Apache-дефолт. Никогда не возвращает запрещённый XTTS."""
     engine_id = (engine_id or "").strip()
-    if engine_id in ALL_ENGINES and engine_allowed(engine_id, workspace):
+    if engine_id in ALL_ENGINES and engine_allowed(engine_id, workspace, edition):
         return engine_id
     return DEFAULT_ENGINE
 
 
 def release_label() -> str:
-    return "steam" if is_steam_release() else "standard"
+    if is_steam_release():
+        return "steam"
+    if is_commercial_edition():
+        return "commercial"
+    return "standard"

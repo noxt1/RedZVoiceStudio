@@ -33,6 +33,12 @@ import archive_inventory
 VALID_STATUSES = {"APPROVED", "CONDITIONAL", "BLOCKED", "RESEARCH_ONLY", "UNVERIFIED"}
 BLOCKING_STATUSES = {"BLOCKED", "UNVERIFIED", "RESEARCH_ONLY"}
 
+# Движки, исключённые из коммерческой поставки решением владельца:
+# XTTS-v2 (CPML, D-01) и MOSS-TTS-Realtime (D-03). Профиль не должен
+# объявлять их ни как компонент, ни как путь поставки.
+EXCLUDED_ENGINE_HINTS = ("xtts", "moss")
+EXCLUDED_COMPONENT_FIELDS = ("id", "source_repo", "weights_id")
+
 PRODUCTION_PROFILE = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "commercial_release_profile.json")
@@ -329,6 +335,17 @@ def validate_profile(profile):
                 errors.append(
                     f"{cid}: {status} cannot have allowed use/redistribution")
 
+        # XTTS и MOSS не входят в коммерческую поставку: профиль не должен
+        # объявлять их компонентами (даже APPROVED).
+        for field in EXCLUDED_COMPONENT_FIELDS:
+            value = str(comp.get(field) or "").lower()
+            for hint in EXCLUDED_ENGINE_HINTS:
+                if hint in value:
+                    errors.append(
+                        f"{cid}: {field} references excluded engine "
+                        f"{hint!r} (XTTS/MOSS are not in the commercial "
+                        f"profile)")
+
     return len(errors) == 0, errors
 
 
@@ -504,6 +521,10 @@ def _name_nets(entry):
     if "xtts" in low:
         if "models--" in low or ext in WEIGHT_EXTS:
             errors.append(f"BLOCKED: XTTS weights found: {entry.display}")
+    if "moss" in low:
+        if "models--" in low or ext in WEIGHT_EXTS or ext in EXEC_EXTS:
+            errors.append(
+                f"RESEARCH_ONLY: MOSS artifact found: {entry.display}")
     if "piper" in low:
         if "models--" in low or ext in WEIGHT_EXTS or ext in EXEC_EXTS:
             errors.append(f"RESEARCH_ONLY: Piper artifact found: {entry.display}")

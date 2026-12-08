@@ -97,7 +97,8 @@ class XttsWeightsTests(unittest.TestCase):
 class FullRunTests(unittest.TestCase):
     def test_policy_only_run_returns_checks(self):
         checks = gate.run("", policy_only=True)
-        self.assertEqual([c.id for c in checks], ["apache-default", "xtts-gate"])
+        self.assertEqual([c.id for c in checks],
+                         ["apache-default", "xtts-gate", "engine-editions"])
         self.assertTrue(all(c.ok for c in checks), [c.detail for c in checks])
 
     def test_full_run_fails_on_empty_bundle(self):

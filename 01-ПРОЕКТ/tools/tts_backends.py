@@ -36,6 +36,7 @@ from __future__ import annotations
 import base64
 import gc
 import glob
+import hashlib
 import json
 import os
 import queue
@@ -174,7 +175,35 @@ ENGINE_SPECS: dict[str, dict] = {
 
 # Apache-2.0 идут первыми: это дефолтный набор релиза.
 # XTTS-v2 удалён из коммерческого продукта (CPML, некоммерческая лицензия).
+# Это статический список реализованных движков; доступность по редакции
+# фильтрует engine_ids() через tools/release_policy.py.
 ENGINE_IDS = tuple(k for k in ENGINE_SPECS if k != "xtts")
+
+# --- Закреплённые ревизии моделей -----------------------------------------
+# Единый источник для загрузчика и Model Manager: репозиторий -> commit SHA.
+# ZONOS3-Mini-hf: e39d30df... совпадает с commercial_release_profile.json
+# (zonos3-mini-hf) и LEGAL/MODEL_LICENSES.md.
+ZONOS3_HF_REVISION = "e39d30df560125d9c434acd5cb0e83e4c2d64e0d"
+PINNED_REVISIONS = {
+    ENGINE_SPECS["zonos3-mini"]["repo"]: ZONOS3_HF_REVISION,
+}
+# Критичные файлы HF-сборки Zonos: remote-code и конфиги хешируются при
+# загрузке и попадают в диагностику (ревизия неизменяема, поэтому хеши
+# стабильны).
+ZONOS3_CRITICAL_FILES = (
+    "config.json",
+    "configuration_zonos3.py",
+    "modeling_zonos3.py",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "voices.json",
+)
+ZONOS3_WEIGHT_FILES = ("model.safetensors", "voices.safetensors")
+# Явный research-обход пина: действует только вне коммерческой редакции.
+ZONOS3_ALLOW_UNPINNED_ENV = "AURALOOM_ZONOS_ALLOW_UNPINNED"
+WEIGHT_SUFFIXES = (".safetensors", ".bin", ".pth", ".pt", ".onnx", ".h5",
+                   ".ckpt", ".msgpack")
 
 # Языки Auraloom -> названия языков в API Qwen3-TTS.
 QWEN_LANGS = {
@@ -243,7 +272,14 @@ def engine_spec(engine_id: str) -> dict:
 
 
 def engine_ids() -> list[str]:
-    return list(ENGINE_IDS)
+    """Движки, доступные в текущей редакции.
+
+    Единый allowlist живёт в tools/release_policy.py: в коммерческой
+    редакции MOSS и XTTS отсутствуют, в research MOSS доступен.
+    """
+    if policy is None:
+        return list(ENGINE_IDS)
+    return [eid for eid in ENGINE_IDS if policy.engine_allowed(eid)]
 
 
 def hf_hub_dir() -> str:
@@ -256,12 +292,15 @@ def hf_hub_dir() -> str:
     return os.path.expanduser(r"~\.cache\huggingface\hub")
 
 
-def _snapshot_ready(folder: str) -> bool:
+def _snapshot_ready(folder: str, require_weights: bool = False) -> bool:
     """Снапшот полный: есть config.json и хотя бы один непустой файл.
 
     Раньше засчитывался любой непустой каталог: неполный снапшот ревизии
     PR (один `model.safetensors`) считался установленной моделью, а
     загрузчик потом падал на отсутствующем config.json.
+
+    `require_weights` используется для закреплённых ревизий: каталог с
+    конфигом и README без весов не должен считаться установленной моделью.
     """
     if not os.path.isdir(folder):
         return False
@@ -275,19 +314,30 @@ def _snapshot_ready(folder: str) -> bool:
         os.path.isfile(os.path.join(folder, n))
         and os.path.getsize(os.path.join(folder, n)) > 0
         for n in names)
-    return has_config and has_data
+    if not require_weights:
+        return has_config and has_data
+    has_weights = any(
+        n.endswith(WEIGHT_SUFFIXES)
+        and os.path.isfile(os.path.join(folder, n))
+        and os.path.getsize(os.path.join(folder, n)) > 0
+        for n in names)
+    return has_config and has_weights
 
 
-def hf_snapshot(repo: str) -> str:
+def hf_snapshot(repo: str, revision: str = "") -> str:
     """Локальная папка снапшота модели или пустая строка.
 
-    Порядок: сначала ревизия `refs/main`, затем остальные по убыванию
-    mtime. Возвращается только полный снапшот.
+    Без `revision` порядок прежний: ревизия `refs/main`, затем остальные по
+    убыванию mtime. С `revision` возвращается ТОЛЬКО точный снапшот этой
+    ревизии: ни `refs/main`, ни другой скачанный снапшот не подставляются.
     """
     base = os.path.join(hf_hub_dir(), "models--" + repo.replace("/", "--"))
     snaps_dir = os.path.join(base, "snapshots")
     if not os.path.isdir(snaps_dir):
         return ""
+    if revision:
+        folder = os.path.join(snaps_dir, revision.strip())
+        return folder if _snapshot_ready(folder, require_weights=True) else ""
     order = []
     try:
         with open(os.path.join(base, "refs", "main"), encoding="utf-8") as fh:
@@ -312,14 +362,76 @@ def hf_snapshot(repo: str) -> str:
     return ""
 
 
+def snapshot_revision(folder: str) -> str:
+    """Ревизия (имя каталога commit SHA) скачанного снапшота."""
+    if not folder:
+        return ""
+    return os.path.basename(os.path.normpath(folder))
+
+
+def file_sha256(path: str) -> str:
+    """SHA-256 файла потоком (критичные файлы моделей небольшие)."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def snapshot_fingerprint(folder: str) -> dict:
+    """Хеши критичных файлов и размеры весов для диагностики.
+
+    Многогигабайтные веса не хешируются на каждом старте (это секунды
+    задержки); они учитываются размером. Хеши конфигов и remote-code
+    позволяют обнаружить подмену файлов внутри неизменяемой ревизии.
+    """
+    result: dict = {"revision": snapshot_revision(folder),
+                    "files": {}, "weights": {}}
+    if not folder:
+        return result
+    for name in ZONOS3_CRITICAL_FILES:
+        path = os.path.join(folder, name)
+        if os.path.isfile(path):
+            result["files"][name] = file_sha256(path)
+    for name in ZONOS3_WEIGHT_FILES:
+        path = os.path.join(folder, name)
+        if os.path.isfile(path):
+            result["weights"][name] = os.path.getsize(path)
+    return result
+
+
 def model_installed(engine_id: str) -> bool:
+    """Установлена ли модель ЦЕЛИКОМ для текущей редакции.
+
+    Для закреплённых репозиториев нужна именно закреплённая ревизия; для
+    запрещённых в редакции движков — False (Model Manager не показывает их
+    установленными).
+    """
+    if policy is not None and not policy.engine_allowed(engine_id):
+        return False
     spec = engine_spec(engine_id)
     repos = [spec["repo"]] + list(spec.get("extra_repos") or [])
-    return all(bool(hf_snapshot(repo)) for repo in repos)
+    return all(bool(hf_snapshot(repo, PINNED_REVISIONS.get(repo, "")))
+               for repo in repos)
 
 
 def languages_for(engine_id: str) -> list[str]:
     return list(engine_spec(engine_id)["languages"])
+
+
+def _require_engine_allowed(engine_id: str) -> None:
+    """Последняя линия защиты runtime: policy проверяется и в create(), и здесь.
+
+    Прямое создание backend-класса в обход фабрики не должно включать
+    движок, запрещённый в редакции (XTTS в commercial, MOSS в commercial).
+    """
+    if policy is None:
+        return
+    workspace = os.environ.get("AURALOOM_WORKSPACE")
+    if not policy.engine_allowed(engine_id, workspace):
+        raise PermissionError(
+            policy.blocked_reason(engine_id, workspace)
+            or f"движок {engine_id} запрещён лицензионной политикой")
 
 
 # ---------------------------------------------------------------------------
@@ -639,6 +751,9 @@ class XttsBackend(TtsBackend):
         self._stream_chunk = 10
 
     def load(self, reference: str, device: str = "cuda") -> None:
+        # Даже при наличии cpml_acceptance.json коммерческая редакция
+        # запрещает XTTS: policy проверяет редакцию раньше CPML.
+        _require_engine_allowed("xtts")
         # COQUI_TOS_AGREED — технический флаг библиотеки, а не согласие
         # пользователя. Проверка принятия CPML уже выполнена в create().
         os.environ["COQUI_TOS_AGREED"] = "1"
@@ -1067,22 +1182,70 @@ class Zonos3Backend(TtsBackend):
         self._device = "cuda"
         self.sample_rate = SAMPLE_RATE
         self._fast_moe = False
+        # Диагностика загрузки: фактическая ревизия, политика и хеши.
+        self.revision = ""
+        self.snapshot = ""
+        self.revision_policy = ""
+        self.fingerprint: dict = {}
+
+    def _resolve_snapshot(self) -> str:
+        """Точная закреплённая ревизия. Ни сетевого, ни другого фолбэка нет."""
+        repo = self.spec["repo"]
+        expected = PINNED_REVISIONS.get(repo, "")
+        if not expected:
+            return hf_snapshot(repo) or repo
+        path = hf_snapshot(repo, expected)
+        if path:
+            actual = snapshot_revision(path)
+            if actual.lower() != expected.lower():
+                raise RuntimeError(
+                    f"{self.title}: снапшот {actual!r} не совпадает с "
+                    f"закреплённой ревизией {expected}")
+            self.revision = actual
+            self.snapshot = path
+            self.revision_policy = "pinned"
+            self.fingerprint = snapshot_fingerprint(path)
+            return path
+        found = snapshot_revision(hf_snapshot(repo))
+        allow_unpinned = (
+            os.environ.get(ZONOS3_ALLOW_UNPINNED_ENV, "") == "1"
+            and (policy is None or not policy.is_commercial_edition()))
+        if allow_unpinned and found:
+            path = hf_snapshot(repo)
+            self.revision = found
+            self.snapshot = path
+            self.revision_policy = "unpinned-research"
+            self.fingerprint = snapshot_fingerprint(path)
+            return path
+        raise RuntimeError(
+            f"{self.title}: нужна закреплённая ревизия {expected} модели "
+            f"{repo}; локально найдено: {found or 'ничего'}. Другая ревизия "
+            "не подставляется, сетевой репозиторий не используется. "
+            f"Скачайте ревизию {expected} на странице «Модели».")
 
     def load(self, reference: str, device: str = "cuda") -> None:
+        # Сначала проверяем локальную ревизию (без тяжёлых импортов и сети):
+        # ошибка должна быть внятной, а не «модель не распознана».
+        path = self._resolve_snapshot()
         import torch
         from transformers import AutoModel
 
         t0 = time.time()
         self._device = "cuda" if device != "cpu" and torch.cuda.is_available() \
             else "cpu"
-        path = hf_snapshot(self.spec["repo"]) or self.spec["repo"]
         dtype = torch.bfloat16 if self._device == "cuda" else torch.float32
+        # trust_remote_code исполняет код из ЗАКРЕПЛЁННОЙ ревизии. Ревизия
+        # проверена выше, а critical-файлы её захеджированы в fingerprint;
+        # local_files_only гарантирует, что загрузчик не сходит в сеть и не
+        # подменит ревизию.
         try:
             model = AutoModel.from_pretrained(path, trust_remote_code=True,
-                                              dtype=dtype)
+                                              dtype=dtype,
+                                              local_files_only=True)
         except TypeError:
             model = AutoModel.from_pretrained(path, trust_remote_code=True,
-                                              torch_dtype=dtype)
+                                              torch_dtype=dtype,
+                                              local_files_only=True)
         model = model.to(self._device)
         model.eval()
         self.model = model
@@ -1175,6 +1338,17 @@ class Zonos3Backend(TtsBackend):
         self.last_first_chunk_ms = first or int((time.time() - t0) * 1000)
         self.last_synth_ms = int((time.time() - t0) * 1000)
         self.last_audio_seconds = produced / float(SAMPLE_RATE)
+
+    def stats(self) -> dict:
+        data = super().stats()
+        data.update({
+            "model_revision": self.revision,
+            "revision_policy": self.revision_policy,
+            "snapshot": os.path.basename(self.snapshot) if self.snapshot else "",
+            "file_hashes": dict(self.fingerprint.get("files") or {}),
+            "weight_sizes": dict(self.fingerprint.get("weights") or {}),
+        })
+        return data
 
     def _release(self) -> None:
         self._emb = None
@@ -1297,6 +1471,9 @@ class MossRealtimeBackend(TtsBackend):
 
     # -- контракт ----------------------------------------------------------
     def load(self, reference: str, device: str = "cuda") -> None:
+        # MOSS исключён из коммерческой редакции (D-03); проверка нужна и
+        # при прямом создании backend в обход create().
+        _require_engine_allowed("moss-tts-realtime")
         import torch
 
         t0 = time.time()
