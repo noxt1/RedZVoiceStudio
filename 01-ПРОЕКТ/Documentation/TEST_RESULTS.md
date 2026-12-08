@@ -75,6 +75,11 @@
 | G8 | 2026-12-08 | Маршрут VB-CABLE | **267 мс** медиана (256–278), корреляция ~0,73, погрешность ±40 мс | `TTS_REAL_PLAYBACK_MEASUREMENTS.md` §2 | `MEASURED` |
 | G9 | 2026-12-08 | **Playback start** Zonos | Buffer-ready + 267 мс маршрута: P50 short ES 495, short RU 518, long ES 716, long RU 854 мс (P90 505–914) | там же §4 | `ESTIMATED` (явно не измерено) |
 | G11 | 2026-12-08 | Прямой playback-start по каждому прогону | Не получен: queue starvation размывает корреляцию | там же §3, §6 | `NOT VERIFIED` |
+| G12 | 2026-12-08 | Baseline установленного HF-порта, production `Zonos3Backend.stream`, warm N=20/20/10 RU + 6 ES | TTFA P50/P90: short **1106/1311**, medium **1520/1625**, long **1639/1738** мс; RTF P50 0,50–0,69; cold (3 процесса): load 7405–7816 мс, TTFA 1769–1915 мс | `REPORTS/STAGE_1_ZONOS_PREFIX_STREAMING.md` §B | `MEASURED` |
+| G13 | 2026-12-08 | Prefix-декодер upstream (`77a3baf`) на HF-порте, изолированный прототип, 24 прогона (8 фраз × 3) | TTFA P50 **288–330 мс**, first chunk ready **307–405 мс**, SNR против whole decode **40–54 дБ**, 0 подозрительных стыков; строчный цикл совпал с `generate()` по кодам на 4 фразах | `REPORTS/STAGE_1_ZONOS_PREFIX_STREAMING.md` §E | `MEASURED` |
+| G14 | 2026-12-08 | Early partial-frame decode (`codebooks=1`, `first_only`), 8 прогонов | TTFA P50 **90–96 мс**, first ready **110–152 мс**, SNR **17–32 дБ** (P50 20,6–27,7) | `REPORTS/STAGE_1_ZONOS_PREFIX_STREAMING.md` §E | `MEASURED` |
+| G15 | 2026-12-08 | Стратегии буфера по измеренным таймлайнам (24 прогона) | minimal: старт 318 мс, **24 underrun** (0,84 с); moderate: 499 мс, 0; adaptive: **385 мс, 0** | `REPORTS/STAGE_1_ZONOS_PREFIX_STREAMING.md` §F | `MEASURED` (симуляция часов устройства по реальным таймстампам) |
+| G16 | 2026-12-08 | Реальный T6/T7 на VB-CABLE + loopback, `ru_s1` | T6: прототип **536–672 мс**, baseline **1048–1157 мс**; T7: прототип 1558 мс, baseline 2350–2551 мс (маршрут 0,8–1,6 с; один T7 NOT MEASURED) | `REPORTS/STAGE_1_ZONOS_PREFIX_STREAMING.md` §J | `MEASURED` T6; T7 `PARTIAL` (оценка loopback) |
 
 Важно: «33 мс» (G3) — размер первого аудиочанка, **не TTFA**. Warm TTFA —
 219–587 мс (G1). Три контекста Zonos несравнимы: установленный порт под игрой
@@ -147,7 +152,7 @@ upstream prefix streaming (0,22–0,59 с) — разные реализации
 | MT | текст → перевод | D2 62–282 мс; D3 114–190 мс в пайплайне; D1 опровергнут | `MEASURED` |
 | TTFA | запрос синтеза → первый аудиосэмпл | G1 219–587 мс (upstream); F1 1219–1771 мс (HF-порт); E1 2963–4855 мс (под игрой) | `MEASURED` (несравнимые реализации) |
 | first chunk | размер первого отданного чанка | G3 1470 сэмплов = 33 мс | `MEASURED` |
-| playback start | первый сэмпл в устройстве | G8 267 мс (маршрут CABLE); G9 оценка; G11 прямого замера нет | `ESTIMATED` / `NOT VERIFIED` |
+| playback start | первый сэмпл в устройстве | G8 267 мс (маршрут CABLE); G9 оценка; G11 прямого замера нет; G16 T6 измерен (прототип 536–672 мс против baseline 1048–1157 мс), T7 частично — маршрут тестового потока 0,8–1,6 с | `ESTIMATED` / `NOT VERIFIED` (T7 `PARTIAL`) |
 | E2E | PTT release → слышимый звук | E2 3160–5071 мс (записанный сэмпл, без живого микрофона); E20 5–10 с (владелец); G1 0,54–1,36 с (upstream harness, другой путь) | `MEASURED` / `OWNER-OBSERVED`, единого протокола нет |
 | full playback | до последнего сэмпла | не измерялось | `NOT VERIFIED` |
 
