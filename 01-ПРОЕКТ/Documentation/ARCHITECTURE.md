@@ -2,6 +2,38 @@
 
 Только подтверждённое кодом и запуском. Базовая схема проверена 2026-11-16;
 TTS-слой (пять движков вместо одного) сверен с кодом 2026-12-02.
+Статусная матрица реализации добавлена 2026-12-08 по аудиту C
+(`B:\Auraloom-Project-Audit-2026-12-08\C_ARCHITECTURE_AND_STRATEGY.md`).
+
+## 0. Статус реализации (2026-12-08)
+
+Термины: **IMPLEMENTED** — в коде, используется боевыми путями/тестами;
+**PARTIAL** — примитив есть, контракт или покрытие неполные; **PLANNED** —
+спроектировано/решено, кода нет; **RESEARCH ONLY** — измерено/разобрано вне
+продукта; **NOT STARTED**.
+
+| Элемент | Статус | Доказательство |
+|---|---|---|
+| Два процесса GUI/engine, JSON-lines IPC v3 | `IMPLEMENTED` | §1, §3; `app/live_client.py:35` |
+| ASR faster-whisper: исходящая речь + partial входящей | `IMPLEMENTED` | `tools/live_translate.py` |
+| MT opus-mt: цепочки, кэш, глоссарий | `IMPLEMENTED` | §3, §3.1 |
+| Пять TTS-бэкендов за контрактом `TtsBackend` | `IMPLEMENTED` | §3.3; четыре id по умолчанию, `xtts` — за policy-гейтом |
+| Один TTS в памяти + `_TtsGate` | `IMPLEMENTED` | §3.3 |
+| Reference-клонирование и профили голоса | `IMPLEMENTED` (качество `PARTIAL`) | §3.3; `studio_core.py` |
+| Аудиомост, CABLE/наушники, loopback | `IMPLEMENTED` | §6 |
+| Диагностика: `op_id`, `diag`, очищенный ZIP | `IMPLEMENTED` | §3.4 |
+| Истинный потоковый TTS в движке по умолчанию | `PARTIAL` | Zonos HF-порт синтезирует клаузу целиком и режет на 0,5 с |
+| Единый streaming-владелец (scheduler, cancel, ack, buffer) | `PLANNED` | только дизайн `auraloom_stream` в B: research |
+| Учёт underrun и playback pre-roll | `PLANNED` | два независимых playback-владельца, underrun не считается |
+| Кэш voice conditioning | `PLANNED` | `AURALOOM_STREAMING_ENGINE_ARCHITECTURE.md` |
+| Prefix-декодер Zonos в Auraloom | `PLANNED` | upstream стримит (219–587 мс warm), HF-порт — нет |
+| Интеграция CosyVoice 3 | `RESEARCH ONLY` | нет кода в продукте |
+| Обучение/fine-tuning, датасет, собственные веса | `NOT STARTED` | нет пайплайна и данных |
+
+Что это значит: двухпроцессная архитектура, адаптеры движков и продуктовая
+интеграция реальны, но собственного потокового движка и собственных весов
+голоса пока нет. Дизайн `auraloom_stream` и порядок работ — ROADMAP этапы 1–4;
+детали исследования — `Documentation/RESEARCH_INDEX.md`.
 
 ## 1. Общая схема
 
@@ -112,6 +144,11 @@ TTS-слой (пять движков вместо одного) сверен с
   в интерфейсе — блок «Диагностика» в Настройках.
 
 ## 3.3. TTS-слой
+
+Уточнение (2026-12-08): «пять движков» в старых таблицах означает пять id
+(`zonos3-mini`, `qwen3-tts-0.6b`, `qwen3-tts-1.7b`, `moss-tts-realtime`,
+`xtts`). Фактически `ENGINE_IDS` содержит четыре: `xtts` исключён из
+каталога и доступен только через `release_policy.py` после принятия CPML.
 
 ```
 Engine.speak/_synthesize_incoming

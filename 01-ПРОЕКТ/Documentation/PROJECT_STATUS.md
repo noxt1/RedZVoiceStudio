@@ -4,10 +4,12 @@
 `AI_HANDOFF.md` и `AUDIT/`.
 
 - Дата сверки: **2026-12-08**
-- Ветка: **`perf/latency-diagnosis-2026-12-07`**
-- HEAD на момент сверки: **`8b393fb38ff95e2de99cb2786df0884e2d15d3bd`**
-  («docs(audit): final storage inventory and cleanup report 2026-12-08»)
-- `main` не изменялся; push/merge не выполнялись.
+- Ветка: **`perf/latency-diagnosis-2026-12-07`** (документационная ветка
+  `docs/project-audit-2026-12-08` создана от HEAD для консолидации документации)
+- HEAD на момент сверки: **`f006de63fa36ee11369233121f0dbe7d0b73c9ff`**
+  («docs(roadmap): strategic roadmap stages 0-7 and project status 2026-12-08»;
+  тесты и очистка сняты на предыдущем `8b393fb`)
+- `main` не изменялся; слияния в `main` не было.
 
 ## Статус разработки
 
