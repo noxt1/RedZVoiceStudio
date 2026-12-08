@@ -178,11 +178,12 @@ Qwen3-TTS 0.6B/1.7B, MOSS-TTS-Realtime (экспериментально). XTTS-
 | Документ | О чём |
 |---|---|
 | [AI_HANDOFF.md](AI_HANDOFF.md) | **главный документ передачи**: состояние, архитектура, реализовано/проверено/нет, модели, задержки, аудио-маршруты, готовность к релизу, миграция бренда |
+| [PROJECT_STATUS.md](PROJECT_STATUS.md) | **краткий статус**: ветка/HEAD, состояние разработки, бенчмарка и очистки, блокеры, текущий этап ROADMAP и следующая задача |
 | [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md) | что за продукт, экраны, сценарии, реализовано/запланировано |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | подтверждённая кодом архитектура, IPC, состояния, данные |
 | [TTS_ENGINES.md](TTS_ENGINES.md) | все пять TTS-движков (ZONOS3-Mini, Qwen3-TTS, MOSS, XTTS-v2): контракт, лицензии, reference, замеры, ограничения |
 | [FEATURE_PARITY.md](FEATURE_PARITY.md) | **обязательный**: Legacy ↔ новый UI, что перенесено, что нет |
-| [ROADMAP.md](ROADMAP.md) | **единственный актуальный план**: ID, приоритеты, статусы и критерии закрытия (сверен 03.12) |
+| [ROADMAP.md](ROADMAP.md) | **единственный актуальный стратегический план**: этапы 0–7, статусы, зависимости, критерии завершения и следующий шаг (сверен 08.12) |
 | [BUILD_RETENTION.md](BUILD_RETENTION.md) | **политика хранения сборок**: CURRENT + PREVIOUS + STAGING, где реализована ротация, команды и тесты |
 | [AUDIT/AURALOOM_BUILD_RETENTION_2026-12-03.md](AUDIT/AURALOOM_BUILD_RETENTION_2026-12-03.md) | **финальная очистка 03.12**: что удалено (8,37 ГБ), размеры, junction, тесты ротации |
 | [AUDIT/AURALOOM_RC4_1_RELEASE_HANDOFF_2026-12-03.md](AUDIT/AURALOOM_RC4_1_RELEASE_HANDOFF_2026-12-03.md) | **RC4.1**: причина ошибки установщика, исправление, тесты, единый ZIP и его SHA-256 |
