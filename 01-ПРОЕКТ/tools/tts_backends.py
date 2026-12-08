@@ -199,6 +199,11 @@ ZONOS3_CRITICAL_FILES = (
     "special_tokens_map.json",
     "voices.json",
 )
+# Файлы, которые transformers исполняет при trust_remote_code=True
+# (auto_map в config.json: AutoConfig -> configuration_zonos3.Zonos3MiniConfig,
+# AutoModel -> modeling_zonos3.Zonos3MiniForTextToSpeech). Обязаны входить в
+# ZONOS3_CRITICAL_FILES: иначе код исполнялся бы без хеша в диагностике.
+ZONOS3_REMOTE_CODE_FILES = ("configuration_zonos3.py", "modeling_zonos3.py")
 ZONOS3_WEIGHT_FILES = ("model.safetensors", "voices.safetensors")
 # Явный research-обход пина: действует только вне коммерческой редакции.
 ZONOS3_ALLOW_UNPINNED_ENV = "AURALOOM_ZONOS_ALLOW_UNPINNED"

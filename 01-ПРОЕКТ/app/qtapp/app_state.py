@@ -68,6 +68,9 @@ class AppState(QObject):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
+        # Редакция должна доехать до дочернего engine/python.exe: маркер
+        # сборки видит только frozen GUI, а движок определяет редакцию сам.
+        lic.export_edition_env()
         self._engine_state = STATE_STOPPED
         self._engine_error = ""
         self._bridge_on = False
@@ -246,12 +249,31 @@ class AppState(QObject):
         self._asr_model = str(cfg.get("asr_model", "") or "")
         # TTS-движок сохраняется между запусками; сама модель не
         # загружается при старте — только вместе с кнопкой «Запустить».
-        # Apache-2.0 — дефолт релиза. Сохранённый XTTS допускается только
-        # при действующем принятии CPML; иначе молча откатываемся на Apache.
-        tts_engine = str(cfg.get("tts_engine", lic.DEFAULT_ENGINE) or "")
-        if tts_engine not in lic.ALL_ENGINES:
-            tts_engine = lic.DEFAULT_ENGINE
-        self._tts_engine = lic.sanitize_engine(tts_engine)
+        # Apache-2.0 — дефолт релиза. Сохранённый движок, запрещённый
+        # редакцией (XTTS/MOSS в commercial) или без принятия CPML,
+        # заменяется разрешённым; остальные настройки не трогаются.
+        saved_engine = str(cfg.get("tts_engine", "") or "")
+        candidate = saved_engine if saved_engine in lic.ALL_ENGINES \
+            else lic.DEFAULT_ENGINE
+        self._tts_engine = lic.sanitize_engine(candidate)
+        self._startup_notice = ""
+        self._startup_notice_shown = False
+        if saved_engine and saved_engine != self._tts_engine:
+            reason = (lic.blocked_reason(saved_engine)
+                      if saved_engine in lic.ALL_ENGINES
+                      else f"неизвестный движок {saved_engine!r}")
+            self._startup_notice = (
+                f"Сохранённый TTS-движок «{saved_engine}» недоступен: "
+                f"{reason or 'запрещён политикой релиза'} "
+                f"Выбран «{self._tts_engine}».")
+            # Переписываем только tts_engine и только когда движок запрещён
+            # редакцией (XTTS/MOSS в commercial): остальные ключи (включая
+            # незнакомые этой версии) остаются в ui_settings.json. В research
+            # сохранённый XTTS без CPML не затирается — после принятия
+            # лицензии выбор снова станет доступен.
+            if saved_engine in lic.ALL_ENGINES \
+                    and saved_engine not in lic.edition_engines():
+                self._persist_migrated_engine(self._tts_engine)
         self._active_profile = sp.get_active_profile()
 
         # банк фраз нужен сразу — страницы QML читают его при загрузке
@@ -741,6 +763,11 @@ class AppState(QObject):
         """Выбранный TTS-движок (сохраняется в ui_settings.json)."""
         return self._tts_engine
 
+    @Property(str, notify=settingsChanged)
+    def startupNotice(self) -> str:
+        """Почему сохранённый движок заменён при старте (пусто — всё ок)."""
+        return self._startup_notice
+
     @Property(bool, notify=settingsChanged)
     def cpmlAccepted(self) -> bool:
         return lic.cpml_accepted()
@@ -755,17 +782,34 @@ class AppState(QObject):
 
     @Property("QVariantList", notify=settingsChanged)
     def ttsEngineItems(self):
-        items = [
-            {"label": "ZONOS3-Mini (Apache-2.0)", "value": "zonos3-mini"},
-            {"label": "Qwen3-TTS 0.6B (Apache-2.0)", "value": "qwen3-tts-0.6b"},
-            {"label": "Qwen3-TTS 1.7B (Apache-2.0)", "value": "qwen3-tts-1.7b"},
-            {"label": "MOSS-TTS-Realtime (Apache-2.0)", "value": "moss-tts-realtime"},
-        ]
-        # XTTS показываем только после явного принятия CPML: иначе его
-        # нельзя ни выбрать, ни скачать, ни загрузить.
-        if lic.cpml_accepted():
-            items.append({"label": "XTTS-v2 (CPML)", "value": "xtts"})
-        return items
+        """Движки, доступные в текущей редакции.
+
+        Состав берётся из единого allowlist tools/release_policy.py через
+        licensing.edition_engines(); здесь только подписи и порядок показа.
+        CPML-движок появляется лишь при действующем принятии CPML.
+        """
+        labels = {
+            "zonos3-mini": "ZONOS3-Mini (Apache-2.0)",
+            "qwen3-tts-0.6b": "Qwen3-TTS 0.6B (Apache-2.0)",
+            "qwen3-tts-1.7b": "Qwen3-TTS 1.7B (Apache-2.0)",
+            "moss-tts-realtime": "MOSS-TTS-Realtime (Apache-2.0)",
+            "xtts": "XTTS-v2 (CPML)",
+        }
+        # Порядок — только удобство показа; членство определяет политика.
+        order = {"zonos3-mini": 0, "qwen3-tts-0.6b": 1,
+                 "qwen3-tts-1.7b": 2, "moss-tts-realtime": 3, "xtts": 4}
+        engines = [eid for eid in lic.edition_engines()
+                   if lic.engine_allowed(eid)]
+        engines.sort(key=lambda eid: (order.get(eid, 99), eid))
+        return [{"label": labels.get(eid, eid), "value": eid}
+                for eid in engines]
+
+    @Property("QVariantList", notify=settingsChanged)
+    def ttsSetupEngineItems(self):
+        """Список для мастера настройки: без движков, требующих отдельного
+        принятия лицензии (CPML принимается только на странице «Модели»)."""
+        return [item for item in self.ttsEngineItems
+                if item["value"] != lic.CPML_ENGINE]
 
     @Slot()
     def acceptCpml(self) -> None:
@@ -1575,6 +1619,11 @@ class AppState(QObject):
 
     def _apply_startup_defaults(self) -> None:
         """Всё готово сразу после старта: кабель, мост, хоткеи, движок."""
+        if self._startup_notice and not self._startup_notice_shown:
+            # QML подключается к statusMessage после конструктора: сообщение
+            # о миграции откладывается до этого момента.
+            self._startup_notice_shown = True
+            self.statusMessage.emit(self._startup_notice, "warn")
         try:
             if not self._out_list or not self._in_list:
                 self.refreshDevices()
@@ -1881,6 +1930,26 @@ class AppState(QObject):
     # ------------------------------------------------------------------
     def _settings_file(self) -> str:
         return os.path.join(sp.workspace(), "ui_settings.json")
+
+    def _persist_migrated_engine(self, engine_id: str) -> None:
+        """Записать только tts_engine, сохранив остальные ключи файла.
+
+        Полная перезапись через _save_settings() потеряла бы ключи, которых
+        эта версия приложения ещё не знает. Здесь меняется одно поле.
+        """
+        path = self._settings_file()
+        try:
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except Exception:
+            return
+        if not isinstance(data, dict) or data.get("tts_engine") == engine_id:
+            return
+        data["tts_engine"] = engine_id
+        try:
+            self._atomic_write_json(path, data)
+        except Exception:
+            pass
 
     @staticmethod
     def _atomic_write_json(path: str, data) -> None:

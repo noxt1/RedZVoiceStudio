@@ -413,8 +413,7 @@ Item {
                     visible: wizard.step === 3
 
                     Repeater {
-                        model: appState.ttsEngineItems.filter(
-                                   function (item) { return item.value !== "xtts" })
+                        model: appState.ttsSetupEngineItems
 
                         delegate: Rectangle {
                             width: Math.min(560, parent.width)

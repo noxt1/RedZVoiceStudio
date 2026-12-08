@@ -23,6 +23,10 @@ import tts_backends as tb  # noqa: E402
 REPO = tb.ENGINE_SPECS["zonos3-mini"]["repo"]
 EXPECTED = tb.ZONOS3_HF_REVISION
 OTHER = "f" * 40
+# Upstream-компонент из commercial_release_profile.json: только провенанс,
+# продукт его не скачивает и не исполняет.
+UPSTREAM_REPO = "Zyphra/ZONOS3-Mini"
+UPSTREAM_REV = "2921b8821772b0bd10a04456863d21abf9d2f283"
 _ENV_KEYS = ("HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE", "HF_HOME",
              "AURALOOM_EDITION", "AURALOOM_RELEASE", "AURALOOM_CHANNEL",
              "AURALOOM_STEAM", tb.ZONOS3_ALLOW_UNPINNED_ENV)
@@ -159,6 +163,53 @@ class BackendDiagnosticsTests(SnapshotCase):
         os.environ["AURALOOM_EDITION"] = policy.COMMERCIAL
         with self.assertRaises(RuntimeError):
             tb.Zonos3Backend()._resolve_snapshot()
+
+
+class RevisionSeparationTests(SnapshotCase):
+    """HF-сборка (исполняется) и upstream (только провенанс) не смешиваются."""
+
+    def test_profile_keeps_hf_and_upstream_revisions_distinct(self):
+        import commercial_profile as cp
+        profile = cp.load_profile(cp.PRODUCTION_PROFILE)
+        comps = {c["id"]: c for c in profile["components"]}
+        self.assertEqual(comps["zonos3-mini-hf"]["revision"],
+                         tb.ZONOS3_HF_REVISION)
+        self.assertEqual(comps["zonos3-mini"]["revision"], UPSTREAM_REV)
+        self.assertNotEqual(tb.ZONOS3_HF_REVISION, UPSTREAM_REV)
+
+    def test_loader_pins_only_the_hf_build(self):
+        self.assertEqual(tb.ENGINE_SPECS["zonos3-mini"]["repo"], REPO)
+        self.assertEqual(set(tb.PINNED_REVISIONS), {REPO})
+        self.assertNotIn(UPSTREAM_REPO, tb.PINNED_REVISIONS)
+
+    def test_upstream_snapshot_is_not_substituted_for_hf(self):
+        upstream = os.path.join(
+            os.environ["HF_HUB_CACHE"],
+            "models--" + UPSTREAM_REPO.replace("/", "--"),
+            "snapshots", UPSTREAM_REV)
+        os.makedirs(upstream)
+        with open(os.path.join(upstream, "config.json"), "w",
+                  encoding="utf-8") as fh:
+            fh.write('{"model_type": "zonos3"}')
+        with open(os.path.join(upstream, "model.safetensors"), "wb") as fh:
+            fh.write(b"w" * 32)
+        with self.assertRaises(RuntimeError) as ctx:
+            tb.Zonos3Backend()._resolve_snapshot()
+        self.assertIn(EXPECTED, str(ctx.exception))
+
+
+class RemoteCodeCoverageTests(SnapshotCase):
+    def test_remote_code_files_are_critical_and_hashed(self):
+        self.assertTrue(set(tb.ZONOS3_REMOTE_CODE_FILES)
+                        <= set(tb.ZONOS3_CRITICAL_FILES))
+        folder = self._snapshot(EXPECTED)
+        for name in tb.ZONOS3_REMOTE_CODE_FILES:
+            with open(os.path.join(folder, name), "w",
+                      encoding="utf-8") as fh:
+                fh.write("executed under trust_remote_code")
+        fp = tb.snapshot_fingerprint(folder)
+        for name in tb.ZONOS3_REMOTE_CODE_FILES:
+            self.assertIn(name, fp["files"])
 
 
 if __name__ == "__main__":
