@@ -4,11 +4,13 @@
 распространять Auraloom как платный продукт (в том числе через Steam), и что
 для этого нужно сделать.
 
-**Дата последнего аудита:** 2026-12-02
-**Проверяемая сборка:** `chore/repo-structure-2026-12-01`, версия
-`2026.12.02-rc4` (тестовая и коммерческая сборки от 02.12.2026).
-**Статус готовности к коммерческому выпуску:** условно готов по упаковке и
-лицензиям зависимостей; остаётся один юридический блокер — XTTS-v2 (CPML).
+**Дата сверки:** 2026-12-08 (аудит 2026-12-02 дополнен).
+**Проверяемая сборка:** ветка `fix/compliance-policy-2026-12-08`, коммит кода
+`1fed1d8`; версия приложения `2026.12.10-rc5.13` (`app/branding.py`).
+**Статус готовности к коммерческому выпуску:** не готов. Блокеры: права на
+голосовые WAV/MP3/tts_ref (`UNVERIFIED`), неполные notices, лицензия
+собственного кода. XTTS-v2 (CPML) запрещён в коммерческой редакции
+безусловно, поэтому не является «переключаемым» блокером.
 
 ---
 
@@ -51,29 +53,38 @@ python tools/legal_report.py --engine <движок> --out Documentation/LEGAL  
 |---|---|---|
 | Модели ASR (Whisper CT2) | `VERIFIED` | MIT, коммерческое использование и распространение весов разрешены |
 | Модели перевода (OPUS-MT) | `VERIFIED_WITH_OBLIGATIONS` | 49 моделей Apache-2.0, 3 — CC-BY-4.0; нужна атрибуция |
-| ZONOS3-Mini (дефолтный TTS) | `VERIFIED` | Apache-2.0 (веса и HF-сборка) |
+| ZONOS3-Mini (дефолтный TTS) | `VERIFIED` с обязательствами | Веса Apache-2.0, HF-код Apache-2.0 (upstream GitHub MIT); HF-ревизия `e39d30df…` закреплена в коде `1fed1d8`; нужны NOTICE и ревью remote code |
 | Qwen3-TTS (0.6B / 1.7B + токенизатор) | `VERIFIED` | Apache-2.0 |
-| MOSS-TTS-Realtime + кодек | `VERIFIED` | веса и код рантайма — Apache-2.0 |
-| XTTS-v2 (CPML) | `BLOCKED` для коммерческой сборки | CPML запрещает коммерческое использование; нужно письменное разрешение Coqui |
+| MOSS-TTS-Realtime + кодек | `VERIFIED` (лицензия) / `EXCLUDED` (решение D-03) | веса и код рантайма — Apache-2.0; владелец исключил из commercial по техническим причинам, не по лицензии |
+| XTTS-v2 (CPML) | `BLOCKED` для коммерческой сборки | CPML запрещает коммерческое использование весов; в commercial движок запрещён безусловно (`release_policy`, 1fed1d8), research — только после принятия CPML |
+| Silero VAD v6 ONNX (в движке) | `APPROVED` (MIT), оформление `PARTIAL` | ONNX-ассет `faster-whisper 1.2.1` (MIT, SYSTRAN); upstream `snakers4/silero-vad` MIT, веса MIT по заявлению мейнтейнера. SHA-256 `4cbf549b…be17d2`; строки в матрице нет, upstream-ревизия не закреплена |
 | Qt / PySide6 6.12 | `COMPLIANT AFTER FIXES` | LGPLv3 допустим, но из бандла убраны GPLv3-only модули (сделано в этой ветке) |
 | VB-CABLE | `VERIFIED_WITH_OBLIGATIONS` | распространение с коммерческим ПО разрешено при атрибуции и donationware |
 | `piper_tts` в движке | `FIXED` | пакет удалён из движка 02.12; гейт движка — 0 блокеров |
-| Голосовые подсказки `es_MX-claude-high` | `UNVERIFIED` | лицензия **весов** не подтверждена: MODEL_CARD называет Apache-2.0 только для датасета, отдельного LICENSE нет. Веса не поставляются, но 18 готовых `voices/prompts/*.wav` входят в коммерческий ONEDIR-комплект (проверено по факту) — замена/исключение без кода |
+| Голосовые подсказки `es_MX-claude-high` | `UNVERIFIED` | лицензия **весов** не подтверждена: MODEL_CARD называет Apache-2.0 только для датасета, отдельного LICENSE нет. 18 WAV `voices/prompts/*.wav` есть в текущем ONEDIR/test-бандле; commercial payload исключает их кодом (`packaging_rules.commercial_excluded`, проверено 2026-12-08), но рантайм загружает их, если они есть |
+| `tts_ref`, 132 MP3 `player/mp3`, XTTS-fixture | `UNVERIFIED` / `BLOCKED` | Права на голосовые записи не подтверждены. Commercial payload исключает их кодом (тот же `packaging_rules`); test-бандл содержит; XTTS-fixture — производное CPML. Замена/разрешение — решение владельца |
 | `matplotlib` / `cycler` / `kiwisolver` / `torchcodec` | `VERIFIED` | PSF-2.0 / BSD-3-Clause; проверено по файлам `LICENSE` |
 
-**Оставшийся коммерческий блокер (P0):** XTTS-v2 в коммерческой
-конфигурации. GPLv3-only модули Qt и `piper_tts` устранены; новый комплект
-собран 02.12.2026 и прошёл `check_distribution.py`.
+**Коммерческие блокеры (2026-12-08):**
+1. **Голосовые ресурсы (P0/P1):** 18 WAV, `tts_ref`, 132 MP3 и XTTS-fixture
+   имеют статус `UNVERIFIED`/`BLOCKED`. Commercial payload исключает их кодом
+   (`packaging_rules.py` → `build_kit.py` app.zip, `build_installer.py`), но в
+   текущем ONEDIR/test-бандле они есть, а рантайм умеет их загружать. Нужно
+   разрешение правообладателя, замена или окончательное исключение.
+2. **XTTS-v2 (CPML):** в коммерческой редакции запрещён безусловно (код
+   `1fed1d8`); веса не поставляются. Правового разрешения на веса нет.
+3. **Notices:** полные тексты и обязательные атрибуции (Silero MIT, Zonos
+   Apache/NOTICE, Unicode/SentencePiece, Joe & Kuo, librosa ISC) не оформлены
+   полностью.
+4. **Матрица:** `LICENSE_MATRIX.csv/json` и `SBOM.spdx.json` сгенерированы
+   `tools/legal_report.py`; в них нет Silero VAD и голосовых ресурсов. Нужна
+   правка списка компонентов в `legal_report.py` и перегенерация, а не ручная
+   правка CSV.
+5. **Лицензия собственного кода Auraloom** не выбрана.
 
-**Открытый коммерческий блокер (P0/P1):** голосовые подсказки
-`es_MX-claude-high` (18 WAV в `voices/prompts/`) **входят в коммерческий
-ONEDIR-комплект** (проверено по факту: `04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ/.../commercial`
-и `05-КОМПЛЕКТ-ДЛЯ-ТЕСТЕРОВ/.../Commercial/payload/app.zip`), а права на них
-не подтверждены (`UNVERIFIED`). Коммерческое распространение этого комплекта
-не может считаться подтверждённым до получения разрешения правообладателя либо
-исключения/замены WAV. Исключение не требует правки кода (см.
-`MODEL_LICENSES.md`, раздел о голосе, и отчёт
-`AUDIT/AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md`).
+Источник деталей: `../REPORTS/COMPLIANCE_AND_RUNTIME_RECONCILIATION.md` §D4,
+`../DECISIONS.md` D-11…D-12, `MODEL_LICENSES.md`,
+`AURALOOM_VOICE_PROMPTS_DISTRIBUTION_AUDIT_2026-12-02.md`.
 
 ---
 

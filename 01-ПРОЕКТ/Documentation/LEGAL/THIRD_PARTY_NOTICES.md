@@ -6,8 +6,10 @@ LGPLv3 and GPLv3 texts (the `LICENSES/` folder of the repository). It is also
 the source for the "About / Third-party notices" screen. Keep it in English:
 it is a legal notice for end users, not internal documentation.
 
-Audit date: 2026-12-02. Versions refer to the `2026.12.02-rc4` build and the
-engine shipped with it.
+Audit date: 2026-12-08 (legal reconciliation). Versions refer to the
+`2026.12.10-rc5.13` application and the engine shipped with it
+(`faster-whisper 1.2.1`). This text is not yet complete: full licence texts of
+the MIT/Apache components still have to be added before release.
 
 ---
 
@@ -109,8 +111,16 @@ for every nested data file):
 
 These files are covered by the commercial release profile with the
 attribution notices above retained in this document (SciPy / Joe & Kuo;
-SentencePiece / Unicode-3.0). Silero VAD v6 (ONNX, shipped with
-faster-whisper) is MIT, Copyright (c) 2020-present Silero Team.
+SentencePiece / Unicode-3.0).
+
+Silero VAD v6 (ONNX, shipped with faster-whisper 1.2.1 as
+`faster_whisper/assets/silero_vad_v6.onnx`, SHA-256
+`4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2`,
+1 245 151 bytes) is MIT, Copyright (c) 2020-present Silero Team. The
+faster-whisper package that distributes this file is MIT (Copyright (c)
+2023 SYSTRAN), and the upstream repository <https://github.com/snakers4/silero-vad>
+is MIT; the maintainer has stated that the VAD weights are MIT as well. The
+upstream revision of the file is not pinned yet.
 
 ## Speech models
 
@@ -125,15 +135,24 @@ repositories at the user's request.
   require attribution: *"Translation models: Helsinki-NLP OPUS-MT
   (https://github.com/Helsinki-NLP/OPUS-MT), licensed under CC-BY-4.0."*
   Marian runtime — MIT.
-- **ZONOS3-Mini** (`Zyphra/ZONOS3-Mini-hf`) — Apache-2.0, Copyright Zyphra.
+- **ZONOS3-Mini** (`Zyphra/ZONOS3-Mini-hf`, revision
+  `e39d30df560125d9c434acd5cb0e83e4c2d64e0d`) — weights Apache-2.0,
+  Copyright Zyphra; the Hugging Face repository (including the custom code
+  executed with `trust_remote_code`) is Apache-2.0. The upstream GitHub
+  repository `Zyphra/ZONOS3-Mini` is MIT; its MIT copyright and permission
+  notice must be retained where that code is used.
 - **Qwen3-TTS** (`Qwen/Qwen3-TTS-12Hz-0.6B-Base`,
   `Qwen/Qwen3-TTS-12Hz-1.7B-Base`, `Qwen/Qwen3-TTS-Tokenizer-12Hz`) —
   Apache-2.0, Copyright Alibaba Cloud.
 - **MOSS-TTS-Realtime / MOSS-Audio-Tokenizer** (`OpenMOSS-Team/*`) —
-  Apache-2.0, Copyright OpenMOSS.
-- **XTTS-v2** — Coqui Public Model License; non-commercial. Not offered in
-  this build; the user must accept the CPML and download the weights
-  themselves from `tts-hub/XTTS-v2`.
+  Apache-2.0, Copyright OpenMOSS. The MOSS runtime is not shipped, and the
+  MOSS engine is excluded from the commercial edition by the owner's decision
+  (it remains a research option).
+- **XTTS-v2** — weights under the Coqui Public Model License (CPML);
+  non-commercial. The engine is excluded from the commercial edition
+  unconditionally. In research builds it is available only after the user
+  accepts the CPML and downloads the weights from `tts-hub/XTTS-v2`. The
+  Coqui TTS source code is MPL-2.0 (see above).
 
 ## Virtual audio device
 
@@ -159,10 +178,19 @@ the installer. VB-CABLE is not covered by the licence of this product.
   `Documentation/LEGAL/MODEL_LICENSES.md`.
 - Licensing note: the samples must not be described as "Apache-2.0" until the
   weights licence is confirmed in writing by the dataset owner.
-- Distribution note: the 18 samples ship in the commercial ONEDIR bundle
-  (verified 2026-12-02). Commercial distribution of that bundle is therefore
-  not confirmed until the rightsholder question is resolved or the samples are
-  removed/replaced.
+- Distribution note (2026-12-08): the 18 WAV, `manifest.json`, the `tts_ref`
+  reference WAV, 132 MP3 phrase files in `player/mp3/` and the XTTS fixture
+  `tools/fixtures/outgoing_ru.wav` are present in the current ONEDIR/test kit.
+  The commercial app payload excludes them in code
+  (`packaging_rules.commercial_excluded`, used by `build_kit.py` and
+  `build_installer.py`; verified with fictitious files, not with a real
+  commercial distribution). The application still seeds and plays these files
+  when they are present, so exclusion from an archive is not by itself proof
+  that there is no legal risk. Commercial distribution of the voice material
+  is not confirmed until the rightsholder question is resolved or the files
+  are removed/replaced.
+- The 132 MP3 phrases and the `tts_ref` reference are derivative voice
+  recordings with the same `UNVERIFIED` rights status as the WAV prompts.
 - Fonts: system fonts only (Segoe UI); no font files are redistributed.
 
 ---
