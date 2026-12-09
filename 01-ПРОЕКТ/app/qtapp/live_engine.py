@@ -3001,47 +3001,64 @@ class LiveEngine(QObject):
                 continue
             stream = None
             try:
+                # Поток создаётся, но НЕ запускается: колбэк не должен
+                # работать, пока очередь ещё в домене частоты источника.
                 stream = sd.OutputStream(
                     device=out, channels=1, samplerate=rate,
                     dtype="float32", blocksize=max(1, int(rate * 0.05)),
                     callback=self._incoming_callback)
-                stream.start()
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{rate}: {type(exc).__name__}: {exc}")
-                if stream is not None:
-                    try:
-                        stream.close()
-                    except Exception:
-                        pass
                 continue
+            orphan = False
             with self._incoming_lock:
                 if not self._incoming_q:
-                    # stop() успел очистить очередь, пока открывались.
-                    try:
-                        stream.stop()
-                        stream.close()
-                    except Exception:
-                        pass
-                    return
-                previous = self._incoming_sr
-                source = previous or lc.SR_TTS
-                if source != rate:
-                    carry = self._incoming_carry if previous else 0.0
-                    rescaled = []
-                    for chunk in self._incoming_q:
-                        chunk, carry = self._resample_continuous(
-                            chunk, source, rate, carry)
-                        rescaled.append(chunk)
-                    self._incoming_q = rescaled
-                    self._incoming_carry = carry
-                self._incoming_stream = stream
-                self._incoming_playing = True
-                self._incoming_dev = out
-                self._incoming_sr = rate
-                self._incoming_retry_at = 0.0
-                self._incoming_note = ""
-                self.metrics.ledger("incoming_out", rate).rescale(
-                    [len(chunk) for chunk in self._incoming_q])
+                    # Очередь очищена, пока открывались. Поток ещё никому не
+                    # опубликован и не запущен: владеет им только эта ветка.
+                    orphan = True
+                else:
+                    previous = self._incoming_sr
+                    source = previous or lc.SR_TTS
+                    if source != rate:
+                        carry = self._incoming_carry if previous else 0.0
+                        rescaled = []
+                        for chunk in self._incoming_q:
+                            chunk, carry = self._resample_continuous(
+                                chunk, source, rate, carry)
+                            rescaled.append(chunk)
+                        self._incoming_q = rescaled
+                        self._incoming_carry = carry
+                    self._incoming_stream = stream
+                    self._incoming_playing = True
+                    self._incoming_dev = out
+                    self._incoming_sr = rate
+                    self._incoming_retry_at = 0.0
+                    self._incoming_note = ""
+                    self.metrics.ledger("incoming_out", rate).rescale(
+                        [len(chunk) for chunk in self._incoming_q])
+            if orphan:
+                try:
+                    stream.close()
+                except Exception:
+                    pass
+                return
+            try:
+                # Запуск ТОЛЬКО после публикации: первый колбэк уже видит
+                # очередь в частоте потока и фактическую частоту.
+                stream.start()
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"{rate}: start {type(exc).__name__}: {exc}")
+                with self._incoming_lock:
+                    if self._incoming_stream is stream:
+                        self._incoming_stream = None
+                        self._incoming_playing = False
+                try:
+                    stream.close()
+                except Exception:
+                    pass
+                # _incoming_sr остаётся частотой очереди: следующий кандидат
+                # ресемплит уже из этого домена, а не из старого.
+                continue
             self._log_play(
                 f"входящий выход: {rate} Гц"
                 + ("" if out is None else f", устройство {out}"))
@@ -3108,10 +3125,14 @@ class LiveEngine(QObject):
         out = np.zeros(need, dtype=np.float32)
         pos = 0
         metrics = getattr(self, "metrics", None)
-        rate = getattr(self, "_incoming_sr", 0) or lc.SR_TTS
-        ledger = (metrics.ledger("incoming_out", rate)
-                  if metrics is not None else None)
         with self._incoming_lock:
+            # Частота читается ПОД замком: _open_incoming_stream меняет
+            # _incoming_sr и ресемплит очередь под тем же замком. Иначе
+            # колбэк мог прочитать старую частоту, дождаться замка и учесть
+            # уже новые сэмплы по старой частоте (played_ms ×2).
+            rate = getattr(self, "_incoming_sr", 0) or lc.SR_TTS
+            ledger = (metrics.ledger("incoming_out", rate)
+                      if metrics is not None else None)
             while pos < need and self._incoming_q:
                 chunk = self._incoming_q[0]
                 take = min(need - pos, len(chunk))
@@ -3165,14 +3186,19 @@ class LiveEngine(QObject):
             self._incoming_q.clear()
             self._incoming_carry = 0.0
             self.metrics.cancel("clear_incoming", sinks=("incoming_out",))
+            # Ссылка на поток забирается под замком: _open_incoming_stream
+            # публикует новый поток там же, поэтому остановить чужой новый
+            # поток по устаревшей ссылке невозможно.
+            stream = self._incoming_stream
+            self._incoming_stream = None
+            self._incoming_playing = False
+        # stop() вне замка: PortAudio ждёт колбэк, а колбэк берёт замок.
         try:
-            if self._incoming_stream is not None:
-                self._incoming_stream.stop()
-                self._incoming_stream.close()
+            if stream is not None:
+                stream.stop()
+                stream.close()
         except Exception:
             pass
-        self._incoming_stream = None
-        self._incoming_playing = False
         self._incoming_finished()
         self._drain_playback_diag()
 
