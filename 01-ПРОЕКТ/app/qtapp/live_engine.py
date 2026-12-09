@@ -91,6 +91,19 @@ PEER_MAX_SEG = 18.0
 # части склеиваются в движке обратно в одну фразу.
 PEER_SEND_CHUNK = 5.0
 
+# Кандидаты частоты для входящего выхода, когда устройство не умеет
+# частоту источника (lc.SR_TTS = 24 кГц). Первым пробуется фактическая
+# частота уже открытого потока, затем частота устройства по умолчанию из
+# sounddevice, затем источник и эти распространённые частоты. Жёстко
+# зашитой «всегда 48 кГц» нет: что реально поддерживает устройство,
+# решает аудиостек.
+INCOMING_RATE_CANDIDATES = (48000, 44100, 32000, 16000)
+# Не пытаться открыть входящий выход чаще, чем раз в N секунд после ошибки.
+INCOMING_RETRY_SEC = 3.0
+# Держать поток открытым столько секунд тишины между чанками, чтобы не
+# переоткрывать устройство на каждый чанк.
+INCOMING_IDLE_CLOSE_SEC = 2.0
+
 
 class LiveEngine(QObject):
     """Управление живым переводом без UI-зависимостей."""
@@ -230,6 +243,17 @@ class LiveEngine(QObject):
         self._incoming_stream = None
         self._incoming_playing = False
         self._incoming_lock = threading.Lock()
+        # Фактическая частота и устройство открытого входящего выхода.
+        # Источник PCM всегда lc.SR_TTS; если устройство не умеет 24 кГц,
+        # поток открывается на поддерживаемой частоте, а очередь
+        # ресемплится туда (с сохранением фазы между чанками).
+        self._incoming_sr = 0
+        self._incoming_dev = None
+        self._incoming_opening = False
+        self._incoming_retry_at = 0.0
+        self._incoming_note = ""
+        self._incoming_check = 0.0
+        self._incoming_carry = 0.0
         # Номер, ниже которого чанки входящей озвучки уже не нужны
         # (остановка/выключение). Раньше сравнивалось на равенство с
         # последней репликой, и звук предыдущего куска выбрасывался, как
@@ -2009,11 +2033,37 @@ class LiveEngine(QObject):
         if not src or not dst or int(src) == int(dst):
             return data
         n_out = int(round(len(data) * float(dst) / float(src)))
-        if n_out <= 0 or len(data) < 2:
+        if n_out <= 0:
             return data
         x_in = np.arange(len(data), dtype=np.float64)
         x_out = np.linspace(0, len(data) - 1, n_out)
         return np.interp(x_out, x_in, data).astype(np.float32)
+
+    @staticmethod
+    def _resample_continuous(data: np.ndarray, src: int, dst: int,
+                             carry: float = 0.0):
+        """Ресемплинг с переносом фазы между чанками.
+
+        Возвращает (out, next_carry). Позиция каждого выходного сэмпла в
+        входном сигнале: carry + k * src/dst (в сэмплах текущего чанка).
+        Без переноса каждый чанк начинался бы заново, и на границе
+        появлялся разрыв/дубль. carry < src/dst всегда.
+        """
+        arr = np.asarray(data, dtype=np.float32)
+        if arr.size == 0:
+            return arr, float(carry)
+        if not src or not dst or int(src) == int(dst):
+            return arr, 0.0
+        step = float(src) / float(dst)
+        carry = float(carry) % step
+        n = len(arr)
+        if carry > n - 1e-9:
+            return np.zeros(0, dtype=np.float32), carry - n
+        count = int(np.floor((n - 1e-9 - carry) / step)) + 1
+        positions = carry + np.arange(count, dtype=np.float64) * step
+        out = np.interp(positions, np.arange(n, dtype=np.float64), arr)
+        next_carry = carry + count * step - n
+        return out.astype(np.float32), next_carry
 
     def _diag_audio(self, status: str, reason: str, route: str,
                     op: str = "") -> None:
@@ -2384,6 +2434,7 @@ class LiveEngine(QObject):
 
     def _update_duck(self) -> None:
         """Глушить микрофон в кабеле, пока звучит или готовится перевод."""
+        self._maintain_incoming()
         bridge = self.bridge
         if bridge is None or not getattr(bridge, "running", False):
             self._duck_state = None
@@ -2878,36 +2929,182 @@ class LiveEngine(QObject):
         if self._incoming_volume != 1.0:
             data = np.clip(data * self._incoming_volume, -1.0, 1.0)
         with self._incoming_lock:
-            self._incoming_q.append(data)
-            self.metrics.ledger("incoming_out", lc.SR_TTS).note_push(
-                request_id, len(data))
+            rate = self._incoming_sr or lc.SR_TTS
+            if rate != lc.SR_TTS:
+                chunk, self._incoming_carry = self._resample_continuous(
+                    data, lc.SR_TTS, rate, self._incoming_carry)
+            else:
+                chunk, self._incoming_carry = data, 0.0
+            if len(chunk):
+                self._incoming_q.append(chunk)
+                self.metrics.ledger("incoming_out", rate).note_push(
+                    request_id, len(chunk))
         self._ensure_incoming_playback()
 
-    def _ensure_incoming_playback(self) -> None:
-        import sounddevice as sd
-        with self._incoming_lock:
-            if self._incoming_playing or not self._incoming_q:
+    @staticmethod
+    def _incoming_rate_candidates(device, preferred: int = 0) -> list[int]:
+        """Частоты-кандидаты для входящего выхода: устройство решает.
+
+        Порядок: фактическая частота прошлого открытия, частота устройства
+        по умолчанию (из аудиостека), частота источника, затем обычные
+        частоты. Список не означает, что 48 кГц «правильные»: каждая
+        частота проверяется через sounddevice.
+        """
+        rates: list[int] = []
+
+        def add(value) -> None:
+            try:
+                rate = int(round(float(value)))
+            except Exception:
                 return
-            self._incoming_playing = True
+            if rate > 0 and rate not in rates:
+                rates.append(rate)
+
+        add(preferred)
+        add(lc.SR_TTS)
+        try:
+            import sounddevice as sd
+            info = (sd.query_devices(device) if device is not None
+                    else sd.query_devices(kind="output"))
+            add(info.get("default_samplerate"))
+        except Exception:
+            pass
+        for rate in INCOMING_RATE_CANDIDATES:
+            add(rate)
+        return rates
+
+    @staticmethod
+    def _incoming_rate_supported(sd, device, rate: int) -> bool:
+        """Проверка формата до открытия (если стек умеет её выполнить)."""
+        check = getattr(sd, "check_output_settings", None)
+        if check is None:
+            return True
+        try:
+            check(device=device, channels=1, dtype="float32",
+                  samplerate=rate)
+            return True
+        except Exception:
+            return False
+
+    def _open_incoming_stream(self, out) -> None:
+        """Открыть входящий выход на первой реально поддерживаемой частоте."""
+        import sounddevice as sd
+        errors: list[str] = []
+        for rate in self._incoming_rate_candidates(out, self._incoming_sr):
+            if not self._incoming_rate_supported(sd, out, rate):
+                errors.append(f"{rate}: unsupported")
+                continue
+            stream = None
+            try:
+                stream = sd.OutputStream(
+                    device=out, channels=1, samplerate=rate,
+                    dtype="float32", blocksize=max(1, int(rate * 0.05)),
+                    callback=self._incoming_callback)
+                stream.start()
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"{rate}: {type(exc).__name__}: {exc}")
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except Exception:
+                        pass
+                continue
+            with self._incoming_lock:
+                if not self._incoming_q:
+                    # stop() успел очистить очередь, пока открывались.
+                    try:
+                        stream.stop()
+                        stream.close()
+                    except Exception:
+                        pass
+                    return
+                previous = self._incoming_sr
+                source = previous or lc.SR_TTS
+                if source != rate:
+                    carry = self._incoming_carry if previous else 0.0
+                    rescaled = []
+                    for chunk in self._incoming_q:
+                        chunk, carry = self._resample_continuous(
+                            chunk, source, rate, carry)
+                        rescaled.append(chunk)
+                    self._incoming_q = rescaled
+                    self._incoming_carry = carry
+                self._incoming_stream = stream
+                self._incoming_playing = True
+                self._incoming_dev = out
+                self._incoming_sr = rate
+                self._incoming_retry_at = 0.0
+                self._incoming_note = ""
+                self.metrics.ledger("incoming_out", rate).rescale(
+                    [len(chunk) for chunk in self._incoming_q])
+            self._log_play(
+                f"входящий выход: {rate} Гц"
+                + ("" if out is None else f", устройство {out}"))
+            threading.Thread(target=self._drain_incoming, daemon=True).start()
+            return
+        self._incoming_retry_at = time.monotonic() + INCOMING_RETRY_SEC
+        note = ("входящий выход не открылся: "
+                + ("; ".join(errors) or "нет кандидатов"))
+        if note != self._incoming_note:
+            self._incoming_note = note
+            self._log_play(note)
+        try:
+            app_diag.get().record_stage(
+                "AUDIO_OUTPUT", "FAILED", reason_code="incoming_open_failed",
+                device=out, error="; ".join(errors)[:300])
+        except Exception:
+            pass
+
+    def _ensure_incoming_playback(self) -> None:
+        """Открыть/переоткрыть входящий выход; очередь не теряется."""
+        stale = None
+        with self._incoming_lock:
+            if not self._incoming_q or self._incoming_opening:
+                return
+            stream = self._incoming_stream
+            if stream is not None:
+                try:
+                    active = bool(stream.active)
+                except Exception:
+                    active = False
+                if active and self._incoming_dev == self._monitor_idx:
+                    return
+                stale = stream
+                self._incoming_stream = None
+                self._incoming_playing = False
+            if self._incoming_playing:
+                return
+            self._incoming_opening = True
             out = self._monitor_idx
         try:
-            self._incoming_stream = sd.OutputStream(
-                device=out, channels=1, samplerate=lc.SR_TTS,
-                dtype="float32", blocksize=int(lc.SR_TTS * 0.05),
-                callback=self._incoming_callback)
-            self._incoming_stream.start()
-        except Exception:
+            if stale is not None:
+                try:
+                    stale.stop()
+                    stale.close()
+                except Exception:
+                    pass
+            if time.monotonic() < self._incoming_retry_at:
+                return
+            self._open_incoming_stream(out)
+        finally:
             with self._incoming_lock:
-                self._incoming_playing = False
+                self._incoming_opening = False
+
+    def _maintain_incoming(self) -> None:
+        """Раз в секунду: восстановить входящий выход, если он умер."""
+        now = time.monotonic()
+        if now - self._incoming_check < 1.0:
             return
-        threading.Thread(target=self._drain_incoming, daemon=True).start()
+        self._incoming_check = now
+        self._ensure_incoming_playback()
 
     def _incoming_callback(self, outdata, frames, time_info, status) -> None:
         need = outdata.shape[0]
         out = np.zeros(need, dtype=np.float32)
         pos = 0
         metrics = getattr(self, "metrics", None)
-        ledger = (metrics.ledger("incoming_out", lc.SR_TTS)
+        rate = getattr(self, "_incoming_sr", 0) or lc.SR_TTS
+        ledger = (metrics.ledger("incoming_out", rate)
                   if metrics is not None else None)
         with self._incoming_lock:
             while pos < need and self._incoming_q:
@@ -2935,29 +3132,33 @@ class LiveEngine(QObject):
         outdata[:, 0] = out
 
     def _drain_incoming(self) -> None:
+        idle = 0.0
         while True:
             time.sleep(0.2)
             with self._incoming_lock:
-                empty = not self._incoming_q
-                if empty and self._incoming_stream is not None:
-                    stream = self._incoming_stream
-                    self._incoming_stream = None
-                    self._incoming_playing = False
-                else:
-                    stream = None
+                if self._incoming_q:
+                    idle = 0.0
+                    continue
+                idle += 0.2
+                if idle < INCOMING_IDLE_CLOSE_SEC:
+                    continue
+                stream = self._incoming_stream
+                self._incoming_stream = None
+                self._incoming_playing = False
             if stream is not None:
                 try:
                     stream.stop()
                     stream.close()
                 except Exception:
                     pass
-                break
+            return
 
     def _clear_incoming(self) -> None:
         # всё, что уже в пути к наушникам от прошлых реплик, — не играем
         self._incoming_floor = self._incoming_seq + 1
         with self._incoming_lock:
             self._incoming_q.clear()
+            self._incoming_carry = 0.0
             self.metrics.cancel("clear_incoming", sinks=("incoming_out",))
         try:
             if self._incoming_stream is not None:
