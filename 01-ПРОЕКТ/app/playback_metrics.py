@@ -59,7 +59,8 @@ class _Request:
         "terminal_state", "cancel_reason", "finished",
         "pushed", "consumed", "dropped", "discarded", "buffered",
         "played_ms", "chunks_pushed", "unfinished_chunks",
-        "underruns", "starved_frames", "rejected_chunks", "reported",
+        "underruns", "starved_frames", "tail_callbacks", "tail_frames",
+        "rejected_chunks", "reported",
     )
 
     def __init__(self, request_id: str, sink: str, sample_rate: int,
@@ -91,6 +92,8 @@ class _Request:
         self.unfinished_chunks = 0
         self.underruns = 0
         self.starved_frames = 0
+        self.tail_callbacks = 0
+        self.tail_frames = 0
         self.rejected_chunks = 0
         self.reported = False
 
@@ -144,6 +147,8 @@ class _Request:
             "rejected_chunks": int(self.rejected_chunks),
             "underruns": int(self.underruns),
             "starved_frames": int(self.starved_frames),
+            "tail_callbacks": int(self.tail_callbacks),
+            "tail_frames": int(self.tail_frames),
             "created_ts": self.created_ts,
             "enqueued_ts": self.enqueued_ts,
             "dequeued_ts": self.dequeued_ts,
@@ -205,11 +210,17 @@ class SinkLedger:
         self.idle_callbacks = 0
         self.underruns = 0
         self.starved_frames = 0
+        self.partial_underruns = 0
+        self.tail_callbacks = 0
+        self.tail_frames = 0
         self.current_consecutive_underruns = 0
         self.max_consecutive_underruns = 0
         self.unattributed_samples = 0
         self.metadata_mismatches = 0
         self._last_underrun = False
+        # request_id whose finished tail was the last thing taken; the next
+        # insufficient callback is that tail, not starvation.
+        self._tail_request_id = None
 
     # ---------- служебное ----------
     def _get_or_create(self, request_id: str, op_id: str = "") -> _Request:
@@ -305,6 +316,8 @@ class SinkLedger:
             rec.chunks_pushed += 1
             rec.last_update_ts = now
             self.totals["pushed"] += samples
+            # New audio means an earlier drained queue was not terminal.
+            self._tail_request_id = None
             # Отдельная запись на каждый чанк: так сохраняется счётчик
             # незавершённых чанков при отмене и точная атрибуция диапазонов.
             self._pending.append([rec.request_id, samples])
@@ -341,6 +354,11 @@ class SinkLedger:
                 left -= use
                 if entry[1] <= 0:
                     self._pending.popleft()
+                    if (not self._pending and rec is not None
+                            and rec.finished and rec.buffered <= 0):
+                        # Last samples of an already finished request: the
+                        # next insufficient callback is its terminal tail.
+                        self._tail_request_id = rid
             if left > 0:
                 # Метаданные очереди кончились раньше PCM: не приписываем.
                 self.unattributed_samples += left
@@ -382,9 +400,27 @@ class SinkLedger:
             if filled >= needed:
                 self._last_underrun = False
                 self.current_consecutive_underruns = 0
+                # A full block means any finished tail was played inside it;
+                # a later gap is a new situation, not that tail.
+                self._tail_request_id = None
                 return
             self.insufficient_callbacks += 1
             starved = needed - filled
+            if not self._pending and self._tail_request_id is not None:
+                # Terminal tail: the finished request was played out in the
+                # previous take. Nothing is starving - the device simply asks
+                # for frames after the end of the request.
+                rid = self._tail_request_id
+                self._tail_request_id = None
+                self.tail_callbacks += 1
+                self.tail_frames += starved
+                rec = self._records.get(rid)
+                if rec is not None:
+                    rec.tail_callbacks += 1
+                    rec.tail_frames += starved
+                self._last_underrun = False
+                self.current_consecutive_underruns = 0
+                return
             target = None
             if self._pending:
                 target = self._pending[0][0]
@@ -400,6 +436,8 @@ class SinkLedger:
                 self.current_consecutive_underruns = 0
                 return
             self.underruns += 1
+            if filled > 0:
+                self.partial_underruns += 1
             self.starved_frames += starved
             if self._last_underrun:
                 self.current_consecutive_underruns += 1
@@ -595,6 +633,9 @@ class SinkLedger:
                 "starved_frames": self.starved_frames,
                 "starved_ms": round(_ms(self.starved_frames,
                                         self.sample_rate), 3),
+                "partial_underruns": self.partial_underruns,
+                "tail_callbacks": self.tail_callbacks,
+                "tail_frames": self.tail_frames,
                 "max_consecutive_underruns": self.max_consecutive_underruns,
                 "unattributed_samples": self.unattributed_samples,
                 "metadata_mismatches": self.metadata_mismatches,
