@@ -11,6 +11,41 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-09 (Stage 3, шаг 5: корректность входящего воспроизведения и дедлок)
+
+- Ветка `fix/stage3-incoming-playback-correctness` от проверенного HEAD шага 4
+  `909bf28` (local = origin); код шага 3 `5c11893`; между ними production-код
+  не менялся (diff `app`/`tools` пуст).
+- **P0-1 доказан и исправлен**: `_open_incoming_stream` держал
+  `_incoming_lock` вокруг `stream.stop()`; PortAudio stop ждёт колбэк, а
+  колбэк берёт тот же замок. Воспроизведено со стеками на старом коде.
+  Теперь поток создаётся, под замком ресемплится и публикуется очередь и
+  фактическая частота, и только потом поток запускается; stop/close всегда
+  вне замка; `_clear_incoming` забирает ссылку под замком; колбэк читает
+  частоту под замком. 13 unit-тестов (до 100 повторов) + 200 циклов на
+  реальном Nari WASAPI: 0 таймаутов; 20/20 повторных прогонов.
+- **D-RT-4 исправлен**: `SinkLedger.rescale()` пересчитывает
+  `total_samples_pushed` записи и `totals["pushed"]` на ту же дельту, что
+  pending/buffered; `consumed` не пересчитывается, `played_ms` остаётся
+  верной длительностью. G на реальном устройстве: **20/20 PASS**, gap 0,
+  totals сбалансированы, 0 unattributed, 0 metadata mismatches. A-F без
+  регрессии (A-G PASS).
+- Underrun: терминальный хвост завершённого запроса отделён от реального
+  недобора (`tail_callbacks`/`tail_frames`, `partial_underruns`); старый
+  контракт шага 1 сохранён (9 новых тестов).
+- T6/T7 на железе: cable/monitor/incoming **10/10 каждый**; incoming
+  T7−T6 P50 52,29 мс (шаг 4: 55,67), 0 underrun (было 41), 0 missing.
+- 30-мин входящий soak: **PASS** - 1801 с, 476 запросов, 32 132 колбэка
+  (tap 0 late / 0 missed, без status flags), 1 реальный underrun
+  (2400 кадров), 413 терминальных хвостов, 0 partial, totals
+  81 525 066 = 72 589 664 consumed + 0 dropped + 8 935 402 discarded +
+  0 pending, 530 completed / 76 cancelled / 0 failed, записей max 113
+  (active max 2), 0 unattributed, 0 metadata mismatches, RSS 66,6 → 72,7 МБ
+  без тренда роста, CPU 42-55 % / GPU 36-41 %.
+- Полный набор: **1078 OK, 1 skip**, `compileall` exit 0 (+36 тестов:
+  13 locking, 14 ledger/rescale, 9 underrun; база 1042 OK, 1 skip).
+- Отчёт: `REPORTS/STAGE_3_STEP_5_INCOMING_PLAYBACK_CORRECTNESS.md`.
+
 ## 2026-12-09 (Stage 3, шаг 4: post-fix runtime-верификация после шага 3)
 
 - Ветка `test/stage3-postfix-runtime-verification` от
