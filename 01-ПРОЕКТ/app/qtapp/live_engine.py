@@ -29,6 +29,7 @@ import live_client as lc
 import licensing as lic
 import audiodev
 import diagnostics as app_diag
+import playback_metrics
 
 SR_REC = 44100
 BLOCK_SEC = 0.05
@@ -166,6 +167,11 @@ class LiveEngine(QObject):
         self._play_queue: list[np.ndarray] = []
         self._play_lock = threading.Lock()
         self._playing = False
+        # Диагностика воспроизведения (Stage 3, шаг 1): только счётчики.
+        # Единый источник played offsets — аудио-колбэк устройства.
+        self.metrics = playback_metrics.PlaybackMetrics()
+        self.metrics.ledger("playback_out")
+        self.metrics.ledger("incoming_out", lc.SR_TTS)
         # Частота, на которой реально открылся выход. Кабель VB-Audio в
         # WASAPI не умеет 24 кГц — раньше открытие падало молча и перевод
         # после первой фразы просто исчезал.
@@ -229,6 +235,11 @@ class LiveEngine(QObject):
         # последней репликой, и звук предыдущего куска выбрасывался, как
         # только начиналась следующая: текст в истории есть, озвучки нет.
         self._incoming_floor = 0
+        # request_id текущего входящего чанка (для диагностики воспроизведения).
+        self._incoming_request_id = ""
+        # Последний seq, отброшенный floor-проверкой: диагностика один раз
+        # на реплику, а не на каждый её чанк.
+        self._last_rejected_incoming = -1
         # Устройство для входящего перевода (наушники). None = системное по
         # умолчанию; в кабель (virtual mic) входящий звук не идёт никогда.
         self._monitor_idx: int | None = None
@@ -2024,10 +2035,132 @@ class LiveEngine(QObject):
         self._diag_audio_done = op
         self._diag_audio("SUCCESS", f"{route}_started", route, op)
 
-    def _emit_audio(self, pcm: np.ndarray, op_id: str = "") -> None:
+    # ---------- диагностика воспроизведения (Stage 3, шаг 1) ----------
+    @staticmethod
+    def _request_seq(request_id: str) -> int:
+        try:
+            return int(str(request_id).rsplit("-", 1)[-1])
+        except Exception:
+            return 0
+
+    def _bridge_metrics(self):
+        bridge = self.bridge
+        if bridge is not None and getattr(bridge, "running", False):
+            metrics = getattr(bridge, "metrics", None)
+            if isinstance(metrics, playback_metrics.PlaybackMetrics):
+                return metrics
+        return None
+
+    def _playback_diag_records(self, records, reason: str,
+                              status: str = "SUCCESS") -> None:
+        """Отправить сводку по запросам в СУЩЕСТВУЮЩУЮ диагностику.
+
+        Вызывается только из GUI-потока (не из аудио-колбэка). В событие
+        попадают только числовые метрики и короткий request_id/op_id:
+        ни текста фраз, ни аудио, ни путей.
+        """
+        for rec in records or []:
+            try:
+                if (rec.get("terminal_state") == "completed"
+                        and int(rec.get("total_samples_pushed") or 0) == 0):
+                    # Пустая запись второго возможного sink: не шумим.
+                    continue
+                request_id = str(rec.get("request_id") or "")
+                sink = str(rec.get("sink") or "")
+                route = {"cable_out": "bridge", "monitor_out": "monitor",
+                         "playback_out": "playback",
+                         "incoming_out": "monitor"}.get(sink, "bridge")
+                direction = ("incoming" if request_id.startswith("in-")
+                             else "outgoing")
+                seq = self._request_seq(request_id)
+                sr = int(rec.get("sample_rate") or 0)
+                op_id = str(rec.get("op_id") or "")
+                app_diag.get().record_stage(
+                    "AUDIO_OUTPUT", status, op_id=op_id, dir=direction,
+                    route=route, seq=seq, sr=sr,
+                    frames=int(rec.get("total_samples_consumed") or 0),
+                    duration_ms=int(rec.get("played_ms") or 0),
+                    queue=int(rec.get("buffered_samples") or 0),
+                    dropped=int(rec.get("total_samples_discarded") or 0),
+                    reason_code=reason)
+                starved = int(rec.get("starved_frames") or 0)
+                if starved:
+                    app_diag.get().record_stage(
+                        "AUDIO_OUTPUT", "SUCCESS", op_id=op_id,
+                        dir=direction, route=route, seq=seq, sr=sr,
+                        frames=starved,
+                        duration_ms=int(starved * 1000 / max(1, sr)),
+                        reason_code="underrun")
+            except Exception:
+                pass
+
+    def _note_incoming_created(self, request_id: str, op_id: str = "") -> None:
+        """Зафиксировать создание входящего запроса до прихода чанков.
+
+        Нужно для request lifetime и queue wait: «создан» — это отправка на
+        синтез, «поставлен в очередь» — приход первого чанка в sink.
+        """
+        try:
+            self.metrics.ledger("incoming_out", lc.SR_TTS).note_created(
+                request_id, op_id=op_id)
+            bridge_metrics = self._bridge_metrics()
+            if bridge_metrics is not None:
+                bridge_metrics.ledger("monitor_out").note_created(
+                    request_id, op_id=op_id)
+        except Exception:
+            pass
+
+    def _finish_playback_request(self, request_id: str) -> None:
+        """Отметить конец синтеза. Событие уйдёт, когда буфер доиграет."""
+        for metrics in (self.metrics, self._bridge_metrics()):
+            if metrics is not None:
+                metrics.finish(request_id)
+
+    def _fail_playback_request(self, request_id: str,
+                               reason: str = "operation_failed") -> None:
+        for metrics in (self.metrics, self._bridge_metrics()):
+            if metrics is None:
+                continue
+            metrics.fail(request_id, reason)
+        self._drain_playback_diag()
+
+    def _reject_playback_request(self, request_id: str, reason: str) -> None:
+        """Чанк отброшен до очереди (floor): это не откат уже played."""
+        records = []
+        for metrics in (self.metrics, self._bridge_metrics()):
+            if metrics is None:
+                continue
+            metrics.reject(request_id, reason)
+            for sink in metrics.snapshot().get("sinks", []):
+                for rec in sink.get("requests", []):
+                    if (rec.get("request_id") == request_id
+                            and rec.get("rejected_chunks")):
+                        records.append(rec)
+        self._playback_diag_records(records, reason, status="SKIPPED")
+
+    def _drain_playback_diag(self) -> None:
+        """Отправить в диагностику записи, завершённые после прошлого опроса.
+
+        Вызывается из GUI-потока (`_poll`): сам аудио-колбэк ничего не
+        пишет на диск и не берёт глобальных замков.
+        """
+        for metrics in (self.metrics, self._bridge_metrics()):
+            if metrics is None:
+                continue
+            for rec in metrics.claim_terminal():
+                state = rec.get("terminal_state")
+                if state == "completed":
+                    reason = "complete"
+                else:
+                    reason = (rec.get("cancel_reason") or state or "failed")
+                self._playback_diag_records([rec], reason)
+
+    def _emit_audio(self, pcm: np.ndarray, op_id: str = "",
+                    request_id: str = "") -> None:
         if pcm is None or len(pcm) == 0:
             return
         op = op_id or self._diag_audio_op
+        request_id = request_id or "unattributed"
         bridge = self.bridge
         if bridge is not None and getattr(bridge, "running", False):
             try:
@@ -2037,7 +2170,14 @@ class LiveEngine(QObject):
                 # получал уже усиленный PCM и фиксированный monitor_gain,
                 # поэтому ползунок наушников ничего не менял.
                 bridge.set_gains(phrase_gain=self._volume)
-                if bridge.push_pcm(pcm, lc.SR_TTS):
+                if isinstance(getattr(bridge, "metrics", None),
+                              playback_metrics.PlaybackMetrics):
+                    ok = bridge.push_pcm(pcm, lc.SR_TTS,
+                                         request_id=request_id, op_id=op)
+                else:
+                    # Совместимость с тестовыми/старыми заглушками моста.
+                    ok = bridge.push_pcm(pcm, lc.SR_TTS)
+                if ok:
                     # Приём в очередь моста — ещё не воспроизведение.
                     self._diag_audio("RUNNING", "queued", "bridge", op)
                     self._bridge_op = op
@@ -2062,8 +2202,11 @@ class LiveEngine(QObject):
             pcm = np.clip(pcm * self._volume, -1.0, 1.0)
         with self._play_lock:
             sr = self._play_sr or lc.SR_TTS
-            self._play_queue.append(self._resample(pcm, lc.SR_TTS, sr))
+            chunk = self._resample(pcm, lc.SR_TTS, sr)
+            self._play_queue.append(chunk)
             self._playback_op = op
+            self.metrics.ledger("playback_out", sr).note_push(
+                request_id, len(chunk), op_id=op)
         self._diag_audio("RUNNING", "queued", "playback", op)
         self._ensure_playback()
 
@@ -2116,6 +2259,8 @@ class LiveEngine(QObject):
                     self._play_queue = [
                         self._resample(ch, src, rate) for ch in self._play_queue]
                 self._play_sr = rate
+                self.metrics.ledger("playback_out", rate).rescale(
+                    [len(ch) for ch in self._play_queue])
             self._play_stream = stream
         note = f"выход {rate} Гц" + ("" if out is None else f", устройство {out}")
         if note != self._play_note:
@@ -2133,6 +2278,9 @@ class LiveEngine(QObject):
             need = outdata.shape[0]
             out = np.zeros(need, dtype=np.float32)
             pos = 0
+            metrics = getattr(self, "metrics", None)
+            ledger = (metrics.ledger("playback_out", self._play_sr)
+                      if metrics is not None else None)
             with self._play_lock:
                 while pos < need and self._play_queue:
                     chunk = self._play_queue[0]
@@ -2141,11 +2289,21 @@ class LiveEngine(QObject):
                         self._play_queue.pop(0)
                         continue
                     out[pos:pos + take] = chunk[:take]
+                    if ledger is not None:
+                        try:
+                            ledger.note_take(take)
+                        except Exception:
+                            pass
                     if take < len(chunk):
                         self._play_queue[0] = chunk[take:]
                     else:
                         self._play_queue.pop(0)
                     pos += take
+            if ledger is not None:
+                try:
+                    ledger.note_callback(need, pos)
+                except Exception:
+                    pass
             outdata[:, 0] = out
         except Exception:
             try:
@@ -2187,6 +2345,7 @@ class LiveEngine(QObject):
     def _clear_play(self) -> None:
         with self._play_lock:
             self._play_queue.clear()
+            self.metrics.cancel("clear_play", sinks=("playback_out",))
         try:
             if self._play_stream is not None:
                 self._play_stream.stop()
@@ -2195,6 +2354,7 @@ class LiveEngine(QObject):
             pass
         self._play_stream = None
         self._playing = False
+        self._drain_playback_diag()
 
     # ==================================================================
     # DUCING (заглушение русского в кабеле)
@@ -2643,6 +2803,7 @@ class LiveEngine(QObject):
         if not ok:
             self._set_incoming_active(False)
             return
+        self._note_incoming_created(f"in-{seq}", op_id)
         self._watchdog.start()
         self._suppress_capture(True)
 
@@ -2664,6 +2825,7 @@ class LiveEngine(QObject):
     def _incoming_timeout(self) -> None:
         if self._incoming_active:
             self.logLine.emit("входящая озвучка не подтвердилась — снимаю блокировку")
+            self._finish_playback_request(f"in-{self._incoming_seq}")
             self._set_incoming_active(False)
             self._suppress_capture(False)
 
@@ -2672,10 +2834,14 @@ class LiveEngine(QObject):
         self._set_incoming_active(False)
         self._suppress_capture(False)
 
-    def _emit_incoming_audio(self, pcm: np.ndarray) -> None:
+    def _emit_incoming_audio(self, pcm: np.ndarray,
+                             request_id: str = "") -> None:
         """Входящий перевод — ТОЛЬКО в наушники, никогда в кабель."""
         if pcm is None or len(pcm) == 0:
             return
+        request_id = (request_id
+                      or getattr(self, "_incoming_request_id", "")
+                      or "unattributed")
         data = np.asarray(pcm, dtype=np.float32)
         bridge = self.bridge
         # Мост умеет отдельную шину прослушивания: только если она есть.
@@ -2685,7 +2851,14 @@ class LiveEngine(QObject):
                 # Громкость наушников применяет мост (monitor_gain);
                 # иначе ползунок «Перевод в наушниках» не действовал бы.
                 bridge.set_gains(monitor_gain=self._incoming_volume)
-                if bridge.push_incoming_pcm(data, lc.SR_TTS):
+                if isinstance(getattr(bridge, "metrics", None),
+                              playback_metrics.PlaybackMetrics):
+                    ok = bridge.push_incoming_pcm(data, lc.SR_TTS,
+                                                  request_id=request_id)
+                else:
+                    # Совместимость с тестовыми/старыми заглушками моста.
+                    ok = bridge.push_incoming_pcm(data, lc.SR_TTS)
+                if ok:
                     try:
                         app_diag.get().record_stage(
                             "AUDIO_OUTPUT", "SUCCESS", reason_code="monitor_bridge",
@@ -2706,6 +2879,8 @@ class LiveEngine(QObject):
             data = np.clip(data * self._incoming_volume, -1.0, 1.0)
         with self._incoming_lock:
             self._incoming_q.append(data)
+            self.metrics.ledger("incoming_out", lc.SR_TTS).note_push(
+                request_id, len(data))
         self._ensure_incoming_playback()
 
     def _ensure_incoming_playback(self) -> None:
@@ -2731,6 +2906,9 @@ class LiveEngine(QObject):
         need = outdata.shape[0]
         out = np.zeros(need, dtype=np.float32)
         pos = 0
+        metrics = getattr(self, "metrics", None)
+        ledger = (metrics.ledger("incoming_out", lc.SR_TTS)
+                  if metrics is not None else None)
         with self._incoming_lock:
             while pos < need and self._incoming_q:
                 chunk = self._incoming_q[0]
@@ -2739,11 +2917,21 @@ class LiveEngine(QObject):
                     self._incoming_q.pop(0)
                     continue
                 out[pos:pos + take] = chunk[:take]
+                if ledger is not None:
+                    try:
+                        ledger.note_take(take)
+                    except Exception:
+                        pass
                 if take < len(chunk):
                     self._incoming_q[0] = chunk[take:]
                 else:
                     self._incoming_q.pop(0)
                 pos += take
+        if ledger is not None:
+            try:
+                ledger.note_callback(need, pos)
+            except Exception:
+                pass
         outdata[:, 0] = out
 
     def _drain_incoming(self) -> None:
@@ -2770,6 +2958,7 @@ class LiveEngine(QObject):
         self._incoming_floor = self._incoming_seq + 1
         with self._incoming_lock:
             self._incoming_q.clear()
+            self.metrics.cancel("clear_incoming", sinks=("incoming_out",))
         try:
             if self._incoming_stream is not None:
                 self._incoming_stream.stop()
@@ -2779,6 +2968,7 @@ class LiveEngine(QObject):
         self._incoming_stream = None
         self._incoming_playing = False
         self._incoming_finished()
+        self._drain_playback_diag()
 
     # ==================================================================
     # ПОВТОР ИЗ ИСТОРИИ ПЕРЕВОДОВ
@@ -2819,6 +3009,8 @@ class LiveEngine(QObject):
             return
         if not ok:
             self.errorMessage.emit("движок занят — повтори чуть позже")
+        else:
+            self._note_incoming_created(f"in-{self._incoming_seq}")
 
     # ==================================================================
     # СОБЫТИЯ ОТ ДВИЖКА
@@ -2922,6 +3114,10 @@ class LiveEngine(QObject):
         elif kind == "operation_error":
             # Одна фраза не удалась, но процесс и модели живы.
             message = str(data.get("message") or "операция не удалась")
+            try:
+                self._fail_playback_request(f"out-{int(data.get('seq', 0))}")
+            except Exception:
+                pass
             self._set_busy(False)
             self._pump_queue()
             self.errorMessage.emit(message)
@@ -2987,8 +3183,9 @@ class LiveEngine(QObject):
                 op = str(data.get("op_id") or "")
                 if op:
                     self._diag_audio_op = op
+                seq = int(data.get("seq", 0))
                 pcm = lc.pcm_to_float16(base64.b64decode(data["pcm"]))
-                self._emit_audio(pcm, op)
+                self._emit_audio(pcm, op, request_id=f"out-{seq}")
             except Exception:
                 pass
         elif kind == "done":
@@ -2998,6 +3195,14 @@ class LiveEngine(QObject):
                     "AUDIO_OUTPUT", "SKIPPED",
                     op_id=self._diag_audio_op,
                     reason_code="no_audio_chunks")
+            try:
+                request_id = f"out-{int(data.get('seq', 0))}"
+            except Exception:
+                request_id = "out-0"
+            if data.get("failed"):
+                self._fail_playback_request(request_id)
+            else:
+                self._finish_playback_request(request_id)
             self._diag_audio_op = ""
             self._set_busy(False)
             self._pump_queue()
@@ -3035,13 +3240,25 @@ class LiveEngine(QObject):
                 # отброшен только звук, отменённый остановкой/выключением;
                 # чанки предыдущей реплики продолжают звучать целиком
                 self._cancelled += 1
+                if seq != self._last_rejected_incoming:
+                    self._last_rejected_incoming = seq
+                    self._reject_playback_request(f"in-{seq}",
+                                                  "incoming_floor")
                 return
             try:
                 pcm = lc.pcm_to_float16(base64.b64decode(data["pcm"]))
+                # request_id кладём в поле экземпляра: сигнатура
+                # _emit_incoming_audio остаётся прежней (её подменяют тесты).
+                self._incoming_request_id = f"in-{seq}"
                 self._emit_incoming_audio(pcm)
             except Exception:
                 pass
         elif kind == "incoming_done":
+            try:
+                request_id = f"in-{int(data.get('seq', 0))}"
+            except Exception:
+                request_id = "in-0"
+            self._finish_playback_request(request_id)
             self._incoming_finished()
             self._pump_queue()
         elif kind == "models":
@@ -3562,6 +3779,7 @@ class LiveEngine(QObject):
             self._ping_engine()
             self._monitor_engine()
         self._retune_poll()
+        self._drain_playback_diag()
 
     def _retune_poll(self) -> None:
         """Чаще опрашивать движок, пока идёт операция.

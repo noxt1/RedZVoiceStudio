@@ -1,0 +1,584 @@
+"""Аддитивная инструментация воспроизведения: played offsets, underrun, таймлайн.
+
+Зачем: Stage 3, шаг 1 (ROADMAP §6) требует наблюдать существующие очереди и
+колбэки, не меняя поведения. Здесь нет ни одного решения о том, что играть:
+модуль только считает сэмплы и время.
+
+Ключевые правила:
+  * played_ms растёт ТОЛЬКО когда устройство реально забрало сэмплы из
+    очереди (note_take вызывается из аудио-колбэка рядом с копированием
+    данных в outdata). Постановка в очередь (note_push) НЕ увеличивает
+    played_ms.
+  * Атрибуция идёт по диапазонам сэмплов: каждая запись pending-очереди
+    помнит request_id своего чанка. Если в одном колбэке звучат несколько
+    запросов, каждый берёт только свои сэмплы; весь колбэк одному запросу
+    не приписывается никогда.
+  * В колбэке нет файлового ввода-вывода, сети, логирования, base64 и
+    копирования PCM. Только целые счётчики, короткие операции над deque и
+    короткий замок на sink (никогда не держится вокруг I/O).
+  * Тексты, аудио, эмбеддинги и голосовые данные сюда не попадают: только
+    request_id, счётчики и метки времени.
+
+Если атрибутировать потреблённые сэмплы не удаётся (метаданные очереди
+разошлись с PCM), сэмплы идут в `unattributed_samples`, а не приписываются
+наугад.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict, deque
+
+# Предел хранения завершённых записей на sink: активные не вытесняются.
+MAX_TERMINAL_RECORDS = 256
+
+ACTIVE = "active"
+COMPLETED = "completed"
+CANCELLED = "cancelled"
+FAILED = "failed"
+
+
+def _ms(samples: float, sample_rate: int) -> float:
+    if not sample_rate or sample_rate <= 0:
+        return 0.0
+    return float(samples) * 1000.0 / float(sample_rate)
+
+
+class _Request:
+    """Одна запись request_id на одном sink. Только числа и короткие id."""
+
+    __slots__ = (
+        "request_id", "op_id", "sink", "sample_rate",
+        "created_ts", "enqueued_ts", "dequeued_ts", "playback_started_ts",
+        "last_consumed_ts", "completed_ts", "cancelled_ts", "failed_ts",
+        "cancel_requested_ts", "last_update_ts",
+        "terminal_state", "cancel_reason", "finished",
+        "pushed", "consumed", "dropped", "discarded", "buffered",
+        "played_ms", "chunks_pushed", "unfinished_chunks",
+        "underruns", "starved_frames", "rejected_chunks", "reported",
+    )
+
+    def __init__(self, request_id: str, sink: str, sample_rate: int,
+                 op_id: str, now: float) -> None:
+        self.request_id = request_id
+        self.op_id = op_id
+        self.sink = sink
+        self.sample_rate = int(sample_rate or 0)
+        self.created_ts = now
+        self.enqueued_ts = None
+        self.dequeued_ts = None
+        self.playback_started_ts = None
+        self.last_consumed_ts = None
+        self.completed_ts = None
+        self.cancelled_ts = None
+        self.failed_ts = None
+        self.cancel_requested_ts = None
+        self.last_update_ts = now
+        self.terminal_state = ACTIVE
+        self.cancel_reason = ""
+        self.finished = False
+        self.pushed = 0
+        self.consumed = 0
+        self.dropped = 0
+        self.discarded = 0
+        self.buffered = 0
+        self.played_ms = 0.0
+        self.chunks_pushed = 0
+        self.unfinished_chunks = 0
+        self.underruns = 0
+        self.starved_frames = 0
+        self.rejected_chunks = 0
+        self.reported = False
+
+    def terminal_ts(self):
+        return (self.completed_ts or self.cancelled_ts or self.failed_ts)
+
+    def as_dict(self, timestamp: float) -> dict:
+        terminal = self.terminal_ts()
+        return {
+            "request_id": self.request_id,
+            "op_id": self.op_id,
+            "sink": self.sink,
+            "sample_rate": self.sample_rate,
+            "total_samples_pushed": int(self.pushed),
+            "total_samples_consumed": int(self.consumed),
+            "total_samples_dropped": int(self.dropped),
+            "total_samples_discarded": int(self.discarded),
+            "buffered_samples": int(self.buffered),
+            "played_ms": round(self.played_ms, 3),
+            "buffered_ms": round(_ms(self.buffered, self.sample_rate), 3),
+            "last_played_offset": int(self.consumed),
+            "timestamp": timestamp,
+            "last_update_ts": self.last_update_ts,
+            "terminal_state": self.terminal_state,
+            "cancel_reason": self.cancel_reason,
+            "chunks_pushed": int(self.chunks_pushed),
+            "unfinished_chunks": int(self.unfinished_chunks),
+            "rejected_chunks": int(self.rejected_chunks),
+            "underruns": int(self.underruns),
+            "starved_frames": int(self.starved_frames),
+            "created_ts": self.created_ts,
+            "enqueued_ts": self.enqueued_ts,
+            "dequeued_ts": self.dequeued_ts,
+            "playback_started_ts": self.playback_started_ts,
+            "last_consumed_ts": self.last_consumed_ts,
+            "completed_ts": self.completed_ts,
+            "cancelled_ts": self.cancelled_ts,
+            "failed_ts": self.failed_ts,
+            "cancel_requested_ts": self.cancel_requested_ts,
+            "queue_wait_ms": _interval_ms(self.enqueued_ts, self.dequeued_ts),
+            "playback_duration_ms": _interval_ms(
+                self.playback_started_ts, self.last_consumed_ts),
+            "request_lifetime_ms": _interval_ms(self.created_ts, terminal),
+            "cancellation_latency_ms": _interval_ms(
+                self.cancel_requested_ts, self.cancelled_ts),
+            "enqueue_to_first_consumed_ms": _interval_ms(
+                self.enqueued_ts, self.playback_started_ts),
+        }
+
+
+def _interval_ms(start, end) -> float | None:
+    if start is None or end is None:
+        return None
+    return round(max(0.0, float(end) - float(start)) * 1000.0, 3)
+
+
+class SinkLedger:
+    """Счётчики одного sink (cable/monitor/playback/incoming).
+
+    Потокобезопасен: короткий замок на запись. Вызывать из аудио-колбэка
+    разрешено только note_take/note_callback/note_push/note_drop: они не
+    делают ввода-вывода и не копируют аудио.
+    """
+
+    def __init__(self, name: str, sample_rate: int = 0,
+                 clock=time.monotonic,
+                 max_terminal: int = MAX_TERMINAL_RECORDS) -> None:
+        self.name = name
+        self.sample_rate = int(sample_rate or 0)
+        self._clock = clock
+        self._max_terminal = max_terminal
+        self._lock = threading.Lock()
+        # Параллельно PCM-очереди: [request_id, remaining_samples] на чанк.
+        self._pending: deque[list] = deque()
+        self._records: "OrderedDict[str, _Request]" = OrderedDict()
+        self.callbacks = 0
+        self.frames_needed = 0
+        self.frames_filled = 0
+        self.insufficient_callbacks = 0
+        self.idle_callbacks = 0
+        self.underruns = 0
+        self.starved_frames = 0
+        self.current_consecutive_underruns = 0
+        self.max_consecutive_underruns = 0
+        self.unattributed_samples = 0
+        self.metadata_mismatches = 0
+        self._last_underrun = False
+
+    # ---------- служебное ----------
+    def _get_or_create(self, request_id: str, op_id: str = "") -> _Request:
+        rec = self._records.get(request_id)
+        if rec is None:
+            rec = _Request(request_id, self.name, self.sample_rate,
+                           op_id, self._clock())
+            self._records[request_id] = rec
+        elif op_id and not rec.op_id:
+            rec.op_id = op_id
+        return rec
+
+    def _prune(self) -> None:
+        if len(self._records) <= self._max_terminal:
+            return
+        excess = len(self._records) - self._max_terminal
+        for rid in list(self._records):
+            if excess <= 0:
+                break
+            if self._records[rid].terminal_state != ACTIVE:
+                del self._records[rid]
+                excess -= 1
+
+    def _maybe_complete(self, rec: _Request, now: float) -> None:
+        if (rec.finished and rec.buffered <= 0
+                and rec.terminal_state == ACTIVE):
+            rec.completed_ts = now
+            rec.terminal_state = COMPLETED
+            rec.last_update_ts = now
+            self._prune()
+
+    def _cancel_record(self, rec: _Request, reason: str, now: float,
+                       remaining: int = 0) -> None:
+        if rec.terminal_state != ACTIVE:
+            return
+        if rec.cancel_requested_ts is None:
+            rec.cancel_requested_ts = now
+        rec.discarded += max(0, int(remaining))
+        rec.buffered = max(0, rec.buffered - max(0, int(remaining)))
+        rec.cancel_reason = reason
+        rec.cancelled_ts = now
+        rec.terminal_state = CANCELLED
+        rec.last_update_ts = now
+        self._prune()
+
+    # ---------- запись событий (push/consume) ----------
+    def note_created(self, request_id: str, op_id: str = "") -> None:
+        """Запрос известен до аудио (например, incoming seq). Не играет."""
+        with self._lock:
+            self._get_or_create(str(request_id), op_id)
+
+    def note_push(self, request_id: str, samples: int,
+                  op_id: str = "") -> None:
+        """Чанк принят в очередь sink. played_ms НЕ меняется."""
+        samples = int(samples)
+        if samples <= 0:
+            return
+        with self._lock:
+            rec = self._get_or_create(str(request_id), op_id)
+            now = self._clock()
+            if rec.enqueued_ts is None:
+                rec.enqueued_ts = now
+            rec.pushed += samples
+            rec.buffered += samples
+            rec.chunks_pushed += 1
+            rec.last_update_ts = now
+            # Отдельная запись на каждый чанк: так сохраняется счётчик
+            # незавершённых чанков при отмене и точная атрибуция диапазонов.
+            self._pending.append([rec.request_id, samples])
+
+    def note_take(self, samples: int) -> None:
+        """Колбэк устройства забрал samples. Только здесь растёт played_ms."""
+        left = int(samples)
+        if left <= 0:
+            return
+        with self._lock:
+            now = self._clock()
+            while left > 0 and self._pending:
+                entry = self._pending[0]
+                rid, remaining = entry[0], entry[1]
+                use = min(left, remaining)
+                rec = self._records.get(rid)
+                if rec is None:
+                    self.unattributed_samples += use
+                else:
+                    if rec.dequeued_ts is None:
+                        rec.dequeued_ts = now
+                    if rec.playback_started_ts is None:
+                        rec.playback_started_ts = now
+                    rate = self.sample_rate or rec.sample_rate
+                    rec.sample_rate = rate
+                    rec.consumed += use
+                    rec.buffered = max(0, rec.buffered - use)
+                    rec.played_ms += _ms(use, rate)
+                    rec.last_consumed_ts = now
+                    rec.last_update_ts = now
+                    self._maybe_complete(rec, now)
+                entry[1] -= use
+                left -= use
+                if entry[1] <= 0:
+                    self._pending.popleft()
+            if left > 0:
+                # Метаданные очереди кончились раньше PCM: не приписываем.
+                self.unattributed_samples += left
+
+    def note_drop(self, samples: int) -> None:
+        """Сэмплы выброшены из очереди (переполнение), не consumed."""
+        left = int(samples)
+        if left <= 0:
+            return
+        with self._lock:
+            while left > 0 and self._pending:
+                entry = self._pending[0]
+                rid, remaining = entry[0], entry[1]
+                use = min(left, remaining)
+                rec = self._records.get(rid)
+                if rec is not None:
+                    rec.dropped += use
+                    rec.buffered = max(0, rec.buffered - use)
+                else:
+                    self.unattributed_samples += use
+                entry[1] -= use
+                left -= use
+                if entry[1] <= 0:
+                    self._pending.popleft()
+
+    def note_callback(self, frames_needed: int, frames_filled: int) -> None:
+        """Один вызов устройства: сколько просило и сколько реально заполнено."""
+        needed = max(0, int(frames_needed))
+        filled = max(0, min(int(frames_filled), needed))
+        with self._lock:
+            self.callbacks += 1
+            self.frames_needed += needed
+            self.frames_filled += filled
+            if filled >= needed:
+                self._last_underrun = False
+                self.current_consecutive_underruns = 0
+                return
+            self.insufficient_callbacks += 1
+            starved = needed - filled
+            target = None
+            if self._pending:
+                target = self._pending[0][0]
+            else:
+                for rec in reversed(self._records.values()):
+                    if rec.terminal_state == ACTIVE:
+                        target = rec.request_id
+                        break
+            if target is None:
+                # Тишина без активного запроса — это простой, не underrun.
+                self.idle_callbacks += 1
+                self._last_underrun = False
+                self.current_consecutive_underruns = 0
+                return
+            self.underruns += 1
+            self.starved_frames += starved
+            if self._last_underrun:
+                self.current_consecutive_underruns += 1
+            else:
+                self.current_consecutive_underruns = 1
+            self.max_consecutive_underruns = max(
+                self.max_consecutive_underruns,
+                self.current_consecutive_underruns)
+            self._last_underrun = True
+            rec = self._records.get(target)
+            if rec is not None:
+                rec.underruns += 1
+                rec.starved_frames += starved
+
+    # ---------- завершение/отмена ----------
+    def finish(self, request_id: str) -> None:
+        """Движок закончил запрос: завершится, когда доиграет буфер."""
+        with self._lock:
+            rec = self._records.get(str(request_id))
+            if rec is None:
+                return
+            rec.finished = True
+            rec.last_update_ts = self._clock()
+            self._maybe_complete(rec, rec.last_update_ts)
+
+    def request_cancel(self, request_id: str) -> None:
+        """Отметить МОМЕНТ запроса отмены (до фактического сброса очереди).
+
+        Нужен, чтобы cancellation latency была измеримой, а не нулевой:
+        GUI может запросить отмену раньше, чем поток дочистит очередь.
+        """
+        with self._lock:
+            rec = self._records.get(str(request_id))
+            if rec is not None and rec.cancel_requested_ts is None:
+                rec.cancel_requested_ts = self._clock()
+
+    def cancel(self, reason: str, request_id: str | None = None) -> list:
+        """Отменить запрос (или всё) на этом sink. played не откатывается.
+
+        Возвращает краткие записи отменённых, чтобы вызывающий поток (не
+        колбэк) мог отправить их в существующую диагностику.
+        """
+        out = []
+        cancelled = []
+        with self._lock:
+            now = self._clock()
+            remaining_by_id: dict[str, int] = {}
+            chunks_by_id: dict[str, int] = {}
+            kept = deque()
+            for entry in self._pending:
+                rid, remaining = entry[0], entry[1]
+                if request_id is None or rid == request_id:
+                    remaining_by_id[rid] = remaining_by_id.get(rid, 0) + remaining
+                    chunks_by_id[rid] = chunks_by_id.get(rid, 0) + 1
+                else:
+                    kept.append(entry)
+            self._pending = kept
+            if request_id is not None:
+                ids = set(remaining_by_id)
+                ids.add(str(request_id))
+            else:
+                ids = set(self._records)
+            for rid in ids:
+                rec = self._records.get(rid)
+                if rec is None and request_id is not None:
+                    # Отмена запроса, который ещё не дошёл до этого sink:
+                    # учитывается с нулями, а не молча.
+                    rec = self._get_or_create(str(request_id))
+                if rec is None or rec.terminal_state != ACTIVE:
+                    continue
+                rec.unfinished_chunks += chunks_by_id.get(rid, 0)
+                self._cancel_record(rec, reason, now,
+                                    remaining_by_id.get(rid, 0))
+                cancelled.append(rec)
+        for rec in cancelled:
+            out.append(rec.as_dict(now))
+        return out
+
+    def note_reject(self, request_id: str, reason: str = "") -> None:
+        """Чанк отброшен ДО очереди (floor/guard). played не откатывается."""
+        with self._lock:
+            rec = self._get_or_create(str(request_id))
+            rec.rejected_chunks += 1
+            rec.last_update_ts = self._clock()
+
+    def fail(self, request_id: str, reason: str) -> dict | None:
+        """Запрос завершился ошибкой: остаток не будет играть."""
+        with self._lock:
+            rec = self._records.get(str(request_id))
+            if rec is None:
+                return None
+            now = self._clock()
+            remaining = rec.buffered
+            kept = deque(e for e in self._pending if e[0] != rec.request_id)
+            self._pending = kept
+            rec.discarded += remaining
+            rec.buffered = 0
+            rec.cancel_reason = reason
+            rec.failed_ts = now
+            rec.terminal_state = FAILED
+            rec.last_update_ts = now
+            self._prune()
+        return rec.as_dict(now)
+
+    def rescale(self, new_lengths) -> None:
+        """После ресемплинга очереди: новые длины чанков в том же порядке.
+
+        Атрибуция сохраняется по позиции чанка. Если метаданных и чанков
+        разное число, лишнее не приписывается (metadata_mismatches).
+        """
+        lengths = [max(0, int(n)) for n in new_lengths]
+        with self._lock:
+            old = list(self._pending)
+            if len(lengths) != len(old):
+                self.metadata_mismatches += 1
+            per_old: dict[str, int] = {}
+            for rid, remaining in old:
+                per_old[rid] = per_old.get(rid, 0) + remaining
+            per_new: dict[str, int] = {}
+            rebuilt = deque()
+            for index, length in enumerate(lengths):
+                if index < len(old):
+                    rid = old[index][0]
+                else:
+                    rid = ""
+                if rid:
+                    per_new[rid] = per_new.get(rid, 0) + length
+                rebuilt.append([rid, length])
+            for rid, old_sum in per_old.items():
+                rec = self._records.get(rid)
+                if rec is None:
+                    continue
+                rec.buffered = max(
+                    0, rec.buffered - old_sum + per_new.get(rid, 0))
+            self._pending = rebuilt
+
+    def set_sample_rate(self, sample_rate: int) -> None:
+        sr = int(sample_rate or 0)
+        if sr <= 0:
+            return
+        with self._lock:
+            self.sample_rate = sr
+
+    # ---------- снимок ----------
+    def snapshot(self, limit: int = 64) -> dict:
+        with self._lock:
+            now = self._clock()
+            items = list(self._records.values())[-limit:]
+            stats = {
+                "sink": self.name,
+                "sample_rate": self.sample_rate,
+                "callbacks": self.callbacks,
+                "frames_needed": self.frames_needed,
+                "frames_filled": self.frames_filled,
+                "insufficient_callbacks": self.insufficient_callbacks,
+                "idle_callbacks": self.idle_callbacks,
+                "underruns": self.underruns,
+                "starved_frames": self.starved_frames,
+                "starved_ms": round(_ms(self.starved_frames,
+                                        self.sample_rate), 3),
+                "max_consecutive_underruns": self.max_consecutive_underruns,
+                "unattributed_samples": self.unattributed_samples,
+                "metadata_mismatches": self.metadata_mismatches,
+                "pending_samples": sum(e[1] for e in self._pending),
+            }
+        # as_dict строим ВНЕ замка: колбэк не должен ждать формирования отчёта.
+        stats["requests"] = [rec.as_dict(now) for rec in items]
+        return stats
+
+    def request_snapshot(self, request_id: str) -> dict | None:
+        with self._lock:
+            rec = self._records.get(str(request_id))
+            now = self._clock()
+        if rec is None:
+            return None
+        return rec.as_dict(now)
+
+    def claim_terminal(self) -> list:
+        """Забрать завершённые записи, ещё не отданные в диагностику.
+
+        Вызывается из GUI-потока: сам колбэк ничего не логирует.
+        """
+        claimed = []
+        with self._lock:
+            now = self._clock()
+            for rec in self._records.values():
+                if rec.terminal_state != ACTIVE and not rec.reported:
+                    rec.reported = True
+                    claimed.append(rec)
+        return [rec.as_dict(now) for rec in claimed]
+
+
+class PlaybackMetrics:
+    """Набор SinkLedger'ов одного владельца (MicBridge или LiveEngine)."""
+
+    def __init__(self, clock=time.monotonic) -> None:
+        self._clock = clock
+        self._sinks: dict[str, SinkLedger] = {}
+        self._lock = threading.Lock()
+
+    def ledger(self, name: str, sample_rate: int | None = None) -> SinkLedger:
+        ledger = self._sinks.get(name)
+        if ledger is None:
+            with self._lock:
+                ledger = self._sinks.get(name)
+                if ledger is None:
+                    ledger = SinkLedger(name, sample_rate or 0, self._clock)
+                    self._sinks[name] = ledger
+        if sample_rate and ledger.sample_rate != sample_rate:
+            ledger.set_sample_rate(sample_rate)
+        return ledger
+
+    def cancel(self, reason: str, request_id: str | None = None,
+               sinks=None) -> list:
+        out = []
+        for name in (sinks if sinks is not None else list(self._sinks)):
+            ledger = self._sinks.get(name)
+            if ledger is not None:
+                out.extend(ledger.cancel(reason, request_id))
+        return out
+
+    def finish(self, request_id: str, sinks=None) -> None:
+        for name in (sinks if sinks is not None else list(self._sinks)):
+            ledger = self._sinks.get(name)
+            if ledger is not None:
+                ledger.finish(request_id)
+
+    def fail(self, request_id: str, reason: str, sinks=None) -> list:
+        out = []
+        for name in (sinks if sinks is not None else list(self._sinks)):
+            ledger = self._sinks.get(name)
+            if ledger is not None:
+                result = ledger.fail(request_id, reason)
+                if result is not None:
+                    out.append(result)
+        return out
+
+    def reject(self, request_id: str, reason: str, sinks=None) -> None:
+        for name in (sinks if sinks is not None else list(self._sinks)):
+            ledger = self._sinks.get(name)
+            if ledger is not None:
+                ledger.note_reject(request_id, reason)
+
+    def snapshot(self, limit: int = 64) -> dict:
+        return {"sinks": [ledger.snapshot(limit)
+                          for ledger in list(self._sinks.values())]}
+
+    def claim_terminal(self) -> list:
+        out = []
+        for ledger in list(self._sinks.values()):
+            out.extend(ledger.claim_terminal())
+        return out

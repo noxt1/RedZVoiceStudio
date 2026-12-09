@@ -13,6 +13,8 @@ from collections import deque
 
 import numpy as np
 
+import playback_metrics
+
 BLOCK = 1024        # размер блока
 RATE_CANDIDATES = (48000, 44100, 32000, 16000)
 
@@ -112,6 +114,11 @@ class MicBridge:
         self._mon_tried = False
 
         self.sr = pick_sample_rate(mic_device, render_device)
+        # Диагностика воспроизведения (Stage 3, шаг 1): только счётчики.
+        # Никаких решений о том, что играть, здесь не принимается.
+        self.metrics = playback_metrics.PlaybackMetrics()
+        self.metrics.ledger("cable_out", self.sr)
+        self.metrics.ledger("monitor_out", self.sr)
         self._mic_blocks: deque[np.ndarray] = deque(maxlen=16)
         # последние секунды микрофона: нужно, чтобы по кнопке перевести
         # то, что игрок только что сказал
@@ -167,6 +174,7 @@ class MicBridge:
                 pass
 
     def _mix_out(self, outdata, frames) -> None:
+        cable = self.metrics.ledger("cable_out", self.sr)
         with self._lock:
             if self._mic_blocks:
                 chunk = self._mic_blocks.popleft()
@@ -201,12 +209,22 @@ class MicBridge:
                     continue
                 stream_part[pos:pos + take] = head[:take]
                 self.played_frames += take
+                # Атрибуция по диапазону: только сэмплы этого чанка.
+                try:
+                    cable.note_take(take)
+                except Exception:
+                    pass
                 self._stream_len = max(0, self._stream_len - take)
                 if take < len(head):
                     self._stream_q[0] = head[take:]
                 else:
                     self._stream_q.popleft()
                 pos += take
+        # Учёт недобора: поведение вывода не меняется (тишина как была).
+        try:
+            cable.note_callback(frames, pos)
+        except Exception:
+            pass
 
         # «заглушка»: пока она включена, русский голос в кабель НЕ идёт —
         # слышен только перевод (переключатель языка)
@@ -237,6 +255,7 @@ class MicBridge:
         self._phrase = None
         self._phrase_pos = 0
         with self._lock:
+            self.metrics.cancel("bridge_start")
             self._stream_q.clear()
             self._stream_len = 0
             self._mon_q.clear()
@@ -301,6 +320,7 @@ class MicBridge:
             with self._lock:
                 self._mon = stream
                 self._mon_sr = int(rate)
+                self.metrics.ledger("monitor_out", rate)
                 self._mon_q.clear()
                 self._mon_len = 0
             self.monitor_error = ""
@@ -332,6 +352,8 @@ class MicBridge:
             except Exception:
                 pass
         with self._lock:
+            self.metrics.cancel("monitor_device_change",
+                                sinks=("monitor_out",))
             self._mon_q.clear()
             self._mon_len = 0
             self._mon_sr = 0
@@ -341,6 +363,9 @@ class MicBridge:
 
 
     def stop(self) -> None:
+        # Аудио, оставшееся в очередях, уже не будет отыграно этим мостом:
+        # фиксируем как отменённое (только метаданные, очередь не трогаем).
+        self.metrics.cancel("bridge_stop")
         for stream in (self._in, self._out, self._mon):
             if stream is not None:
                 try:
@@ -366,6 +391,7 @@ class MicBridge:
         need = outdata.shape[0]
         out = np.zeros(need, dtype=np.float32)
         pos = 0
+        monitor = self.metrics.ledger("monitor_out", self._mon_sr or self.sr)
         with self._lock:
             while pos < need and self._mon_q:
                 chunk = self._mon_q[0]
@@ -374,12 +400,20 @@ class MicBridge:
                     self._mon_q.popleft()
                     continue
                 out[pos:pos + take] = chunk[:take] * self.monitor_gain
+                try:
+                    monitor.note_take(take)
+                except Exception:
+                    pass
                 self._mon_len = max(0, self._mon_len - take)
                 if take < len(chunk):
                     self._mon_q[0] = chunk[take:]
                 else:
                     self._mon_q.popleft()
                 pos += take
+        try:
+            monitor.note_callback(need, pos)
+        except Exception:
+            pass
         outdata[:, 0] = _soft_limit(out)
 
     def play_phrase(self, path: str) -> bool:
@@ -448,7 +482,8 @@ class MicBridge:
             return np.zeros(0, dtype=np.float32)
         return np.concatenate(blocks)
 
-    def push_pcm(self, pcm: np.ndarray, sr: int) -> bool:
+    def push_pcm(self, pcm: np.ndarray, sr: int,
+                 request_id: str = "", op_id: str = "") -> bool:
         """Подмешать потоковое аудио в микшер (живой перевод).
 
         Так перевод идёт В ТОТ ЖЕ поток, что и твоя речь с микрофона,
@@ -456,6 +491,10 @@ class MicBridge:
 
         Если включён выход в наушники — дубль туда же: игрок слышит, что
         говорит его персонаж (с регулируемой громкостью).
+
+        request_id — только для диагностики: по нему считается, сколько
+        сэмплов ЭТОГО запроса реально забрало устройство. На звук не
+        влияет; пустой id учитывается как «unattributed».
         """
         if pcm is None or len(pcm) == 0:
             return False
@@ -472,22 +511,27 @@ class MicBridge:
         # иначе первый перевод после старта уходил только в кабель.
         mon = self._resample(data, self.sr, self._mon_sr) \
             if self._mon_sr else data
+        cable = self.metrics.ledger("cable_out", self.sr)
         with self._lock:
             # Держим до STREAM_MAX_SEC звука: движок отдаёт фразу пачкой,
             # и раньше хвост длинных фраз просто терялся.
             limit = int(self.sr * STREAM_MAX_SEC)
             while self._stream_q and self._stream_len + len(data) > limit:
                 lost = self._stream_q.popleft()
+                cable.note_drop(len(lost))
                 self._stream_len -= len(lost)
                 self.stream_dropped += 1
                 self.stream_dropped_samples += len(lost)
             self._stream_q.append(data.astype(np.float32))
             self._stream_len += len(data)
+            cable.note_push(request_id or "unattributed", len(data),
+                            op_id=op_id)
             if mon is not None:
-                self._push_monitor(mon)
+                self._push_monitor(mon, request_id, op_id)
         return True
 
-    def push_incoming_pcm(self, pcm: np.ndarray, sr: int) -> bool:
+    def push_incoming_pcm(self, pcm: np.ndarray, sr: int,
+                          request_id: str = "") -> bool:
         """Отдать аудио входящего перевода только в наушники (не в кабель).
 
         Критически важно: этот метод НЕ добавляет аудио в _stream_q (кабель),
@@ -509,10 +553,11 @@ class MicBridge:
             if self._mon_sr else data
         with self._lock:
             if mon is not None:
-                self._push_monitor(mon)
+                self._push_monitor(mon, request_id)
         return True
 
-    def _push_monitor(self, mon: np.ndarray) -> None:
+    def _push_monitor(self, mon: np.ndarray,
+                      request_id: str = "", op_id: str = "") -> None:
         """Положить пачку в шину наушников (вызывать под self._lock).
 
         Кладём только если поток наушников реально открыт: иначе очередь
@@ -526,11 +571,15 @@ class MicBridge:
             return
         mon = np.asarray(mon, dtype=np.float32)
         limit = int((self._mon_sr or self.sr) * STREAM_MAX_SEC)
+        monitor = self.metrics.ledger("monitor_out", self._mon_sr or self.sr)
         while self._mon_q and self._mon_len + len(mon) > limit:
             lost = self._mon_q.popleft()
             self._mon_len -= len(lost)
+            monitor.note_drop(len(lost))
         self._mon_q.append(mon)
         self._mon_len += len(mon)
+        monitor.note_push(request_id or "unattributed", len(mon),
+                          op_id=op_id)
 
     @property
     def stream_dropped_sec(self) -> float:
@@ -558,6 +607,7 @@ class MicBridge:
         продолжают играть ПАРАЛЛЕЛЬНО с живым русским голосом.
         """
         with self._lock:
+            self.metrics.cancel("clear_stream")
             self._stream_q.clear()
             self._stream_len = 0
             self._mon_q.clear()
@@ -612,10 +662,20 @@ class MicBridge:
             self._out = fresh
         return "выход переоткрыт после сбоя"
 
+    def metrics_snapshot(self) -> dict:
+        """Снимок диагностики воспроизведения (вызывать из GUI-потока)."""
+        return self.metrics.snapshot()
+
     def status(self) -> dict:
+        cable = self.metrics.ledger("cable_out")
+        monitor = self.metrics.ledger("monitor_out")
         return {"running": self.running, "mic_peak": self.mic_peak,
                 "out_peak": self.peak_out, "sr": self.sr,
                 "played_frames": int(getattr(self, "played_frames", 0)),
+                "playback_underruns": cable.underruns,
+                "playback_callbacks": cable.callbacks,
+                "playback_starved_frames": cable.starved_frames,
+                "monitor_underruns": monitor.underruns,
                 "monitor": self.monitor_device,
                 "monitor_name": self.monitor_device_name,
                 "monitor_sr": self._mon_sr,
