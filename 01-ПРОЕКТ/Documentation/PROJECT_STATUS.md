@@ -5,8 +5,8 @@
 
 - Дата сверки: **2026-12-09**
 - Ветка: **`research/zonos-prefix-streaming-stage1-2026-12-08`**
-- HEAD на момент сверки: **`cda5a9d`**
-  («docs(reports): publish Stage 1 Zonos prefix streaming and overnight TTS research»)
+- HEAD на момент сверки: **`30b7111`**
+  («docs(stage2): add clean-room voice engine technical specification»)
 - `main` (`9fc19e4`) не изменялся; слияния в `main` не было.
 
 ## Статус разработки
@@ -17,6 +17,10 @@
   запускался**; последний полный прогон: **973 теста OK, 1 skip** на `554832f`
   (59,1 с, 2026-12-08), Stage 1 experiment — **14/14**. Новых тестовых
   результатов нет, `TEST_RESULTS.md` не изменялся.
+- 2026-12-09: архитектурное ревью спеки Stage 2 —
+  `REPORTS/STAGE_2_ARCHITECTURE_REVIEW.md`, вердикт **APPROVE WITH CONDITIONS**
+  (3 P0: absorption contract, `played_ms` provenance, cancel-before-switch).
+  Тесты не запускались; `TEST_RESULTS.md` и `DECISIONS.md` не менялись.
 - Живой тракт на реальном железе (микрофон, VB-CABLE, игра, PTT) **не проверен**;
   GUI Setup вручную `UNVERIFIED`; кросс-версионное обновление `UNVERIFIED`.
 - Последний полностью проверенный коммит: **`554832f`**.
@@ -37,8 +41,9 @@
    adaptive buffer + единый playback owner в `auraloom_stream`; **без
    интеграции в прод до полной регрессии, решения по early-decode и
    прослушивания**.
-2. Stage 2: проверка владельцем `REPORTS/AURALOOM_VOICE_ENGINE_TECHNICAL_SPEC.md`;
-   после ревью — решение по Stage 4 (ресурсный расчёт).
+2. Stage 2: проверка владельцем `REPORTS/AURALOOM_VOICE_ENGINE_TECHNICAL_SPEC.md`
+   (ревью готово: `REPORTS/STAGE_2_ARCHITECTURE_REVIEW.md`, APPROVE WITH
+   CONDITIONS); после ревью — решение по Stage 4 (ресурсный расчёт).
 3. Параллельно: решение владельца по категории D (см. ниже) и прогон ручного
    чек-листа Stage 6 на текущей сборке.
 
