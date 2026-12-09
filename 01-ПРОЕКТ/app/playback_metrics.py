@@ -512,10 +512,19 @@ class SinkLedger:
         return rec.as_dict(now)
 
     def rescale(self, new_lengths) -> None:
-        """После ресемплинга очереди: новые длины чанков в том же порядке.
+        """After the queue was resampled: new chunk lengths in the same order.
 
-        Атрибуция сохраняется по позиции чанка. Если метаданных и чанков
-        разное число, лишнее не приписывается (metadata_mismatches).
+        Attribution is kept by chunk position.  ``pushed`` is restated by the
+        same delta as the pending lengths (it is expressed in the sink's
+        *current* output-rate domain and may decrease on a downward rescale),
+        and the sink aggregates move with it, so
+        ``pushed = consumed + buffered + dropped + discarded`` and
+        ``totals['pushed'] = totals consumed + dropped + discarded + pending``
+        hold before and after every rescale.  ``consumed`` is never restated:
+        each take already added ``take / rate_at_take`` to ``played_ms`` and
+        resampling preserves duration.  A length list that does not cover all
+        pending entries is counted in ``metadata_mismatches``: samples with no
+        slot left are discarded explicitly, never dropped silently.
         """
         lengths = [max(0, int(n)) for n in new_lengths]
         with self._lock:
@@ -539,8 +548,23 @@ class SinkLedger:
                 rec = self._records.get(rid)
                 if rec is None:
                     continue
-                rec.buffered = max(
-                    0, rec.buffered - old_sum + per_new.get(rid, 0))
+                new_sum = per_new.get(rid, 0)
+                if new_sum == 0 and old_sum > 0:
+                    # The metadata of these samples disappeared: they can no
+                    # longer play, so they are discarded, not silently lost.
+                    rec.discarded += old_sum
+                    rec.buffered = max(0, rec.buffered - old_sum)
+                    self.totals["discarded"] += old_sum
+                    continue
+                delta = new_sum - old_sum
+                if delta:
+                    rec.pushed += delta
+                    rec.buffered = max(0, rec.buffered + delta)
+                    self.totals["pushed"] += delta
+                if rec.consumed == 0:
+                    # Nothing was played at the old rate yet: every sample of
+                    # this record is now in the new domain.
+                    rec.sample_rate = self.sample_rate
             self._pending = rebuilt
 
     def set_sample_rate(self, sample_rate: int) -> None:
