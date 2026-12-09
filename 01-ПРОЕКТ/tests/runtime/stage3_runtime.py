@@ -1295,7 +1295,7 @@ def cmd_underrun(args):
         stop_stress(stress)
 
     # GPU load (diagnostic; the engine Python with torch is used only to create load)
-    gpu = gpu_stress(6.0)
+    gpu = gpu_stress(30.0)
     try:
         run("load_gpu", 5.0, "recorded", feed=[feed_cont])
         ev = load_evidence({"gpu_stress_running": bool(gpu is not None and gpu.poll() is None)})
@@ -1313,7 +1313,7 @@ def cmd_underrun(args):
 
     # CPU + GPU together, both outputs fed (outgoing to cable+monitor, incoming to monitor)
     stress = cpu_stress(12)
-    gpu = gpu_stress(7.0)
+    gpu = gpu_stress(30.0)
 
     def feed_both(stop):
         def out_push(pcm, rid):
