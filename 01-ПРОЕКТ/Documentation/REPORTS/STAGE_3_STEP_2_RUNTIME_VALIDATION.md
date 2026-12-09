@@ -195,50 +195,50 @@ end.
 ## 8. Underrun per sink
 
 Real streams: `cable_out` + `monitor_out` (MicBridge) and `playback_out`
-(LiveEngine fallback). Load was generated and measured: CPU 87–99 % (12 spin
-processes), GPU 98 % (torch matmul on the RTX 5080). "Idle" counts callbacks
+(LiveEngine fallback). Load was generated and measured: CPU 84–99 % (12 spin
+processes), GPU 98–99 % (torch matmul on the RTX 5080). "Idle" counts callbacks
 without an active request; only callbacks with an active request and
 insufficient data count as underruns.
 
 | Scenario | Sink | Underruns | Starved ms | Series | Max series | Idle | Status |
 |---|---|---|---|---|---|---|---|
 | idle | cable | 0 | 0 | 0 | 0 | 145 | PASS |
-| idle | monitor | 0 | 0 | 0 | 0 | 145 | PASS |
+| idle | monitor | 0 | 0 | 0 | 0 | 146 | PASS |
 | normal_one | cable | 0 | 0 | 0 | 0 | 20 | PASS |
 | normal_one | monitor | 0 | 0 | 0 | 0 | 20 | PASS |
 | normal_several | cable | 0 | 0 | 0 | 0 | 14 | PASS |
 | normal_several | monitor | 0 | 0 | 0 | 0 | 14 | PASS |
 | normal_long (5 s, 2× feed) | cable | 0 | 0 | 0 | 0 | 0 | PASS |
 | normal_long | monitor | 0 | 0 | 0 | 0 | 0 | PASS |
-| streaming_small_uneven | cable | 167 | 1656.7 | 32 | 15 | 1 | MEASURED |
-| streaming_small_uneven | monitor | 164 | 1656.7 | 22 | 20 | 1 | MEASURED |
-| streaming_stop_resume | cable | 19 | 390.7 | 5 | 7 | 0 | MEASURED |
-| streaming_stop_resume | monitor | 19 | 390.7 | 2 | 18 | 0 | MEASURED |
-| load_cpu (87 %) | cable | 0 | 0 | 0 | 0 | 0 | MEASURED |
+| streaming_small_uneven | cable | 154 | 1591.4 | 41 | 12 | 0 | MEASURED |
+| streaming_small_uneven | monitor | 155 | 1570.1 | 29 | 18 | 1 | MEASURED |
+| streaming_stop_resume | cable | 20 | 412.0 | 6 | 8 | 0 | MEASURED |
+| streaming_stop_resume | monitor | 19 | 390.7 | 1 | 19 | 0 | MEASURED |
+| load_cpu (84–91 %) | cable | 0 | 0 | 0 | 0 | 0 | MEASURED |
 | load_cpu | monitor | 0 | 0 | 0 | 0 | 0 | MEASURED |
-| load_gpu (98 %) | cable | 0 | 0 | 0 | 0 | 0 | MEASURED |
+| load_gpu (99 %) | cable | 0 | 0 | 0 | 0 | 0 | MEASURED |
 | load_gpu | monitor | 0 | 0 | 0 | 0 | 0 | MEASURED |
-| load_cpu_gpu_both_outputs | cable | 0 | 0 | 0 | 0 | 0 | MEASURED |
+| load_cpu_gpu_both_outputs (90 % / 98 %) | cable | 0 | 0 | 0 | 0 | 0 | MEASURED |
 | load_cpu_gpu_both_outputs | monitor | 0 | 0 | 0 | 0 | 0 | MEASURED |
 | recovery | cable | 0 | 0 | 0 | 0 | 0 | PASS |
 | recovery | monitor | 0 | 0 | 0 | 0 | 0 | PASS |
-| p_idle | playback | 0 | 0 | 0 | 0 | 41 | PASS |
-| p_normal_one | playback | 0 | 0 | 0 | 0 | 8 | PASS |
-| p_streaming_small_uneven | playback | 44 | 596.6 | 17 | 6 | 0 | MEASURED |
-| p_load_cpu | playback | 0 | 0 | 0 | 0 | 0 | MEASURED |
+| p_idle | playback | 0 | 0 | 0 | 0 | 39 | PASS |
+| p_normal_one | playback | 0 | 0 | 0 | 0 | 9 | PASS |
+| p_streaming_small_uneven | playback | 40 | 528.1 | 18 | 5 | 0 | MEASURED |
+| p_load_cpu (85 %) | playback | 0 | 0 | 0 | 0 | 0 | MEASURED |
 | p_recovery | playback | 0 | 0 | 0 | 0 | 0 | PASS |
 
 - Idle is not a false underrun: starved callbacks in idle are counted as
-  `idle_callbacks` (145 / 41), underruns stay 0.
+  `idle_callbacks` (145–146 / 39), underruns stay 0.
 - Positive control: a deliberate ~400 ms pause after 100 ms of audio produced
-  19 underruns in one series up to 18 callbacks (≈ 390 ms starved), matching
-  the pause. The counter does detect real starvation.
+  19–20 underruns in one series up to 19 callbacks (≈ 390–412 ms starved),
+  matching the pause. The counter does detect real starvation.
 - Small uneven chunks (5–15 ms with 0–25 ms gaps) starve frequently
-  (max series 15–20 ≈ 320–427 ms) even without external load: the queue is
+  (max series 12–19 ≈ 256–405 ms) even without external load: the queue is
   shorter than one 21.3 ms block. This is the expected "TTS jitter" failure
   mode, not a false positive.
-- Under measured CPU (87–99 %) and GPU (98 %) load with a continuous 2× feed,
-  no sink underran. Recovery after load: 0 underruns.
+- Under measured CPU (84–99 %) and GPU (98–99 %) load with a continuous 2×
+  feed, no sink underran. Recovery after load: 0 underruns.
 - `incoming_out` production sink could not be exercised (D-RT-1).
 
 **Status: PASS** (idle/no-false-underrun, positive control, load, recovery).
