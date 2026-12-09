@@ -36,6 +36,7 @@
 | A10d | 2026-12-08 | Полный набор на `554832f` (HEAD legal/packaging-юнита; после UI-policy фикса) | **973 OK, 1 skip**, 59,1 с; `compileall` exit 0 | Прогон этого юнита, `REPORTS/COMMERCIAL_READINESS_UI_CLOSURE.md` | `MEASURED` |
 | A10e | 2026-12-09 | **Baseline до Stage 3, шаг 1** на `6cf31a6` | **973 OK, 1 skip**, 66,6 с; `compileall` exit 0 | Прогон этого юнита, `REPORTS/STAGE_3_STEP_1_INSTRUMENTATION.md` §7 | `MEASURED` |
 | A10f | 2026-12-09 | **После Stage 3, шаг 1** (инструментация воспроизведения) на `2922efa` | **1006 OK, 1 skip**, 56,7 с; `compileall` exit 0; +33 теста `tests/test_playback_metrics.py` | там же | `MEASURED` |
+| A10g | 2026-12-09 | **Stage 3, шаг 2** (runtime-валидация) на `feat/stage3-runtime-validation` от `22983cd` | **1006 OK, 1 skip**; `compileall` exit 0 | `REPORTS/STAGE_3_STEP_2_RUNTIME_VALIDATION.md` §5 | `MEASURED` |
 | A11 | 2026-12-04 | `tools/run_tests.py` core+ui+models на дереве DEEP_AUDIT | 632 теста, **1 failure** (`test_model_download`), 2 skip | `AUDIT/DEEP_AUDIT_2026-12-04/AUDIT_TESTS.md` | `MEASURED` (другой runner; failure не воспроизводился в discover-прогонах) |
 
 Ряд числа тестов по релизам (B-аудит, §16): 524 (02.12) → 582 (RC5.2) → 597
@@ -82,6 +83,8 @@
 | G14 | 2026-12-08 | Early partial-frame decode (`codebooks=1`, `first_only`), 8 прогонов | TTFA P50 **90–96 мс**, first ready **110–152 мс**, SNR **17–32 дБ** (P50 20,6–27,7) | `REPORTS/STAGE_1_ZONOS_PREFIX_STREAMING.md` §E | `MEASURED` |
 | G15 | 2026-12-08 | Стратегии буфера по измеренным таймлайнам (24 прогона) | minimal: старт 318 мс, **24 underrun** (0,84 с); moderate: 499 мс, 0; adaptive: **385 мс, 0** | `REPORTS/STAGE_1_ZONOS_PREFIX_STREAMING.md` §F | `MEASURED` (симуляция часов устройства по реальным таймстампам) |
 | G16 | 2026-12-08 | Реальный T6/T7 на VB-CABLE + loopback, `ru_s1` | T6: прототип **536–672 мс**, baseline **1048–1157 мс**; T7: прототип 1558 мс, baseline 2350–2551 мс (маршрут 0,8–1,6 с; один T7 NOT MEASURED) | `REPORTS/STAGE_1_ZONOS_PREFIX_STREAMING.md` §J | `MEASURED` T6; T7 `PARTIAL` (оценка loopback) |
+| G17 | 2026-12-09 | T6/T7 через loopback на реальных WASAPI: кабель (10 прогонов) и наушники (10 прогонов) | Кабель: корреляция **1,000000**, T7−T6 P50 **96,2 мс** (83,5–114,0; std 8,5), 0 потерянных сэмплов. Наушники: корреляция 0,94–0,95, T7−T6 P50 **28,1 мс** (18,1–36,2; std 6,8) | `REPORTS/STAGE_3_STEP_2_RUNTIME_VALIDATION.md` §9 | `MEASURED`; слышимый старт `UNVERIFIED` |
+| G18 | 2026-12-09 | WASAPI-кадэнс и underrun на реальном устройстве (`feat/stage3-runtime-validation`) | Кадэнс: 1024 кадра, P50 **20,8 мс** при ожидаемых 21,3; 0 missed, 0 status flags. Под нагрузкой CPU 87 % / GPU 98 %: **0 underrun** на cable и monitor; позитивный контроль (пауза 400 мс) — 19–20 underrun подряд | `REPORTS/STAGE_3_STEP_2_RUNTIME_VALIDATION.md` §6, §8 | `MEASURED` |
 
 Важно: «33 мс» (G3) — размер первого аудиочанка, **не TTFA**. Warm TTFA —
 219–587 мс (G1). Три контекста Zonos несравнимы: установленный порт под игрой

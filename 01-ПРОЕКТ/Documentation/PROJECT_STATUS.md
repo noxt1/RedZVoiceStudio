@@ -19,6 +19,18 @@
   `REPORTS/STAGE_3_STEP_1_INSTRUMENTATION.md`. Полный набор:
   **1006 OK, 1 skip**; `compileall` exit 0. Baseline до изменения: 973 OK,
   1 skip на `6cf31a6`. Реальный underrun на устройстве и T7 не измерены.
+- 2026-12-09: **Stage 3, шаг 2 - runtime-валидация инструментации на реальном
+  железе** (ветка `feat/stage3-runtime-validation` от `22983cd`): WASAPI-кадэнс
+  четырёх sink'ов, played offsets с захватом через VB-CABLE, underrun под
+  нагрузкой (CPU 87 %, GPU 98 %), T6/T7 через loopback, lifecycle, reopen и
+  30-минутный soak (**0 underrun** на обоих sink'ах). Отчёт
+  `REPORTS/STAGE_3_STEP_2_RUNTIME_VALIDATION.md`.
+  Production-поведение не изменено (diff `app/` пуст). Полный набор: 1006 OK,
+  1 skip; `compileall` exit 0. T7 измерен loopback-ом: P50 T7-T6 96 мс
+  (кабель) / 28 мс (наушники), 10/10 прогонов; слышимый старт остаётся
+  `UNVERIFIED`. Дефекты зафиксированы, не исправлены: incoming fallback
+  открывается только на 24 кГц (D-RT-1), teardown-гонка при `stop()`
+  (D-RT-2) и накопление записей после drop (D-RT-3).
 - 2026-12-09: документационный юнит Stage 2 (спека голосового движка) —
   production-код не менялся. Полный набор тестов в этом юните **не
   запускался**; последний полный прогон: **973 теста OK, 1 skip** на `554832f`
