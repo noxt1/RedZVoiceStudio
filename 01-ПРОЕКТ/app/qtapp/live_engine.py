@@ -2293,10 +2293,15 @@ class LiveEngine(QObject):
         if stream is None:
             with self._play_lock:
                 self._playing = False
-                # не копим минуты тишины в памяти
+                # не копим минуты тишины в памяти; выброшенное учитываем
+                # в ledger, иначе метаданные разойдутся с очередью
                 total = sum(len(c) for c in self._play_queue)
+                ledger = self.metrics.ledger(
+                    "playback_out", self._play_sr or lc.SR_TTS)
                 while self._play_queue and total > lc.SR_TTS * 20:
-                    total -= len(self._play_queue.pop(0))
+                    lost = self._play_queue.pop(0)
+                    total -= len(lost)
+                    ledger.note_drop(len(lost))
             note = f"выход не открылся: {err}"
             if note != self._play_note:
                 self._play_note = note

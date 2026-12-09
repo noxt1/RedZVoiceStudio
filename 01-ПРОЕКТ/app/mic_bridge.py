@@ -144,6 +144,9 @@ class MicBridge:
         self._mon_q: deque[np.ndarray] = deque()
         self._mon_len = 0
         self._lock = threading.Lock()
+        # Закрытие жизненного цикла: новые push отклоняются, пока stop()
+        # не остановит потоки и не разберёт остаток очереди.
+        self._closing = False
         self._in = None
         self._out = None
         self._mon = None
@@ -255,6 +258,7 @@ class MicBridge:
         self._phrase = None
         self._phrase_pos = 0
         with self._lock:
+            self._closing = False
             self.metrics.cancel("bridge_start")
             self._stream_q.clear()
             self._stream_len = 0
@@ -318,11 +322,25 @@ class MicBridge:
                 self.monitor_error = f"{type(exc).__name__}: {exc}"
                 continue
             with self._lock:
+                if self._closing:
+                    # stop() уже начался, пока поток открывался: не
+                    # оставляем работающий поток после закрытия.
+                    try:
+                        stream.stop()
+                        stream.close()
+                    except Exception:
+                        pass
+                    return
+                # Очередь была набрана для старого/неоткрытого потока:
+                # её остаток больше не сыграет, учитываем как отменённый,
+                # а не теряем молча. Отменяем ДО смены частоты, чтобы
+                # played_ms старых сэмплов считался по их частоте.
+                self.metrics.cancel("monitor_reopen", sinks=("monitor_out",))
+                self._mon_q.clear()
+                self._mon_len = 0
                 self._mon = stream
                 self._mon_sr = int(rate)
                 self.metrics.ledger("monitor_out", rate)
-                self._mon_q.clear()
-                self._mon_len = 0
             self.monitor_error = ""
             self._mon_tried = True
             return
@@ -363,16 +381,36 @@ class MicBridge:
 
 
     def stop(self) -> None:
-        # Аудио, оставшееся в очередях, уже не будет отыграно этим мостом:
-        # фиксируем как отменённое (только метаданные, очередь не трогаем).
-        self.metrics.cancel("bridge_stop")
+        """Остановить мост без потери атрибуции остатка очереди.
+
+        Порядок важен: сначала запрещаем новые push, затем останавливаем
+        потоки (PortAudio дожидается активного колбэка), и только потом
+        отменяем оставшиеся метаданные. Если отменить до остановки, колбэк
+        успевает забрать PCM уже без метаданных — это и давало
+        unattributed_samples.
+        """
+        with self._lock:
+            self._closing = True
         for stream in (self._in, self._out, self._mon):
             if stream is not None:
                 try:
                     stream.stop()
+                except Exception:
+                    pass
+                try:
                     stream.close()
                 except Exception:
                     pass
+        with self._lock:
+            # Колбэки больше не идут: всё, что осталось в очереди,
+            # никогда не сыграет. Учитываем как discarded.
+            self.metrics.cancel("bridge_stop")
+            self._stream_q.clear()
+            self._stream_len = 0
+            self._mon_q.clear()
+            self._mon_len = 0
+            self._phrase = None
+            self._phrase_pos = 0
         self._in = self._out = self._mon = None
         self._mon_sr = 0
         self.running = False
@@ -513,6 +551,8 @@ class MicBridge:
             if self._mon_sr else data
         cable = self.metrics.ledger("cable_out", self.sr)
         with self._lock:
+            if self._closing:
+                return False
             # Держим до STREAM_MAX_SEC звука: движок отдаёт фразу пачкой,
             # и раньше хвост длинных фраз просто терялся.
             limit = int(self.sr * STREAM_MAX_SEC)
@@ -552,6 +592,8 @@ class MicBridge:
         mon = self._resample(data, self.sr, self._mon_sr) \
             if self._mon_sr else data
         with self._lock:
+            if self._closing:
+                return False
             if mon is not None:
                 self._push_monitor(mon, request_id)
         return True
@@ -565,6 +607,8 @@ class MicBridge:
         мониторинг включён.
         """
         if self.monitor_device is None:
+            return
+        if self._closing:
             return
         if self._mon is None and self._mon_tried:
             self.monitor_dropped += 1
@@ -659,6 +703,15 @@ class MicBridge:
         except Exception as exc:  # noqa: BLE001
             return f"выход не переоткрылся: {type(exc).__name__}: {exc}"
         with self._lock:
+            if self._closing or not self.running:
+                # stop() прошёл, пока поток открывался: не оставляем
+                # работающий поток после закрытия моста.
+                try:
+                    fresh.stop()
+                    fresh.close()
+                except Exception:
+                    pass
+                return "выход закрыт"
             self._out = fresh
         return "выход переоткрыт после сбоя"
 
