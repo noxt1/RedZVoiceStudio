@@ -660,6 +660,27 @@ class SinkLedger:
             return None
         return rec.as_dict(now)
 
+    def ack_view(self) -> dict:
+        """Минимальный снимок для ACK: только подтверждённые счётчики.
+
+        Не строит диагностический отчёт и не меняет состояние; вызывать из
+        GUI-потока. Смысл полей совпадает с ``as_dict``, но без вычисляемых
+        интервалов: ACK не должен сериализовать лишнее в горячем пути.
+        """
+        with self._lock:
+            return {
+                "sink": self.name,
+                "sample_rate": self.sample_rate,
+                "requests": [
+                    {"request_id": rec.request_id,
+                     "created_ts": rec.created_ts,
+                     "terminal_state": rec.terminal_state,
+                     "sample_rate": rec.sample_rate,
+                     "total_samples_consumed": int(rec.consumed),
+                     "buffered_samples": int(rec.buffered)}
+                    for rec in self._records.values()],
+            }
+
     def claim_terminal(self) -> list:
         """Забрать завершённые записи, ещё не отданные в диагностику.
 
@@ -737,6 +758,10 @@ class PlaybackMetrics:
     def snapshot(self, limit: int = 64) -> dict:
         return {"sinks": [ledger.snapshot(limit)
                           for ledger in list(self._sinks.values())]}
+
+    def ack_views(self) -> list[dict]:
+        """Дешёвые снимки всех sink'ов для ACK (см. ``SinkLedger.ack_view``)."""
+        return [ledger.ack_view() for ledger in list(self._sinks.values())]
 
     def claim_terminal(self) -> list:
         out = []

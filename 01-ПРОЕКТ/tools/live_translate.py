@@ -864,6 +864,164 @@ def _terminate_proc(proc, timeout: float = 8.0) -> None:
         pass
 
 
+class _AckInbox:
+    """Приёмник ACK воспроизведения в движке (Stage 3, M1).
+
+    Только учёт подтверждённых потребителем фактов: последняя эпоха, номер
+    ACK, накопленные consumed-кадры и текущий buffered-gauge по паре
+    (sink, request). Никаких решений о синтезе, очередей или блокировок:
+    ``apply`` вызывается из главного IPC-цикла и стоит O(1).
+
+    Контракт (заморожен в DECISIONS и отчёте M1):
+      * ``seq`` монотонен на (отправитель, sink): дубликаты и переупорядоченные
+        события отбрасываются;
+      * ``epoch`` - эпоха выходного потока sink: событие старой эпохи не
+        меняет состояние новой;
+      * ``consumed.frames`` кумулятивны в пределах эпохи и не убывают;
+      * ``buffered.frames`` - абсолютный gauge: получатель его присваивает и
+        никогда не вычитает повторно;
+      * ``registered`` - барьер нового жизненного цикла request_id: сбрасывает
+        накопленный consumed к нулю;
+      * после терминального состояния (``note_terminal``) допустим только
+        финальный учёт consumed, состояние не «воскресает».
+    """
+
+    MAX_KEYS = 256
+
+    def __init__(self) -> None:
+        self._state: "OrderedDict[tuple, dict]" = OrderedDict()
+        self._sink_epoch: dict[str, int] = {}
+        self.accepted = 0
+        self.rejected = 0
+        self.duplicates = 0
+        self.overflow = 0
+        self.terminal_rejected = 0
+
+    @staticmethod
+    def _fields_ok(msg) -> bool:
+        if not isinstance(msg, dict):
+            return False
+        if msg.get("cmd") not in (None, "ack"):
+            return False
+        if not isinstance(msg.get("request_id"), str) or not msg["request_id"]:
+            return False
+        if not isinstance(msg.get("sink_id"), str) or not msg["sink_id"]:
+            return False
+        if msg.get("kind") not in ("registered", "buffered", "consumed"):
+            return False
+        for name in ("epoch", "seq", "frames", "sample_rate"):
+            value = msg.get(name)
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                return False
+        if msg["epoch"] < 1 or msg["seq"] < 1:
+            return False
+        if msg["kind"] == "consumed" and msg["frames"] <= 0:
+            return False
+        ts = msg.get("timestamp")
+        return (isinstance(ts, (int, float)) and not isinstance(ts, bool)
+                and float(ts) >= 0.0)
+
+    def _evict(self) -> None:
+        victim = None
+        for key, st in self._state.items():
+            if st["terminal"]:
+                victim = key
+                break
+        if victim is None:
+            victim = next(iter(self._state))
+        self._state.pop(victim, None)
+        self.overflow += 1
+
+    def apply(self, msg) -> bool:
+        """Учесть одно ACK-событие. Никогда не бросает исключение."""
+        try:
+            return self._apply(msg)
+        except Exception:  # noqa: BLE001 - телеметрия не может ронять IPC
+            self.rejected += 1
+            return False
+
+    def _apply(self, msg) -> bool:
+        if not self._fields_ok(msg):
+            self.rejected += 1
+            return False
+        sink = str(msg["sink_id"])
+        request = str(msg["request_id"])
+        kind = str(msg["kind"])
+        epoch = int(msg["epoch"])
+        seq = int(msg["seq"])
+        frames = int(msg["frames"])
+        key = (sink, request)
+
+        watermark = self._sink_epoch.get(sink)
+        if watermark is not None and epoch < watermark:
+            self.rejected += 1
+            return False
+        if watermark is None or epoch > watermark:
+            self._sink_epoch[sink] = epoch
+
+        st = self._state.get(key)
+        if st is None:
+            if len(self._state) >= self.MAX_KEYS:
+                self._evict()
+            st = {"epoch": 0, "seq": 0, "consumed": 0, "buffered": 0,
+                  "terminal": False}
+            self._state[key] = st
+        elif st["terminal"]:
+            if kind != "consumed" or frames < st["consumed"]:
+                self.terminal_rejected += 1
+                self.rejected += 1
+                return False
+            # Финальный учёт уже сыгранного разрешён, состояние остаётся
+            # терминальным: поздний ACK не открывает запрос заново.
+            st["consumed"] = frames
+            st["seq"] = max(st["seq"], seq)
+            self.accepted += 1
+            return True
+
+        if epoch < st["epoch"]:
+            self.rejected += 1
+            return False
+        if epoch > st["epoch"]:
+            st["epoch"] = epoch
+            st["seq"] = 0
+            st["consumed"] = 0
+            st["buffered"] = 0
+        if seq <= st["seq"]:
+            self.duplicates += 1
+            self.rejected += 1
+            return False
+        if kind == "registered":
+            # Новый жизненный цикл под тем же request_id: старые offsets
+            # больше не продолжаются.
+            st["consumed"] = 0
+            st["buffered"] = 0
+        elif kind == "buffered":
+            # Абсолютный gauge: присваивание, никакого вычитания.
+            st["buffered"] = frames
+        else:
+            if frames < st["consumed"]:
+                self.rejected += 1
+                return False
+            st["consumed"] = frames
+        st["seq"] = seq
+        self.accepted += 1
+        return True
+
+    def note_terminal(self, sink_id: str, request_id: str) -> None:
+        """Отметить терминальное состояние запроса (поток закрыт/отменён).
+
+        Вызывается из главного цикла будущим обработчиком ``stream_end``;
+        в M1 существует для контракта и тестов.
+        """
+        st = self._state.get((str(sink_id), str(request_id)))
+        if st is not None:
+            st["terminal"] = True
+
+    def view(self, sink_id: str, request_id: str):
+        st = self._state.get((str(sink_id), str(request_id)))
+        return None if st is None else dict(st)
+
+
 def emit(obj: dict) -> None:
     """Отправить JSON-строку в stdout (и сразу.flush — GUI ждёт построчно).
 
@@ -4611,6 +4769,9 @@ def main() -> None:
     emit({"event": "boot", "protocol": PROTOCOL_VERSION,
           "pid": os.getpid(), "run_id": _diag_run_id(),
           "schema": getattr(diag, "SCHEMA_VERSION", 0),
+          # Аддитивная возможность: старый GUI поле игнорирует, новый не
+          # шлёт ack движку, который его не понимает.
+          "ack": 1,
           "env": boot_env})
 
     # Heartbeat: если IPC-цикл занят долгим инференсом, GUI всё равно
@@ -4643,6 +4804,10 @@ def main() -> None:
         except Exception as exc:  # noqa: BLE001
             log(f"[engine] каталог после обновления не собран: {exc}")
 
+    # Приёмник ACK воспроизведения (Stage 3, M1). Живёт в главном цикле:
+    # событие обрабатывается O(1), без ответа и без cmd_start/cmd_done.
+    ack_inbox = _AckInbox()
+
     for line in sys.stdin:
         line = line.strip()
         if not line:
@@ -4666,7 +4831,8 @@ def main() -> None:
         # cmd_start/cmd_done показывают, какая команда занимает цикл.
         _cmd_t0 = time.time()
         _cmd_id = msg.get("id")
-        if cmd != "ping":
+        # ack - частая телеметрия: не засоряем поток cmd_start/cmd_done.
+        if cmd not in ("ping", "ack"):
             emit({"event": "cmd_start", "cmd": str(cmd or ""),
                   "id": _cmd_id, "ts": _cmd_t0,
                   "run_id": _diag_run_id()})
@@ -4675,6 +4841,10 @@ def main() -> None:
                 emit({"event": "pong", "id": _cmd_id, "ts": time.time(),
                       "echo_ts": msg.get("ts"), "run_id": _diag_run_id(),
                       "protocol": PROTOCOL_VERSION})
+            elif cmd == "ack":
+                # Обратная связь от playback owner (GUI): только факты
+                # потребителя. Без ответа: телеметрия не управляет синтезом.
+                ack_inbox.apply(msg)
             elif cmd == "load":
                 t0 = time.time()
                 try:
@@ -4865,7 +5035,7 @@ def main() -> None:
                   "traceback": traceback.format_exc()})
             log(traceback.format_exc())
         finally:
-            if cmd != "ping":
+            if cmd not in ("ping", "ack"):
                 emit({"event": "cmd_done", "cmd": str(cmd or ""),
                       "id": _cmd_id, "ts": time.time(),
                       "duration_ms": int((time.time() - _cmd_t0) * 1000),

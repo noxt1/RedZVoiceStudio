@@ -30,6 +30,7 @@ import licensing as lic
 import audiodev
 import diagnostics as app_diag
 import playback_metrics
+import playback_ack
 
 SR_REC = 44100
 BLOCK_SEC = 0.05
@@ -103,6 +104,11 @@ INCOMING_RETRY_SEC = 3.0
 # Держать поток открытым столько секунд тишины между чанками, чтобы не
 # переоткрывать устройство на каждый чанк.
 INCOMING_IDLE_CLOSE_SEC = 2.0
+# ACK воспроизведения (Stage 3, M1): период отправки и порция за тик.
+# ACK - только телеметрия: при занятом движке события копятся (последнее на
+# запрос) и не пишутся в stdin, чтобы не блокировать GUI на полном канале.
+ACK_INTERVAL_SEC = 0.2
+ACK_BATCH = 4
 
 
 class LiveEngine(QObject):
@@ -185,6 +191,13 @@ class LiveEngine(QObject):
         self.metrics = playback_metrics.PlaybackMetrics()
         self.metrics.ledger("playback_out")
         self.metrics.ledger("incoming_out", lc.SR_TTS)
+        # ACK воспроизведения: превращает подтверждённые записи ledger в
+        # аддитивные события для движка. Только GUI-поток, никогда колбэк.
+        self._ack_hub = playback_ack.AckHub(clock=time.monotonic)
+        self._ack_next_at = 0.0
+        self._ack_engine_gen = -1
+        self._ack_sent = 0
+        self._ack_dropped = 0
         # Частота, на которой реально открылся выход. Кабель VB-Audio в
         # WASAPI не умеет 24 кГц — раньше открытие падало молча и перевод
         # после первой фразы просто исчезал.
@@ -2205,6 +2218,43 @@ class LiveEngine(QObject):
                     reason = (rec.get("cancel_reason") or state or "failed")
                 self._playback_diag_records([rec], reason)
 
+    def _drain_acks(self) -> None:
+        """Отправить подтверждённые ACK воспроизведения движку.
+
+        Вызывается только из GUI-потока (`_poll`), никогда из аудио-колбэка.
+        Ledger - единственный источник данных: ACK лишь читает его счётчики.
+        Пока движок занят синтезом или командой, в stdin ничего не пишется:
+        отложенные события остаются в ограниченной очереди трекера (по
+        одному последнему на запрос), поэтому GUI не блокируется на полном
+        канале, а потеря/задержка ACK не влияет на звук и ledger.
+        """
+        t = self._translator
+        if t is None or not getattr(t, "ack_supported", False):
+            return
+        gen = int(getattr(t, "_proc_gen", 0) or 0)
+        if gen != self._ack_engine_gen:
+            # Новый процесс движка: старые ACK не пересекают границу.
+            self._ack_engine_gen = gen
+            self._ack_hub.reset_engine()
+        now = time.monotonic()
+        if now < self._ack_next_at:
+            return
+        self._ack_next_at = now + ACK_INTERVAL_SEC
+        for metrics in (self.metrics, self._bridge_metrics()):
+            if metrics is None:
+                continue
+            for view in metrics.ack_views():
+                self._ack_hub.note_snapshot(view.get("sink", ""), view)
+        if self._busy or self._active_cmd or self._loading:
+            # Движок занят: не пишем в stdin, события остаются отложенными.
+            return
+        for event in self._ack_hub.flush(ACK_BATCH):
+            if t.send_ack(event):
+                self._ack_sent += 1
+            else:
+                self._ack_dropped += 1
+                break
+
     def _emit_audio(self, pcm: np.ndarray, op_id: str = "",
                     request_id: str = "") -> None:
         if pcm is None or len(pcm) == 0:
@@ -2283,10 +2333,58 @@ class LiveEngine(QObject):
                     device=out, channels=1, samplerate=candidate,
                     dtype="float32", blocksize=int(candidate * 0.05),
                     callback=self._play_callback)
-                stream.start()
             except Exception as exc:  # noqa: BLE001
                 err = exc
                 stream = None
+                continue
+            # Публикация ДО старта (тот же контракт, что D-20 для входящего
+            # пути): колбэк может выполниться сразу после start() и обязан
+            # видеть очередь уже в домене частоты потока и фактическую
+            # частоту. Иначе source-rate сэмплы учитывались бы по чужой
+            # частоте (played_ms ×2). start() - вне замка: колбэк берёт
+            # тот же _play_lock.
+            orphan = False
+            with self._play_lock:
+                if not self._play_queue:
+                    orphan = True
+                else:
+                    if candidate != self._play_sr:
+                        src = self._play_sr or lc.SR_TTS
+                        if src != candidate:
+                            self._play_queue = [
+                                self._resample(ch, src, candidate)
+                                for ch in self._play_queue]
+                        self._play_sr = candidate
+                        self.metrics.ledger("playback_out", candidate).rescale(
+                            [len(ch) for ch in self._play_queue])
+                    self._play_stream = stream
+            if orphan:
+                # Очередь очищена, пока открывались: поток ещё не запущен и
+                # никому не опубликован - закрываем без stop().
+                with self._play_lock:
+                    if self._play_stream is stream:
+                        self._play_stream = None
+                    if not self._play_queue:
+                        self._playing = False
+                try:
+                    stream.close()
+                except Exception:
+                    pass
+                return
+            try:
+                stream.start()
+            except Exception as exc:  # noqa: BLE001
+                err = exc
+                with self._play_lock:
+                    if self._play_stream is stream:
+                        self._play_stream = None
+                try:
+                    stream.close()
+                except Exception:
+                    pass
+                stream = None
+                # _play_sr остаётся доменом очереди: следующий кандидат
+                # ресемплит уже из него, а не из старой частоты.
                 continue
             rate = candidate
             break
@@ -2307,16 +2405,6 @@ class LiveEngine(QObject):
                 self._play_note = note
                 self._log_play(note)
             return
-        with self._play_lock:
-            if rate != self._play_sr:
-                src = self._play_sr or lc.SR_TTS
-                if src != rate:
-                    self._play_queue = [
-                        self._resample(ch, src, rate) for ch in self._play_queue]
-                self._play_sr = rate
-                self.metrics.ledger("playback_out", rate).rescale(
-                    [len(ch) for ch in self._play_queue])
-            self._play_stream = stream
         note = f"выход {rate} Гц" + ("" if out is None else f", устройство {out}")
         if note != self._play_note:
             self._play_note = note
@@ -4012,6 +4100,7 @@ class LiveEngine(QObject):
             self._monitor_engine()
         self._retune_poll()
         self._drain_playback_diag()
+        self._drain_acks()
 
     def _retune_poll(self) -> None:
         """Чаще опрашивать движок, пока идёт операция.

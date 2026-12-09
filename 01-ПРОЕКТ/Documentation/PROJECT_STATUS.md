@@ -9,6 +9,8 @@
 - Ревью Stage 3: **`docs/stage3-architecture-integration-review-2026-12-09`**
   от `5369f03` — только документация, отчёт
   `REPORTS/STAGE_3_ARCHITECTURE_INTEGRATION_REVIEW.md`
+- M1 Stage 3: **`feat/stage3-m1-playback-ack-2026-12-09`** от `b22a67b` (локальный
+  коммит ревью) — ACK-контракт, аддитивный ACK, R-04/R-05 (см. ниже)
 - `main` (`9fc19e4`) не изменялся; слияния в `main` не было.
 
 ## Статус разработки
@@ -97,6 +99,24 @@
 - 2026-12-09: архитектурное ревью спеки Stage 2 —
   `REPORTS/STAGE_2_ARCHITECTURE_REVIEW.md`, вердикт **APPROVE WITH CONDITIONS**
   (3 P0: absorption contract, `played_ms` provenance, cancel-before-switch).
+- 2026-12-09: **Stage 3, M1 - ACK-контракт и runtime-проверка гонок**
+  (ветка `feat/stage3-m1-playback-ack-2026-12-09` от `b22a67b`). ACK-контракт
+  заморожен (D-26): три события `registered`/`buffered`/`consumed`, схема
+  `request_id, epoch, sink_id, seq, kind, frames, sample_rate, timestamp`;
+  только `consumed` может увеличивать `played_ms`; `epoch` - эпоха sink'а,
+  `seq` - номер ACK. ACK доставляются аддитивно по существующему IPC с
+  коалесингом и записью только при незанятом движке (D-27); старый движок
+  ACK не получает (`boot.ack`). **R-04 доказан и исправлен** (D-28):
+  `_open_monitor` держал `MicBridge._lock` вокруг `stream.stop()`, callback
+  ждал тот же замок; воспроизведено fake-потоком со стеками, stop/close
+  вынесены из замка. **R-05 доказан и исправлен** (D-29): `_ensure_playback`
+  стартовал поток до публикации очереди/частоты - callback учитывал
+  source-rate сэмплы по чужой частоте (`played_ms` 100 мс вместо 50 мс);
+  теперь публикация до `start()`, запуск вне замка. **IPC-блокировка
+  подтверждена** (D-30): inline-синтез задерживает ping/ack/команды до своего
+  завершения (замерено), исправление - M3. Полный набор: **1135 OK, 1 skip**
+  (база 1078); `compileall` exit 0. Реальное аудиоустройство не проверялось -
+  `UNVERIFIED`. Отчёт `REPORTS/STAGE_3_M1_PLAYBACK_ACK_RUNTIME_VERIFICATION.md`.
 - 2026-12-09: архитектурно-интеграционное ревью Stage 3 (после шагов 1–5) —
   `REPORTS/STAGE_3_ARCHITECTURE_INTEGRATION_REVIEW.md`, вердикт
   **APPROVE WITH CONDITIONS** (5 P0, 10 P1, 6 P2). Зафиксированы карта

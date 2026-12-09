@@ -323,24 +323,31 @@ class MicBridge:
                 continue
             with self._lock:
                 if self._closing:
-                    # stop() уже начался, пока поток открывался: не
-                    # оставляем работающий поток после закрытия.
-                    try:
-                        stream.stop()
-                        stream.close()
-                    except Exception:
-                        pass
-                    return
-                # Очередь была набрана для старого/неоткрытого потока:
-                # её остаток больше не сыграет, учитываем как отменённый,
-                # а не теряем молча. Отменяем ДО смены частоты, чтобы
-                # played_ms старых сэмплов считался по их частоте.
-                self.metrics.cancel("monitor_reopen", sinks=("monitor_out",))
-                self._mon_q.clear()
-                self._mon_len = 0
-                self._mon = stream
-                self._mon_sr = int(rate)
-                self.metrics.ledger("monitor_out", rate)
+                    closing = True
+                else:
+                    closing = False
+                    # Очередь была набрана для старого/неоткрытого потока:
+                    # её остаток больше не сыграет, учитываем как отменённый,
+                    # а не теряем молча. Отменяем ДО смены частоты, чтобы
+                    # played_ms старых сэмплов считался по их частоте.
+                    self.metrics.cancel("monitor_reopen",
+                                        sinks=("monitor_out",))
+                    self._mon_q.clear()
+                    self._mon_len = 0
+                    self._mon = stream
+                    self._mon_sr = int(rate)
+                    self.metrics.ledger("monitor_out", rate)
+            if closing:
+                # stop() уже начался, пока поток открывался: не оставляем
+                # работающий поток после закрытия. Останавливаем ВНЕ замка:
+                # PortAudio stop() ждёт колбэк, а колбэк берёт этот же замок
+                # (R-04; тот же класс, что P0-1 входящего пути).
+                try:
+                    stream.stop()
+                    stream.close()
+                except Exception:
+                    pass
+                return
             self.monitor_error = ""
             self._mon_tried = True
             return

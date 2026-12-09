@@ -69,6 +69,9 @@ class LiveTranslator:
         self.started_ts = 0.0
         self.engine_run_id = ""
         self.protocol = 0
+        # Движок умеет принимать аддитивные ACK (поле boot.ack). Старый
+        # движок поле не присылает - ACK ему не отправляются.
+        self.ack_supported = False
         # RLock, а не Lock: _send() берёт его изнутри translate_pcm()
         self._lock = threading.RLock()
 
@@ -179,6 +182,7 @@ class LiveTranslator:
             self.last_event_ts = self.started_ts
             self.engine_run_id = ""
             self.protocol = 0
+            self.ack_supported = False
             self._reader = threading.Thread(target=self._read_loop,
                                             args=(gen,), daemon=True)
             self._reader.start()
@@ -323,6 +327,7 @@ class LiveTranslator:
                     self.protocol = int(msg.get("protocol") or 0)
                 except (TypeError, ValueError):
                     self.protocol = 0
+                self.ack_supported = bool(msg.get("ack"))
                 self.engine_run_id = str(msg.get("run_id") or "")
                 self.on_event("boot", msg)
             elif kind in ("phrase_timing", "peer_skip"):
@@ -430,6 +435,18 @@ class LiveTranslator:
             return False
         self._send(msg)
         return True
+
+    def send_ack(self, event: dict) -> bool:
+        """Отправить ACK воспроизведения по существующему JSON-lines IPC.
+
+        Вызывается из GUI-потока, никогда из аудио-колбэка. Это телеметрия:
+        потеря строки не теряет аудио (ledger остаётся авторитетным).
+        """
+        if not self.ack_supported or not self.proc:
+            return False
+        msg = dict(event or {})
+        msg["cmd"] = "ack"
+        return self._send(msg)
 
     def set_auto_download(self, on: bool) -> bool:
         """Разрешить движку скачивать недостающие пакеты перевода."""
