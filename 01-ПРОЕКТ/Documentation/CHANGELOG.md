@@ -11,6 +11,43 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-09 (Stage 3, шаг 4: post-fix runtime-верификация после шага 3)
+
+- Ветка `test/stage3-postfix-runtime-verification` от
+  `fix/stage3-playback-defects` @ `5c11893` (проверено против origin, база не
+  сдвинулась). Production-код **не менялся**; добавлен только harness
+  `tests/runtime/stage3_step4.py` и документация.
+- Новый 30-мин soak под нагрузкой (CPU 13,5-59,1 %, GPU 36-50 %) со смешанными
+  запросами, 68 контролируемыми cancel и 58 overflow: **0 underrun, 0
+  unattributed, 0 metadata mismatches, pending 0**, баланс записей и агрегатов
+  сходится, ledger ограничен (max 80/159 записей на sink; 203 в конце), RSS
+  54,2 → 106,6 МБ (harness-записи доминируют).
+- Monitor reopen (10 сценариев): production-путь отбрасывает очередь до смены
+  частоты ledger и никогда не считает старые сэмплы по новой. Принудительная
+  смена 48 → 44,1 кГц: played_ms завышен на **8,84 %** (`PARTIAL`,
+  диагностическая манипуляция).
+- Seq reuse (10 сценариев): контракт «одна запись на id, счётчики
+  накопительные, terminal сбрасывается при push, история перезаписывается»
+  задокументирован; prune удаляет историю id.
+- T6/T7 на железе (10 прогонов): cable **PASS** (corr 1,0; T7−T6 P50 108,0 мс),
+  monitor **PASS** (corr 0,942-0,952; P50 24,1 мс), incoming **PARTIAL** 9/10
+  (corr 0,942-0,952; P50 55,7 мс). Слышимый старт `UNVERIFIED` (нет
+  независимого акустического замера).
+- Входящий ресемплинг 24 → 48 кГц, A-F PASS (10 повторов каждый): счётчики
+  равны идеальному непрерывному, граничная корреляция ≥ 0,999999, loopback
+  0,963-0,996, cancel/completion/reopen сбалансированы. **G FAIL**: найден
+  **D-RT-4** — `rescale()` не обновляет `total_samples_pushed`/totals, первый
+  входящий запрос за процесс: pushed 6000, consumed 12000 (gap −6000).
+- Второй найденный риск: порядок замков в `_open_incoming_stream` (держит
+  `_incoming_lock` вокруг `stream.stop()`); механизм `UNVERIFIED`, наблюдались
+  подвисания incres до изменения harness.
+- Load/recovery 8/8 PASS: 0 underrun под CPU/GPU, recovery 0,04 с (reopen),
+  0,042 с (после снятия exclusive lock), 0,02 с (error recovery).
+- Полный набор: **1042 OK, 1 skip**, 72,169 с; `compileall` exit 0.
+- Отчёт: `REPORTS/STAGE_3_STEP_4_POSTFIX_RUNTIME_VERIFICATION.md`. Stage 3
+  остаётся `IN PROGRESS` (scheduler, adaptive buffer и единый playback owner не
+  начаты); Stage 1 `IN PROGRESS`, Stage 2 `REVIEW`.
+
 ## 2026-12-09 (Stage 3, шаг 3: исправление D-RT-1/2/3 после runtime-валидации)
 
 - **D-RT-1** (`5fb66b4`): входящий fallback-выход больше не открывается жёстко

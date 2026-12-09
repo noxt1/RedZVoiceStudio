@@ -4,9 +4,9 @@
 `AI_HANDOFF.md` и `AUDIT/`.
 
 - Дата сверки: **2026-12-09**
-- Ветка: **`fix/stage3-playback-defects`** (от
-  `feat/stage3-runtime-validation`, `f526832`)
-- HEAD на момент сверки: **`9ffdac2`** (код и тесты Stage 3, шаг 3;
+- Ветка: **`test/stage3-postfix-runtime-verification`** (от
+  `fix/stage3-playback-defects`, `5c11893`)
+- HEAD на момент сверки: **`b7348d1`** (harness Stage 3, шаг 4;
   документационный коммит идёт следом)
 - `main` (`9fc19e4`) не изменялся; слияния в `main` не было.
 
@@ -45,6 +45,27 @@
   корреляция 0,949-0,951; реальный stop под нагрузкой: 5 циклов, 0
   unattributed; ledger: 257 записей / 0,14 МБ против 20001 / 9,66 МБ без
   ограничения.
+- 2026-12-09: **Stage 3, шаг 4 - post-fix runtime-верификация после шага 3**
+  (ветка `test/stage3-postfix-runtime-verification` от `5c11893`): новый
+  30-минутный soak под нагрузкой (CPU 13,5-59,1 %, GPU 36-50 %) со смешанными
+  короткими/длинными запросами, контролируемыми drop/cancel/completion:
+  **0 underrun, 0 unattributed, 0 metadata mismatches, pending 0, баланс
+  записей и агрегатов сходится, ledger ограничен** (max 80/159 записей на
+  sink, 203 в конце). Monitor reopen - 10 сценариев: production-путь
+  отбрасывает очередь до смены частоты и никогда не считает старые сэмплы по
+  новой; при принудительной смене 48→44,1 кГц played_ms завышается на 8,84 %
+  (`PARTIAL`). Seq reuse - 10 сценариев: контракт «одна запись, счётчики
+  накопительные, история перезаписывается» задокументирован. T6/T7 на железе:
+  cable 10/10 (P50 108,0 мс), monitor 10/10 (P50 24,1 мс), incoming 9/10
+  (P50 55,7 мс; прогон 0 - дефект D-RT-4). Входящий ресемплинг A-F PASS
+  (счётчики точные, loopback 0,963-0,996), G FAIL: **D-RT-4** - `rescale()`
+  не обновляет `total_samples_pushed`/totals у первого входящего запроса за
+  процесс (gap −6000). Второй дефект: риск блокировки порядка замков в
+  `_open_incoming_stream` (держит `_incoming_lock` вокруг `stream.stop()`;
+  механизм `UNVERIFIED`, наблюдались подвисания incres). Load/recovery 8/8,
+  восстановление 0,02-0,042 с. Полный набор: **1042 OK, 1 skip**;
+  `compileall` exit 0. Production-код не менялся. Отчёт
+  `REPORTS/STAGE_3_STEP_4_POSTFIX_RUNTIME_VERIFICATION.md`.
 - 2026-12-09: документационный юнит Stage 2 (спека голосового движка) —
   production-код не менялся. Полный набор тестов в этом юните **не
   запускался**; последний полный прогон: **973 теста OK, 1 skip** на `554832f`
