@@ -11,6 +11,26 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-09 (Stage 3: архитектурно-интеграционное ревью)
+
+- Ветка `docs/stage3-architecture-integration-review-2026-12-09` от
+  проверенного `5369f03` (`fix/stage3-incoming-playback-correctness`); `main`
+  `9fc19e4` не тронут, push/merge нет. Только документация.
+- Новый отчёт `REPORTS/STAGE_3_ARCHITECTURE_INTEGRATION_REVIEW.md` (15
+  разделов): карта потоков/владельцев, absorption contract, provenance
+  `played_ms`/`buffered_ms`, cancel-before-switch FSM, Scheduler, Adaptive
+  Buffer, Playback Owner, аддитивный IPC, связь со Stage 1, миграция, тесты,
+  риски. **Вердикт: APPROVE WITH CONDITIONS** (5 P0, 10 P1, 6 P2).
+- Зафиксированы риски без объявления дефектами: порядок замков в
+  `MicBridge._open_monitor` (аналогия с доказанным P0-1 входящего пути, не
+  воспроизведён), start-before-publish в fallback `_ensure_playback`,
+  неограниченная `_incoming_q`. Каждый требует детерминированного repro.
+- Реальные underrun не скрываются: единственный 2400-кадровый underrun
+  30-мин soak шага 5 сохранён в отчёте как факт.
+- Тесты в этом юните **не запускались** (документация). Последний полный
+  прогон остаётся 1078 OK, 1 skip на `5369f03`. Stage 3 остаётся
+  `IN PROGRESS`; Stage 1 `IN PROGRESS`, Stage 2 `REVIEW`.
+
 ## 2026-12-09 (Stage 3, шаг 5: корректность входящего воспроизведения и дедлок)
 
 - Ветка `fix/stage3-incoming-playback-correctness` от проверенного HEAD шага 4

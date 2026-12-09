@@ -4,10 +4,11 @@
 `AI_HANDOFF.md` и `AUDIT/`.
 
 - Дата сверки: **2026-12-09**
-- Ветка: **`fix/stage3-incoming-playback-correctness`** (от проверенного
-  HEAD шага 4 `909bf28`)
-- HEAD на момент сверки: **`54724c0`** (harness шага 5; документационный
-  коммит идёт следом)
+- Ветка шага 5: **`fix/stage3-incoming-playback-correctness`** @ **`5369f03`**
+  (шаг 5 завершён, отчёт и код в ветке)
+- Ревью Stage 3: **`docs/stage3-architecture-integration-review-2026-12-09`**
+  от `5369f03` — только документация, отчёт
+  `REPORTS/STAGE_3_ARCHITECTURE_INTEGRATION_REVIEW.md`
 - `main` (`9fc19e4`) не изменялся; слияния в `main` не было.
 
 ## Статус разработки
@@ -96,7 +97,15 @@
 - 2026-12-09: архитектурное ревью спеки Stage 2 —
   `REPORTS/STAGE_2_ARCHITECTURE_REVIEW.md`, вердикт **APPROVE WITH CONDITIONS**
   (3 P0: absorption contract, `played_ms` provenance, cancel-before-switch).
-  Тесты не запускались; `TEST_RESULTS.md` и `DECISIONS.md` не менялись.
+- 2026-12-09: архитектурно-интеграционное ревью Stage 3 (после шагов 1–5) —
+  `REPORTS/STAGE_3_ARCHITECTURE_INTEGRATION_REVIEW.md`, вердикт
+  **APPROVE WITH CONDITIONS** (5 P0, 10 P1, 6 P2). Зафиксированы карта
+  потоков/владельцев, absorption contract, provenance `played_ms`/`buffered_ms`,
+  cancel-before-switch FSM, дизайн Scheduler/Adaptive Buffer/Playback Owner,
+  аддитивный IPC и миграция M0–M6. Риски без объявления дефектами: порядок
+  замков в `MicBridge._open_monitor`, start-before-publish в fallback
+  `_ensure_playback`, неограниченная `_incoming_q` — каждый требует repro.
+  Тесты не запускались (документация); Stage 3 остаётся `IN PROGRESS`.
 - Живой тракт на реальном железе (микрофон, VB-CABLE, игра, PTT) **не проверен**;
   GUI Setup вручную `UNVERIFIED`; кросс-версионное обновление `UNVERIFIED`.
 - Последний полностью проверенный коммит: **`9ffdac2`** (unit-тесты;
