@@ -109,12 +109,12 @@ Stage 6/7): ручной GUI-прогон Setup `UNVERIFIED`; кросс-вер�
 
 | Поле | Значение |
 |---|---|
-| Статус | `IN PROGRESS` — **DESIGN ONLY**, production code не изменён |
+| Статус | `IN PROGRESS` — **инструментация шага 1 выполнена; production-поведение не изменено**, остальной движок не реализован |
 | Приоритет | P1 (собственная инфраструктура) |
 | Зависимости | Stage 1 для полной ценности; инструментирование можно начинать независимо от Stage 1 |
-| Критерии завершения | Пакет `auraloom_stream` с компонентами **TTSBackend, VoiceConditioningCache, StreamingScheduler, AudioChunkBuffer, AudioPlayback, StreamMetrics, CancellationManager, ModelLifecycle**; он **поглощает** существующие механизмы (`_TtsGate`, `Engine.gen`, `_tts_seq`, `_incoming_floor`, очереди `MicBridge`, `_play_queue`), а не добавляет второй control plane; `ack`/`cancel`/`flush` в IPC (аддитивно, v3-совместимо); учёт underrun; тесты; 933 теста без регрессии |
-| Текущий результат | `AURALOOM_STREAMING_ENGINE_ARCHITECTURE.md` (66 КБ, design only) и `AURALOOM_STREAMING_ENGINE_INTEGRATION_REVIEW.md`. Review нашёл P0/P1: `translate` выполняется inline в IPC-цикле (отмена не доходит до синтеза); `switch_tts` держит gate на время загрузки 7–20 с; `_TtsGate.acquire()` не отменяемый; два независимых playback-владельца (`MicBridge` и `LiveEngine._play_queue`); underrun-ы невидимы; seed/counter races. Кода нет |
-| Следующий шаг | Шаг 1 интеграционного порядка: инструментировать существующие очереди и колбэки (underrun counters, per-request played offsets) **без изменения поведения** |
+| Критерии завершения | Пакет `auraloom_stream` с компонентами **TTSBackend, VoiceConditioningCache, StreamingScheduler, AudioChunkBuffer, AudioPlayback, StreamMetrics, CancellationManager, ModelLifecycle**; он **поглощает** существующие механизмы (`_TtsGate`, `Engine.gen`, `_tts_seq`, `_incoming_floor`, очереди `MicBridge`, `_play_queue`), а не добавляет второй control plane; `ack`/`cancel`/`flush` в IPC (аддитивно, v3-совместимо); учёт underrun; тесты; полный набор без регрессии (baseline — `TEST_RESULTS.md`) |
+| Текущий результат | `AURALOOM_STREAMING_ENGINE_ARCHITECTURE.md` (66 КБ, design only) и `AURALOOM_STREAMING_ENGINE_INTEGRATION_REVIEW.md`. Review нашёл P0/P1: `translate` выполняется inline в IPC-цикле (отмена не доходит до синтеза); `switch_tts` держит gate на время загрузки 7–20 с; `_TtsGate.acquire()` не отменяемый; два независимых playback-владельца (`MicBridge` и `LiveEngine._play_queue`); underrun-ы невидимы; seed/counter races. **2026-12-09, шаг 1 (инструментация)**: `app/playback_metrics.py` + аддитивные счётчики в `MicBridge` и `LiveEngine`: played offsets по `request_id` только из аудио-колбэка устройства, атрибуция по диапазонам при нескольких запросах в одном колбэке, underrun-счётчики (всего/по sink/по запросу, starvation frames), таймлайн запроса и учёт отмены; сводки идут в существующую диагностику (`AUDIO_OUTPUT`) из GUI-потока. Отчёт `REPORTS/STAGE_3_STEP_1_INSTRUMENTATION.md`; 33 новых теста. Baseline 973 OK/1 skip → после изменений **1006 OK, 1 skip**; `compileall` exit 0. Очереди, размеры буферов, playback owner, IPC и аудиоалгоритмы не менялись. Реальный underrun на устройстве и T7 не измерены |
+| Следующий шаг | Шаги 2–6 интеграционного порядка: underrun на реальном устройстве, per-request played offsets в GUI-ack, scheduler, adaptive buffer, единый playback owner. **Никакой интеграции prefix-декодера в прод до подтверждения Stage 1** |
 | Ограничения | Движок не гарантирует первый чанк < 250 мс — это ограничение модели. Инвариант: один TTS-движок в памяти. GUI не импортирует torch. Review статический: ничего не исполнялось, гонки не воспроизводились |
 | Связанные документы | `B:\Auraloom-TTS-Research-2026-12-08\AURALOOM_STREAMING_ENGINE_ARCHITECTURE.md`, `AURALOOM_STREAMING_ENGINE_INTEGRATION_REVIEW.md`; `Documentation/ARCHITECTURE.md` |
 
@@ -241,8 +241,10 @@ RTF ≥ 1) не подходят для живого режима.
 1. **Stage 1** — проверить переносимость prefix-декодера на HF-порт (следующий
    практический шаг): без этого Zonos остаётся медленным даже в идеальной
    инфраструктуре.
-2. **Stage 3, шаг 1** параллельно — инструментировать существующие очереди и
-   колбэки (без изменения поведения): это даёт метрики, нужные Stage 5.
+2. **Stage 3, шаг 1 выполнен** (инструментация существующих очередей и
+   колбэков без изменения поведения, `REPORTS/STAGE_3_STEP_1_INSTRUMENTATION.md`);
+   следующие шаги (underrun на устройстве, scheduler, adaptive buffer, единый
+   playback owner) дают метрики, нужные Stage 5, но не интегрируют prefix-декодер.
 3. **Stage 2** параллельно — написать техническую спеку голосового движка.
 4. **Stage 5** — зафиксировать протокол трёх метрик до интеграционных замеров.
 5. **Stage 6** — прогнать ручной чек-лист на текущей сборке независимо от

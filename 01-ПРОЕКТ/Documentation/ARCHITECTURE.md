@@ -24,7 +24,7 @@ TTS-слой (пять движков вместо одного) сверен с
 | Диагностика: `op_id`, `diag`, очищенный ZIP | `IMPLEMENTED` | §3.4 |
 | Истинный потоковый TTS в движке по умолчанию | `PARTIAL` | Zonos HF-порт синтезирует клаузу целиком и режет на 0,5 с |
 | Единый streaming-владелец (scheduler, cancel, ack, buffer) | `PLANNED` | только дизайн `auraloom_stream` в B: research |
-| Учёт underrun и playback pre-roll | `PLANNED` | два независимых playback-владельца, underrun не считается |
+| Учёт underrun и playback pre-roll | `PARTIAL` — underrun-счётчики и played offsets сделаны (Stage 3, шаг 1); adaptive pre-roll `PLANNED` | §6.1; `app/playback_metrics.py` |
 | Кэш voice conditioning | `PLANNED` | `AURALOOM_STREAMING_ENGINE_ARCHITECTURE.md` |
 | Prefix-декодер Zonos в Auraloom | `PLANNED` | upstream стримит (219–587 мс warm), HF-порт — нет |
 | Интеграция CosyVoice 3 | `RESEARCH ONLY` | нет кода в продукте |
@@ -237,6 +237,24 @@ STOPPED ──start──► LOADING ──ready──► READY ──stop──
   режимы и статусы через enum.
 - `IncomingTTSProvider`: входящий перевод озвучивается в наушники, чтобы не
   попасть обратно в микрофон.
+
+### 6.1. Инструментация воспроизведения (Stage 3, шаг 1)
+
+Аддитивно, без изменения поведения. `app/playback_metrics.py` держит
+`SinkLedger` на каждый sink: `cable_out` и `monitor_out` (`MicBridge`),
+`playback_out` и `incoming_out` (`LiveEngine`). Параллельно PCM-очереди идёт
+очередь метаданных `[request_id, remaining_samples]`; в колбэке устройства
+каждый `take` атрибутируется своему request_id, поэтому несколько запросов в
+одном блоке учитываются раздельно. `played_ms` растёт только в
+`note_take` (реально скопированные в `outdata` сэмплы), а `note_push`
+(постановка в очередь) его не меняет. Считаются underrun по sink/запросу,
+starvation frames, число колбэков и таймлайн (enqueue → dequeue → playback
+start → complete/cancel/fail). Сводки уходят в существующую диагностику
+(`AUDIO_OUTPUT`) из GUI-потока; в колбэке нет файлового I/O, сети и копий PCM.
+
+Ограничения: это T6 (устройство забрало сэмплы), а не T7 (слышимый старт);
+реальная частота колбэков и underrun на железе не измерены (`UNVERIFIED`).
+Отчёт: `REPORTS/STAGE_3_STEP_1_INSTRUMENTATION.md`.
 
 ## 7. Данные и конфигурация
 

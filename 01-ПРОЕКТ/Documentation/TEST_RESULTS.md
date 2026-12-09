@@ -34,6 +34,8 @@
 | A10b | 2026-12-08 | То же на `8b393fb` (docs-коммит поверх `8e63854`) | 933 OK, 1 skip, **75,8 с**; QML offscreen exit 0 | `PROJECT_STATUS.md` | `MEASURED` |
 | A10c | 2026-12-08 | Полный набор на `1e77697` (docs-коммит поверх `1fed1d8`; код не менялся) | **960 OK, 1 skip**, 58,4 с | Прогон юнита 4–8, `REPORTS/COMPLIANCE_AND_RUNTIME_RECONCILIATION.md` §D8 | `MEASURED` |
 | A10d | 2026-12-08 | Полный набор на `554832f` (HEAD legal/packaging-юнита; после UI-policy фикса) | **973 OK, 1 skip**, 59,1 с; `compileall` exit 0 | Прогон этого юнита, `REPORTS/COMMERCIAL_READINESS_UI_CLOSURE.md` | `MEASURED` |
+| A10e | 2026-12-09 | **Baseline до Stage 3, шаг 1** на `6cf31a6` | **973 OK, 1 skip**, 66,6 с; `compileall` exit 0 | Прогон этого юнита, `REPORTS/STAGE_3_STEP_1_INSTRUMENTATION.md` §7 | `MEASURED` |
+| A10f | 2026-12-09 | **После Stage 3, шаг 1** (инструментация воспроизведения) на `2922efa` | **1006 OK, 1 skip**, 56,7 с; `compileall` exit 0; +33 теста `tests/test_playback_metrics.py` | там же | `MEASURED` |
 | A11 | 2026-12-04 | `tools/run_tests.py` core+ui+models на дереве DEEP_AUDIT | 632 теста, **1 failure** (`test_model_download`), 2 skip | `AUDIT/DEEP_AUDIT_2026-12-04/AUDIT_TESTS.md` | `MEASURED` (другой runner; failure не воспроизводился в discover-прогонах) |
 
 Ряд числа тестов по релизам (B-аудит, §16): 524 (02.12) → 582 (RC5.2) → 597
