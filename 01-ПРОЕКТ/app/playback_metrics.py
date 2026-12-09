@@ -32,6 +32,9 @@ from collections import OrderedDict, deque
 
 # Предел хранения завершённых записей на sink: активные не вытесняются.
 MAX_TERMINAL_RECORDS = 256
+# Возраст, после которого терминальная запись может быть удалена (0 = без
+# ограничения по времени). Политика задаётся здесь, в одном месте.
+MAX_TERMINAL_AGE_SEC = 300.0
 
 ACTIVE = "active"
 COMPLETED = "completed"
@@ -94,6 +97,29 @@ class _Request:
     def terminal_ts(self):
         return (self.completed_ts or self.cancelled_ts or self.failed_ts)
 
+    def reopen(self, now: float) -> None:
+        """Новый жизненный цикл под тем же request_id (seq переиспользован).
+
+        Счётчики сэмплов накопительные и не сбрасываются: баланс
+        pushed = consumed + buffered + dropped + discarded остаётся верным.
+        Сбрасываются только терминальное состояние и метки времени, иначе
+        новая озвучка навсегда оставалась бы «completed» от прошлой.
+        """
+        self.terminal_state = ACTIVE
+        self.finished = False
+        self.reported = False
+        self.cancel_reason = ""
+        self.created_ts = now
+        self.enqueued_ts = None
+        self.dequeued_ts = None
+        self.playback_started_ts = None
+        self.last_consumed_ts = None
+        self.completed_ts = None
+        self.cancelled_ts = None
+        self.failed_ts = None
+        self.cancel_requested_ts = None
+        self.last_update_ts = now
+
     def as_dict(self, timestamp: float) -> dict:
         terminal = self.terminal_ts()
         return {
@@ -154,15 +180,24 @@ class SinkLedger:
 
     def __init__(self, name: str, sample_rate: int = 0,
                  clock=time.monotonic,
-                 max_terminal: int = MAX_TERMINAL_RECORDS) -> None:
+                 max_terminal: int = MAX_TERMINAL_RECORDS,
+                 max_terminal_age: float = MAX_TERMINAL_AGE_SEC) -> None:
         self.name = name
         self.sample_rate = int(sample_rate or 0)
         self._clock = clock
-        self._max_terminal = max_terminal
+        self._max_terminal = int(max_terminal)
+        self._max_terminal_age = float(max_terminal_age or 0.0)
         self._lock = threading.Lock()
         # Параллельно PCM-очереди: [request_id, remaining_samples] на чанк.
         self._pending: deque[list] = deque()
         self._records: "OrderedDict[str, _Request]" = OrderedDict()
+        # Агрегаты за весь жизненный цикл sink: не теряются при удалении
+        # старых терминальных записей.
+        self.totals = {
+            "pushed": 0, "consumed": 0, "dropped": 0, "discarded": 0,
+            "completed": 0, "cancelled": 0, "failed": 0,
+            "records_created": 0, "records_removed": 0,
+        }
         self.callbacks = 0
         self.frames_needed = 0
         self.frames_filled = 0
@@ -183,20 +218,40 @@ class SinkLedger:
             rec = _Request(request_id, self.name, self.sample_rate,
                            op_id, self._clock())
             self._records[request_id] = rec
+            self.totals["records_created"] += 1
         elif op_id and not rec.op_id:
             rec.op_id = op_id
         return rec
 
-    def _prune(self) -> None:
-        if len(self._records) <= self._max_terminal:
-            return
-        excess = len(self._records) - self._max_terminal
-        for rid in list(self._records):
-            if excess <= 0:
-                break
-            if self._records[rid].terminal_state != ACTIVE:
-                del self._records[rid]
-                excess -= 1
+    def _remove_record(self, request_id: str) -> None:
+        self._records.pop(request_id, None)
+        self.totals["records_removed"] += 1
+
+    def _prune(self, now: float | None = None) -> None:
+        """Удалить только ненужные терминальные записи.
+
+        Активная запись, запись с остатком в очереди или на которую ещё
+        ссылаются метаданные pending, не удаляется: иначе колбэк потерял бы
+        атрибуцию, а баланс сэмплов развалился.
+        """
+        now = self._clock() if now is None else now
+        pending_ids = {entry[0] for entry in self._pending}
+        if self._max_terminal_age > 0:
+            for rid, rec in list(self._records.items()):
+                if (rec.terminal_state == ACTIVE or rid in pending_ids
+                        or rec.buffered > 0):
+                    continue
+                terminal = rec.terminal_ts()
+                if (terminal is not None
+                        and now - terminal > self._max_terminal_age):
+                    self._remove_record(rid)
+        terminal_ids = [
+            rid for rid, rec in self._records.items()
+            if rec.terminal_state != ACTIVE and rid not in pending_ids
+            and rec.buffered <= 0]
+        excess = len(terminal_ids) - max(0, self._max_terminal)
+        for rid in terminal_ids[:max(0, excess)]:
+            self._remove_record(rid)
 
     def _maybe_complete(self, rec: _Request, now: float) -> None:
         if (rec.finished and rec.buffered <= 0
@@ -204,7 +259,8 @@ class SinkLedger:
             rec.completed_ts = now
             rec.terminal_state = COMPLETED
             rec.last_update_ts = now
-            self._prune()
+            self.totals["completed"] += 1
+            self._prune(now)
 
     def _cancel_record(self, rec: _Request, reason: str, now: float,
                        remaining: int = 0) -> None:
@@ -212,13 +268,15 @@ class SinkLedger:
             return
         if rec.cancel_requested_ts is None:
             rec.cancel_requested_ts = now
-        rec.discarded += max(0, int(remaining))
-        rec.buffered = max(0, rec.buffered - max(0, int(remaining)))
+        lost = max(0, int(remaining))
+        rec.discarded += lost
+        rec.buffered = max(0, rec.buffered - lost)
         rec.cancel_reason = reason
         rec.cancelled_ts = now
         rec.terminal_state = CANCELLED
         rec.last_update_ts = now
-        self._prune()
+        self.totals["discarded"] += lost
+        self.totals["cancelled"] += 1
 
     # ---------- запись событий (push/consume) ----------
     def note_created(self, request_id: str, op_id: str = "") -> None:
@@ -235,12 +293,18 @@ class SinkLedger:
         with self._lock:
             rec = self._get_or_create(str(request_id), op_id)
             now = self._clock()
+            if rec.terminal_state != ACTIVE:
+                # seq переиспользован: это новый жизненный цикл, а не
+                # продолжение уже завершённого. Иначе terminal_state
+                # навсегда остался бы от первой отмены/завершения.
+                rec.reopen(now)
             if rec.enqueued_ts is None:
                 rec.enqueued_ts = now
             rec.pushed += samples
             rec.buffered += samples
             rec.chunks_pushed += 1
             rec.last_update_ts = now
+            self.totals["pushed"] += samples
             # Отдельная запись на каждый чанк: так сохраняется счётчик
             # незавершённых чанков при отмене и точная атрибуция диапазонов.
             self._pending.append([rec.request_id, samples])
@@ -271,6 +335,7 @@ class SinkLedger:
                     rec.played_ms += _ms(use, rate)
                     rec.last_consumed_ts = now
                     rec.last_update_ts = now
+                    self.totals["consumed"] += use
                     self._maybe_complete(rec, now)
                 entry[1] -= use
                 left -= use
@@ -286,6 +351,7 @@ class SinkLedger:
         if left <= 0:
             return
         with self._lock:
+            now = self._clock()
             while left > 0 and self._pending:
                 entry = self._pending[0]
                 rid, remaining = entry[0], entry[1]
@@ -294,6 +360,10 @@ class SinkLedger:
                 if rec is not None:
                     rec.dropped += use
                     rec.buffered = max(0, rec.buffered - use)
+                    self.totals["dropped"] += use
+                    # Хвост мог быть выброшен уже после конца синтеза:
+                    # без этой проверки запись навсегда оставалась active.
+                    self._maybe_complete(rec, now)
                 else:
                     self.unattributed_samples += use
                 entry[1] -= use
@@ -404,6 +474,9 @@ class SinkLedger:
                 self._cancel_record(rec, reason, now,
                                     remaining_by_id.get(rid, 0))
                 cancelled.append(rec)
+            # После обработки всех id: иначе prune мог бы удалить запись,
+            # которая ещё ждёт отмены, и её сэмплы выпали бы из баланса.
+            self._prune(now)
         for rec in cancelled:
             out.append(rec.as_dict(now))
         return out
@@ -423,6 +496,7 @@ class SinkLedger:
                 return None
             now = self._clock()
             remaining = rec.buffered
+            was_active = rec.terminal_state == ACTIVE
             kept = deque(e for e in self._pending if e[0] != rec.request_id)
             self._pending = kept
             rec.discarded += remaining
@@ -431,7 +505,10 @@ class SinkLedger:
             rec.failed_ts = now
             rec.terminal_state = FAILED
             rec.last_update_ts = now
-            self._prune()
+            self.totals["discarded"] += remaining
+            if was_active:
+                self.totals["failed"] += 1
+            self._prune(now)
         return rec.as_dict(now)
 
     def rescale(self, new_lengths) -> None:
@@ -477,7 +554,11 @@ class SinkLedger:
     def snapshot(self, limit: int = 64) -> dict:
         with self._lock:
             now = self._clock()
-            items = list(self._records.values())[-limit:]
+            self._prune(now)
+            records = list(self._records.values())
+            items = records[-limit:] if limit else []
+            active = sum(1 for rec in records
+                         if rec.terminal_state == ACTIVE)
             stats = {
                 "sink": self.name,
                 "sample_rate": self.sample_rate,
@@ -494,6 +575,13 @@ class SinkLedger:
                 "unattributed_samples": self.unattributed_samples,
                 "metadata_mismatches": self.metadata_mismatches,
                 "pending_samples": sum(e[1] for e in self._pending),
+                "pending_chunks": len(self._pending),
+                "records_total": len(records),
+                "active_records": active,
+                "terminal_records": len(records) - active,
+                "retention": {"max_terminal": self._max_terminal,
+                              "max_terminal_age_sec": self._max_terminal_age},
+                "totals": dict(self.totals),
             }
         # as_dict строим ВНЕ замка: колбэк не должен ждать формирования отчёта.
         stats["requests"] = [rec.as_dict(now) for rec in items]
@@ -515,6 +603,7 @@ class SinkLedger:
         claimed = []
         with self._lock:
             now = self._clock()
+            self._prune(now)
             for rec in self._records.values():
                 if rec.terminal_state != ACTIVE and not rec.reported:
                     rec.reported = True
@@ -525,8 +614,12 @@ class SinkLedger:
 class PlaybackMetrics:
     """Набор SinkLedger'ов одного владельца (MicBridge или LiveEngine)."""
 
-    def __init__(self, clock=time.monotonic) -> None:
+    def __init__(self, clock=time.monotonic,
+                 max_terminal: int = MAX_TERMINAL_RECORDS,
+                 max_terminal_age: float = MAX_TERMINAL_AGE_SEC) -> None:
         self._clock = clock
+        self._max_terminal = int(max_terminal)
+        self._max_terminal_age = float(max_terminal_age or 0.0)
         self._sinks: dict[str, SinkLedger] = {}
         self._lock = threading.Lock()
 
@@ -536,7 +629,10 @@ class PlaybackMetrics:
             with self._lock:
                 ledger = self._sinks.get(name)
                 if ledger is None:
-                    ledger = SinkLedger(name, sample_rate or 0, self._clock)
+                    ledger = SinkLedger(
+                        name, sample_rate or 0, self._clock,
+                        max_terminal=self._max_terminal,
+                        max_terminal_age=self._max_terminal_age)
                     self._sinks[name] = ledger
         if sample_rate and ledger.sample_rate != sample_rate:
             ledger.set_sample_rate(sample_rate)
