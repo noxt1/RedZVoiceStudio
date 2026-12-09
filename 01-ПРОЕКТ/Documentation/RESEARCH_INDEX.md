@@ -33,6 +33,7 @@
 | `COSYVOICE3_LANGUAGE_SMOKE_TEST.md` | Проверка языков | RU/ES идут через английскую нормализацию; ES с русским голосом — плохо |
 | `XTTS_ARCHITECTURE_AND_REIMPLEMENTATION.md` | Архитектура XTTS-v2 | Архитектура воспроизводима; качество требует весов и 27 281,6 ч обучения |
 | `XTTS_LICENSE_AND_RIGHTS_AUDIT.md` | Права на XTTS | Код MPL-2.0 можно; веса CPML нельзя; правообладатель UNVERIFIED |
+| `REPORTS/AURALOOM_VOICE_ENGINE_TECHNICAL_SPEC.md` | Clean-room спека голосового движка Auraloom (Stage 2) | Спека v1.0 готова: схема, модули, требования, принципы, неизвестные, юридические границы; реализации нет |
 | `XTTS_HISTORICAL_PERFORMANCE_AUDIT.md` | Исторические замеры | TTFA 186/182/191 мс, RTF 0,42–0,47 (средняя уверенность, сырых данных нет) |
 | `XTTS_BENCHMARK_VALIDATION.md` | Перепроверка | Заново не измерить: весов нет, XTTS исключён из `ENGINE_IDS` |
 | `XTTS_RIGHTSHOLDER_CONTACT_DRAFT.md` | Черновик письма правообладателю | **Не отправлять**, пока адресат и права не подтверждены |

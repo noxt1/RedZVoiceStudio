@@ -4,10 +4,13 @@
 описывает порядок работ иначе — верен этот файл; расхождение фиксируется здесь
 или в `CHANGELOG.md`. Текущее состояние — в `PROJECT_STATUS.md`.
 
-- Дата сверки: **2026-12-08**
-- Ветка: **`fix/compliance-policy-2026-12-08`**, HEAD на момент сверки
-  **`554832f`** (план Stage 0 снят на `8b393fb`)
-- `main` не изменялся; push/merge не выполнялись.
+- Дата сверки: **2026-12-09**
+- Ветка: **`research/zonos-prefix-streaming-stage1-2026-12-08`**, HEAD на момент
+  сверки **`cda5a9d`** (предыдущая сверка — `fix/compliance-policy-2026-12-08`
+  / `554832f`)
+- `main` не изменялся; документация ветки может публиковаться в
+  `origin/research/zonos-prefix-streaming-stage1-2026-12-08` по решению
+  владельца; merge в `main` не выполнялся.
 - Предыдущая версия плана (до 2026-12-08) сохранена в истории git; её реестр
   задач сведён в §12, чтобы не потерять историю.
 
@@ -49,7 +52,7 @@ viable voice technology): собственный движок, потоковы�
 |---|---|---|---|
 | 0 | Стабилизация и очистка | `DONE` | завершён |
 | 1 | Zonos streaming decoder: проверка интеграции | `NOT STARTED` | P0 — следующий практический шаг |
-| 2 | XTTS-v2 reverse engineering → техническая спека | `IN PROGRESS` | P1 |
+| 2 | XTTS-v2 reverse engineering → техническая спека | `REVIEW` (спека готова, реализации нет) | P1 |
 | 3 | Собственный Auraloom Streaming Engine | `IN PROGRESS` (design only) | P1 |
 | 4 | Собственная голосовая модель | `NOT STARTED` | P3 — долгосрочный |
 | 5 | Цели качества и производительности | `IN PROGRESS` | P0 |
@@ -93,14 +96,14 @@ Stage 6/7): ручной GUI-прогон Setup `UNVERIFIED`; кросс-вер�
 
 | Поле | Значение |
 |---|---|
-| Статус | `IN PROGRESS` (исследование выполнено, спека не написана) |
+| Статус | `REVIEW` (спека подготовлена 2026-12-09; реализации нет) |
 | Приоритет | P1 |
 | Зависимости | Stage 0; юридические ограничения CPML/MPL |
 | Критерии завершения | `AURALOOM_VOICE_ENGINE_TECHNICAL_SPEC.md` написан и покрывает: архитектуру (один AR-этап, 21,53 Гц, GPT latent → HiFi-GAN, двойное кондиционирование), потоковый интерфейс, компоненты, границы лицензий; правила clean-room задокументированы; ни одного CPML-артефакта в коммерческом пути; **дистилляция только с письменного разрешения правообладателя** |
-| Текущий результат | `XTTS_ARCHITECTURE_AND_REIMPLEMENTATION.md` и `XTTS_LICENSE_AND_RIGHTS_AUDIT.md` готовы (2026-12-08). Код coqui-tts — **MPL-2.0**: коммерческое переиспользование допустимо с обязательствами (файловый копилефт, исходники изменённых файлов, notices). Веса, `vocab.json`, `config.json`, `mel_stats.pth`, `speakers_xtts.pth`, `dvae.pth` — **CPML, некоммерческие**: никогда для коммерческого продукта. Правообладатель `UNVERIFIED` (Coqui прекратила деятельность; судьба ИС не установлена). Спеки нет |
-| Следующий шаг | Написать `AURALOOM_VOICE_ENGINE_TECHNICAL_SPEC.md` на основе архитектурного отчёта: интерфейсы, компоненты, что реализуется clean-room, что берётся из permissive-компонентов, чего брать нельзя |
+| Текущий результат | **2026-12-09: спека написана** — `REPORTS/AURALOOM_VOICE_ENGINE_TECHNICAL_SPEC.md` (v1.0, SPEC ONLY): схема архитектуры, модули M-01…M-28, потоки данных, таймлайн генерации T0–T9, требования к стримингу (SR-01…15), кэшированию (CR-01…09), клонированию голоса (VC-01…12), памяти/GPU (MR-01…11), 28 воспроизводимых принципов (P-01…P-28), 22 неизвестных (U-01…U-22), юридические ограничения (LC-01…LC-10). Основана на `XTTS_ARCHITECTURE_AND_REIMPLEMENTATION.md` и `XTTS_LICENSE_AND_RIGHTS_AUDIT.md` (2026-12-08), Stage 1 и Overnight-отчётах. Код coqui-tts — **MPL-2.0**: коммерческое переиспользование допустимо с обязательствами (файловый копилефт, исходники изменённых файлов, notices). Веса, `vocab.json`, `config.json`, `mel_stats.pth`, `speakers_xtts.pth`, `dvae.pth` — **CPML, некоммерческие**: никогда для коммерческого продукта. Правообладатель `UNVERIFIED` (Coqui прекратила деятельность; судьба ИС не установлена). Реализации нет |
+| Следующий шаг | Проверка спеки владельцем; затем решение по Stage 4 (ресурсный расчёт) и продолжение Stage 1/Stage 3 как P0-инфраструктуры. Clean-room реализация начинается только после ревью |
 | Ограничения | Архитектура воспроизводима, качество — нет: за XTTS стоят 27 281,6 ч обучения. Clean-room независимость нужно доказывать. Это не юридическая консультация; вопросы CPML для платного приложения остаются открытыми |
-| Связанные документы | `B:\Auraloom-TTS-Research-2026-12-08\XTTS_ARCHITECTURE_AND_REIMPLEMENTATION.md`, `XTTS_LICENSE_AND_RIGHTS_AUDIT.md`; `Documentation/TTS_ENGINES.md`, `LEGAL/MODEL_LICENSES.md`, `LEGAL/LICENSE_DECISIONS.md` |
+| Связанные документы | `REPORTS/AURALOOM_VOICE_ENGINE_TECHNICAL_SPEC.md`; `B:\Auraloom-TTS-Research-2026-12-08\XTTS_ARCHITECTURE_AND_REIMPLEMENTATION.md`, `XTTS_LICENSE_AND_RIGHTS_AUDIT.md`; `Documentation/TTS_ENGINES.md`, `LEGAL/MODEL_LICENSES.md`, `LEGAL/LICENSE_DECISIONS.md` |
 
 ## 6. Stage 3 — Собственный Auraloom Streaming Engine
 
