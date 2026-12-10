@@ -1,0 +1,3 @@
+# Keep this package byte-exact: integrity_manifest.sha256 verifies the exact
+# bytes of the verbatim source CSV/JSON copies. No EOL conversion on checkout.
+* -text

@@ -1,0 +1,570 @@
+{
+  "schema": 1,
+  "session_id": "BL-20261210-CE4847",
+  "player_version": "1.0.0",
+  "pack_id": "stage3-1-t7-297690d7772c",
+  "pack_manifest_sha256": "297690d7772c9a97defa1cb2306a105edb9f525aa5ba8814dcd89f07ecc945ef",
+  "pairs": 12,
+  "completed_pairs": 12,
+  "rated_pairs": 12,
+  "prefix_wins": 2,
+  "baseline_wins": 0,
+  "ties": 10,
+  "both_unacceptable": 0,
+  "prefix_win_pairs": [
+    "BP-5E7E2F",
+    "BP-49F2D8"
+  ],
+  "baseline_win_pairs": [],
+  "tie_pairs": [
+    "BP-0C0730",
+    "BP-45AE77",
+    "BP-13927A",
+    "BP-CF967F",
+    "BP-8F6776",
+    "BP-4DC167",
+    "BP-BEE90F",
+    "BP-940F20",
+    "BP-E317AD",
+    "BP-27132E"
+  ],
+  "preference_shares": {
+    "of_all_pairs": {
+      "prefix": 0.16666666666666666,
+      "baseline": 0.0,
+      "tie": 0.8333333333333334
+    },
+    "of_decided_pairs": {
+      "decided": 2,
+      "prefix": 1.0,
+      "baseline": 0.0
+    }
+  },
+  "listener_confidence": {
+    "high": 5,
+    "medium": 6,
+    "low": 0,
+    "not_set": 1
+  },
+  "criterion_scores": {
+    "naturalness": {
+      "prefix": {
+        "n": 0,
+        "values": [],
+        "distribution": {},
+        "mean": null,
+        "median": null
+      },
+      "baseline": {
+        "n": 1,
+        "values": [
+          3
+        ],
+        "distribution": {
+          "3": 1
+        },
+        "mean": 3.0,
+        "median": 3
+      }
+    },
+    "pronunciation": {
+      "prefix": {
+        "n": 0,
+        "values": [],
+        "distribution": {},
+        "mean": null,
+        "median": null
+      },
+      "baseline": {
+        "n": 0,
+        "values": [],
+        "distribution": {},
+        "mean": null,
+        "median": null
+      }
+    },
+    "intonation": {
+      "prefix": {
+        "n": 0,
+        "values": [],
+        "distribution": {},
+        "mean": null,
+        "median": null
+      },
+      "baseline": {
+        "n": 0,
+        "values": [],
+        "distribution": {},
+        "mean": null,
+        "median": null
+      }
+    },
+    "artifacts": {
+      "prefix": {
+        "n": 0,
+        "values": [],
+        "distribution": {},
+        "mean": null,
+        "median": null
+      },
+      "baseline": {
+        "n": 0,
+        "values": [],
+        "distribution": {},
+        "mean": null,
+        "median": null
+      }
+    },
+    "intelligibility": {
+      "prefix": {
+        "n": 0,
+        "values": [],
+        "distribution": {},
+        "mean": null,
+        "median": null
+      },
+      "baseline": {
+        "n": 0,
+        "values": [],
+        "distribution": {},
+        "mean": null,
+        "median": null
+      }
+    }
+  },
+  "criterion_scores_collected": 1,
+  "criterion_scores_possible": 120,
+  "sign_test": {
+    "decided_pairs": 2,
+    "prefix_wins": 2,
+    "baseline_wins": 0,
+    "one_sided_prefix_p": 0.25,
+    "two_sided_p": 0.5,
+    "model": "exact binomial, H0 p=0.5 per decided pair, ties excluded, independent pairs assumed",
+    "interpretation": "not significant"
+  },
+  "pair_ids": [
+    "BP-0C0730",
+    "BP-45AE77",
+    "BP-5E7E2F",
+    "BP-13927A",
+    "BP-CF967F",
+    "BP-8F6776",
+    "BP-49F2D8",
+    "BP-4DC167",
+    "BP-BEE90F",
+    "BP-940F20",
+    "BP-E317AD",
+    "BP-27132E"
+  ],
+  "comment_theme_scan": {
+    "note": "heuristic keyword scan of the owner's free-text comments; it lists session pair numbers only and is NOT a per-mode attribution - the owner never named variant A or B",
+    "themes": {
+      "relaxed_or_intoxicated_intonation": [
+        5,
+        9
+      ],
+      "unclear_pronunciation_or_swallowed_letters": [
+        2,
+        6,
+        11
+      ],
+      "question_intonation_missing": [
+        12
+      ],
+      "voice_duplication": [
+        12
+      ]
+    }
+  },
+  "pairs_detail": [
+    {
+      "pair_id": "BP-0C0730",
+      "session_pair_number": 1,
+      "pack_pair": 6,
+      "phrase_id": "s3_ru_m3",
+      "language": "ru",
+      "file_A": "4f304831",
+      "file_B": "48f33781",
+      "slot_A": "Y",
+      "slot_B": "X",
+      "mode_A": "Baseline",
+      "mode_B": "Prefix",
+      "winner_slot": "tie",
+      "preference": "Ничья",
+      "confidence": "high",
+      "scores_A": {
+        "naturalness": 3,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "scores_B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "comment": "не стал, не стал заполнять все пункты, естественно произношения интонации, потому что они все на среднем уровне.\n\n",
+      "completed_at": "2026-12-10T18:14:56+03:00"
+    },
+    {
+      "pair_id": "BP-45AE77",
+      "session_pair_number": 2,
+      "pack_pair": 3,
+      "phrase_id": "s3_ru_m1",
+      "language": "ru",
+      "file_A": "7bf221de",
+      "file_B": "78799efe",
+      "slot_A": "Y",
+      "slot_B": "X",
+      "mode_A": "Baseline",
+      "mode_B": "Prefix",
+      "winner_slot": "tie",
+      "preference": "Ничья",
+      "confidence": "medium",
+      "scores_A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "scores_B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "comment": "Точно так же среднее значение и ещё ошибка в слове «мост». Неестественно выделяет букву м вначале моста",
+      "completed_at": "2026-12-10T18:19:25+03:00"
+    },
+    {
+      "pair_id": "BP-5E7E2F",
+      "session_pair_number": 3,
+      "pack_pair": 10,
+      "phrase_id": "s3_ru_m5",
+      "language": "ru",
+      "file_A": "cd146c62",
+      "file_B": "5c9c461e",
+      "slot_A": "Y",
+      "slot_B": "X",
+      "mode_A": "Baseline",
+      "mode_B": "Prefix",
+      "winner_slot": "B",
+      "preference": "Prefix",
+      "confidence": "high",
+      "scores_A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "scores_B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "comment": "здесь было все чётко, поэтому. ну, в варианте б вот прям интонации попадал прям четвёрочка. из 5",
+      "completed_at": "2026-12-10T18:20:52+03:00"
+    },
+    {
+      "pair_id": "BP-13927A",
+      "session_pair_number": 4,
+      "pack_pair": 5,
+      "phrase_id": "s3_ru_s1",
+      "language": "ru",
+      "file_A": "d5044876",
+      "file_B": "8dd08eae",
+      "slot_A": "X",
+      "slot_B": "Y",
+      "mode_A": "Baseline",
+      "mode_B": "Prefix",
+      "winner_slot": "tie",
+      "preference": "Ничья",
+      "confidence": "high",
+      "scores_A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "scores_B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "comment": "здесь тоже + - средне, но неплохо.",
+      "completed_at": "2026-12-10T18:21:43+03:00"
+    },
+    {
+      "pair_id": "BP-CF967F",
+      "session_pair_number": 5,
+      "pack_pair": 7,
+      "phrase_id": "s3_es_m3",
+      "language": "es",
+      "file_A": "1b29af12",
+      "file_B": "563ada39",
+      "slot_A": "X",
+      "slot_B": "Y",
+      "mode_A": "Baseline",
+      "mode_B": "Prefix",
+      "winner_slot": "tie",
+      "preference": "Ничья",
+      "confidence": null,
+      "scores_A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "scores_B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "comment": "все, все так же неплохо, но такое ощущение, как будто у него интонация пьяного человека.не сильно пьяного, но такого знаешь или сильно расслабленного.",
+      "completed_at": "2026-12-10T18:22:36+03:00"
+    },
+    {
+      "pair_id": "BP-8F6776",
+      "session_pair_number": 6,
+      "pack_pair": 9,
+      "phrase_id": "s3_es_m5",
+      "language": "es",
+      "file_A": "e5d1d2ff",
+      "file_B": "79eb93ad",
+      "slot_A": "X",
+      "slot_B": "Y",
+      "mode_A": "Prefix",
+      "mode_B": "Baseline",
+      "winner_slot": "tie",
+      "preference": "Ничья",
+      "confidence": "medium",
+      "scores_A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "scores_B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "comment": "слушай, я не знаю, какое произношение именно там должно быть, но мне кажется часть. букв не чётко выговаривает и получаются слова, как потеряются, возможно, в разговорном испанском, это нормально и это понимают. я бы, допустим, ну мне было бы сложно различить. возможно, носителю языка это будет легко.",
+      "completed_at": "2026-12-10T18:23:26+03:00"
+    },
+    {
+      "pair_id": "BP-49F2D8",
+      "session_pair_number": 7,
+      "pack_pair": 11,
+      "phrase_id": "s3_ru_l1",
+      "language": "ru",
+      "file_A": "8bfdf719",
+      "file_B": "7301fda5",
+      "slot_A": "X",
+      "slot_B": "Y",
+      "mode_A": "Prefix",
+      "mode_B": "Baseline",
+      "winner_slot": "A",
+      "preference": "Prefix",
+      "confidence": "medium",
+      "scores_A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "scores_B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "comment": "ну тоже средняя, но неплохо, то есть. если это будет быстро выводиться, то это все отлично.",
+      "completed_at": "2026-12-10T18:24:33+03:00"
+    },
+    {
+      "pair_id": "BP-4DC167",
+      "session_pair_number": 8,
+      "pack_pair": 8,
+      "phrase_id": "s3_es_l1",
+      "language": "es",
+      "file_A": "914d8b02",
+      "file_B": "63029ef0",
+      "slot_A": "Y",
+      "slot_B": "X",
+      "mode_A": "Prefix",
+      "mode_B": "Baseline",
+      "winner_slot": "tie",
+      "preference": "Ничья",
+      "confidence": "high",
+      "scores_A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "scores_B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "comment": "ну, одинаково хорошо. добавить нечего.",
+      "completed_at": "2026-12-10T18:25:15+03:00"
+    },
+    {
+      "pair_id": "BP-BEE90F",
+      "session_pair_number": 9,
+      "pack_pair": 2,
+      "phrase_id": "s3_es_m2",
+      "language": "es",
+      "file_A": "3ec82d85",
+      "file_B": "f4b59d82",
+      "slot_A": "X",
+      "slot_B": "Y",
+      "mode_A": "Baseline",
+      "mode_B": "Prefix",
+      "winner_slot": "tie",
+      "preference": "Ничья",
+      "confidence": "medium",
+      "scores_A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "scores_B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "comment": "ну, опять как будто я сильно расслабленный человек либо выпивший.",
+      "completed_at": "2026-12-10T18:25:49+03:00"
+    },
+    {
+      "pair_id": "BP-940F20",
+      "session_pair_number": 10,
+      "pack_pair": 12,
+      "phrase_id": "s3_ru_m7",
+      "language": "ru",
+      "file_A": "f1e2edb0",
+      "file_B": "a22835b4",
+      "slot_A": "X",
+      "slot_B": "Y",
+      "mode_A": "Prefix",
+      "mode_B": "Baseline",
+      "winner_slot": "tie",
+      "preference": "Ничья",
+      "confidence": "high",
+      "scores_A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "scores_B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "comment": "ну, примерно оба неплохо звучат очень неплохо на четвёрочку. из 5",
+      "completed_at": "2026-12-10T18:26:19+03:00"
+    },
+    {
+      "pair_id": "BP-E317AD",
+      "session_pair_number": 11,
+      "pack_pair": 1,
+      "phrase_id": "s3_es_s1",
+      "language": "es",
+      "file_A": "8e469713",
+      "file_B": "80e40849",
+      "slot_A": "X",
+      "slot_B": "Y",
+      "mode_A": "Prefix",
+      "mode_B": "Baseline",
+      "winner_slot": "tie",
+      "preference": "Ничья",
+      "confidence": "medium",
+      "scores_A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "scores_B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "comment": "ну смотри смотри ола теряется он как будто проглатывает его возможно это так и должно быть так что в принципе неплохо.",
+      "completed_at": "2026-12-10T18:27:29+03:00"
+    },
+    {
+      "pair_id": "BP-27132E",
+      "session_pair_number": 12,
+      "pack_pair": 4,
+      "phrase_id": "s3_ru_m2",
+      "language": "ru",
+      "file_A": "afed5962",
+      "file_B": "25b0e463",
+      "slot_A": "X",
+      "slot_B": "Y",
+      "mode_A": "Baseline",
+      "mode_B": "Prefix",
+      "winner_slot": "tie",
+      "preference": "Ничья",
+      "confidence": "medium",
+      "scores_A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "scores_B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "comment": "ну слушай, как бы дублирование голоса неплохое, а вот подача вопросительности не достаёт. тяжело понять, что это предложение вопросительного характера, успеет ли он до закрытия магазина?",
+      "completed_at": "2026-12-10T18:27:47+03:00"
+    }
+  ],
+  "integrity_issues": [],
+  "check_status": "PASS",
+  "human_listening_gate": "INCONCLUSIVE",
+  "production_integration_supported": false
+}

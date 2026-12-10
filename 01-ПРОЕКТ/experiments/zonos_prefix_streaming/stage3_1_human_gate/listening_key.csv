@@ -1,0 +1,25 @@
+pair,file_id,slot,mode,phrase_id,text
+1,8e469713,X,prefix,s3_es_s1,"Hola, ¿qué tal?"
+1,80e40849,Y,baseline,s3_es_s1,"Hola, ¿qué tal?"
+2,3ec82d85,X,baseline,s3_es_m2,El murciélago revoloteaba alrededor del ferrocarril.
+2,f4b59d82,Y,prefix,s3_es_m2,El murciélago revoloteaba alrededor del ferrocarril.
+3,78799efe,X,prefix,s3_ru_m1,Мы встретимся у старого моста через час.
+3,7bf221de,Y,baseline,s3_ru_m1,Мы встретимся у старого моста через час.
+4,afed5962,X,baseline,s3_ru_m2,Ты успеешь купить хлеб до закрытия магазина?
+4,25b0e463,Y,prefix,s3_ru_m2,Ты успеешь купить хлеб до закрытия магазина?
+5,d5044876,X,baseline,s3_ru_s1,"Привет, как дела?"
+5,8dd08eae,Y,prefix,s3_ru_s1,"Привет, как дела?"
+6,48f33781,X,prefix,s3_ru_m3,"Я так устал от этого дня, честное слово!"
+6,4f304831,Y,baseline,s3_ru_m3,"Я так устал от этого дня, честное слово!"
+7,1b29af12,X,baseline,s3_es_m3,La reunión es el diez de diciembre de dos mil veintiséis a las quince treinta.
+7,563ada39,Y,prefix,s3_es_m3,La reunión es el diez de diciembre de dos mil veintiséis a las quince treinta.
+8,63029ef0,X,baseline,s3_es_l1,Ayer por la noche caminamos mucho por la orilla del río hasta encontrar una casa pequeña donde poder pasar la noche.
+8,914d8b02,Y,prefix,s3_es_l1,Ayer por la noche caminamos mucho por la orilla del río hasta encontrar una casa pequeña donde poder pasar la noche.
+9,e5d1d2ff,X,prefix,s3_es_m5,¡No puedo creer que esto esté pasando otra vez!
+9,79eb93ad,Y,baseline,s3_es_m5,¡No puedo creer que esto esté pasando otra vez!
+10,5c9c461e,X,prefix,s3_ru_m5,"Ну... не знаю, может быть, и правда?! Подожди... я сейчас вернусь."
+10,cd146c62,Y,baseline,s3_ru_m5,"Ну... не знаю, может быть, и правда?! Подожди... я сейчас вернусь."
+11,8bfdf719,X,prefix,s3_ru_l1,"Вчера вечером мы долго шли по берегу реки, пока не нашли маленький дом, где можно было переночевать."
+11,7301fda5,Y,baseline,s3_ru_l1,"Вчера вечером мы долго шли по берегу реки, пока не нашли маленький дом, где можно было переночевать."
+12,f1e2edb0,X,prefix,s3_ru_m7,"Привет, amigo, как дела? Vamos a la plaza."
+12,a22835b4,Y,baseline,s3_ru_m7,"Привет, amigo, как дела? Vamos a la plaza."

@@ -1,0 +1,411 @@
+{
+  "schema": 1,
+  "utility": {
+    "name": "Auraloom Blind Listening Player",
+    "version": "1.0.0"
+  },
+  "session_id": "BL-20261210-CE4847",
+  "created_at": "2026-12-10T18:13:58+03:00",
+  "updated_at": "2026-12-10T18:28:51+03:00",
+  "pack": {
+    "id": "stage3-1-t7-297690d7772c",
+    "manifest_sha256": "297690d7772c9a97defa1cb2306a105edb9f525aa5ba8814dcd89f07ecc945ef",
+    "pack_dir": "B:\\Auraloom-BuildWork\\tmp\\stage3-1-t7\\listening_pack",
+    "key_file": "B:\\Auraloom-BuildWork\\tmp\\stage3-1-t7\\listening_key.csv",
+    "pairs_count": 12
+  },
+  "randomization": {
+    "algorithm": "python-random-mt19937-v1",
+    "seed": 1622459290427095514,
+    "pair_order": [
+      6,
+      3,
+      10,
+      5,
+      7,
+      9,
+      11,
+      8,
+      2,
+      12,
+      1,
+      4
+    ],
+    "pairs": {
+      "BP-0C0730": {
+        "index": 1,
+        "pack_pair": 6,
+        "slot_A": "Y",
+        "slot_B": "X",
+        "file_A": "4f304831",
+        "file_B": "48f33781",
+        "variant_A_id": "VA-44793DF3",
+        "variant_B_id": "VB-BFDE079F"
+      },
+      "BP-45AE77": {
+        "index": 2,
+        "pack_pair": 3,
+        "slot_A": "Y",
+        "slot_B": "X",
+        "file_A": "7bf221de",
+        "file_B": "78799efe",
+        "variant_A_id": "VA-B7CA9713",
+        "variant_B_id": "VB-67A1E74A"
+      },
+      "BP-5E7E2F": {
+        "index": 3,
+        "pack_pair": 10,
+        "slot_A": "Y",
+        "slot_B": "X",
+        "file_A": "cd146c62",
+        "file_B": "5c9c461e",
+        "variant_A_id": "VA-DE2986AF",
+        "variant_B_id": "VB-354B6FA9"
+      },
+      "BP-13927A": {
+        "index": 4,
+        "pack_pair": 5,
+        "slot_A": "X",
+        "slot_B": "Y",
+        "file_A": "d5044876",
+        "file_B": "8dd08eae",
+        "variant_A_id": "VA-A0155262",
+        "variant_B_id": "VB-A4A388D8"
+      },
+      "BP-CF967F": {
+        "index": 5,
+        "pack_pair": 7,
+        "slot_A": "X",
+        "slot_B": "Y",
+        "file_A": "1b29af12",
+        "file_B": "563ada39",
+        "variant_A_id": "VA-B77A2921",
+        "variant_B_id": "VB-259C19A8"
+      },
+      "BP-8F6776": {
+        "index": 6,
+        "pack_pair": 9,
+        "slot_A": "X",
+        "slot_B": "Y",
+        "file_A": "e5d1d2ff",
+        "file_B": "79eb93ad",
+        "variant_A_id": "VA-FD4E80A4",
+        "variant_B_id": "VB-620CAFF1"
+      },
+      "BP-49F2D8": {
+        "index": 7,
+        "pack_pair": 11,
+        "slot_A": "X",
+        "slot_B": "Y",
+        "file_A": "8bfdf719",
+        "file_B": "7301fda5",
+        "variant_A_id": "VA-1311A944",
+        "variant_B_id": "VB-7DD290FF"
+      },
+      "BP-4DC167": {
+        "index": 8,
+        "pack_pair": 8,
+        "slot_A": "Y",
+        "slot_B": "X",
+        "file_A": "914d8b02",
+        "file_B": "63029ef0",
+        "variant_A_id": "VA-ED7BCEEC",
+        "variant_B_id": "VB-008EFEE4"
+      },
+      "BP-BEE90F": {
+        "index": 9,
+        "pack_pair": 2,
+        "slot_A": "X",
+        "slot_B": "Y",
+        "file_A": "3ec82d85",
+        "file_B": "f4b59d82",
+        "variant_A_id": "VA-A002F9AA",
+        "variant_B_id": "VB-330F42A5"
+      },
+      "BP-940F20": {
+        "index": 10,
+        "pack_pair": 12,
+        "slot_A": "X",
+        "slot_B": "Y",
+        "file_A": "f1e2edb0",
+        "file_B": "a22835b4",
+        "variant_A_id": "VA-688F23FB",
+        "variant_B_id": "VB-95579B29"
+      },
+      "BP-E317AD": {
+        "index": 11,
+        "pack_pair": 1,
+        "slot_A": "X",
+        "slot_B": "Y",
+        "file_A": "8e469713",
+        "file_B": "80e40849",
+        "variant_A_id": "VA-6DBBF4B3",
+        "variant_B_id": "VB-05546E54"
+      },
+      "BP-27132E": {
+        "index": 12,
+        "pack_pair": 4,
+        "slot_A": "X",
+        "slot_B": "Y",
+        "file_A": "afed5962",
+        "file_B": "25b0e463",
+        "variant_A_id": "VA-963A9789",
+        "variant_B_id": "VB-73080685"
+      }
+    }
+  },
+  "progress": {
+    "current_index": 11,
+    "completed_pairs": 12
+  },
+  "scores": {
+    "BP-0C0730": {
+      "A": {
+        "naturalness": 3,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "winner": "tie",
+      "confidence": "high",
+      "comment": "не стал, не стал заполнять все пункты, естественно произношения интонации, потому что они все на среднем уровне.\n\n",
+      "completed_at": "2026-12-10T18:14:56+03:00"
+    },
+    "BP-45AE77": {
+      "A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "winner": "tie",
+      "confidence": "medium",
+      "comment": "Точно так же среднее значение и ещё ошибка в слове «мост». Неестественно выделяет букву м вначале моста",
+      "completed_at": "2026-12-10T18:19:25+03:00"
+    },
+    "BP-5E7E2F": {
+      "A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "winner": "B",
+      "confidence": "high",
+      "comment": "здесь было все чётко, поэтому. ну, в варианте б вот прям интонации попадал прям четвёрочка. из 5",
+      "completed_at": "2026-12-10T18:20:52+03:00"
+    },
+    "BP-13927A": {
+      "A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "winner": "tie",
+      "confidence": "high",
+      "comment": "здесь тоже + - средне, но неплохо.",
+      "completed_at": "2026-12-10T18:21:43+03:00"
+    },
+    "BP-CF967F": {
+      "A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "winner": "tie",
+      "confidence": null,
+      "comment": "все, все так же неплохо, но такое ощущение, как будто у него интонация пьяного человека.не сильно пьяного, но такого знаешь или сильно расслабленного.",
+      "completed_at": "2026-12-10T18:22:36+03:00"
+    },
+    "BP-8F6776": {
+      "A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "winner": "tie",
+      "confidence": "medium",
+      "comment": "слушай, я не знаю, какое произношение именно там должно быть, но мне кажется часть. букв не чётко выговаривает и получаются слова, как потеряются, возможно, в разговорном испанском, это нормально и это понимают. я бы, допустим, ну мне было бы сложно различить. возможно, носителю языка это будет легко.",
+      "completed_at": "2026-12-10T18:23:26+03:00"
+    },
+    "BP-49F2D8": {
+      "A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "winner": "A",
+      "confidence": "medium",
+      "comment": "ну тоже средняя, но неплохо, то есть. если это будет быстро выводиться, то это все отлично.",
+      "completed_at": "2026-12-10T18:24:33+03:00"
+    },
+    "BP-4DC167": {
+      "A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "winner": "tie",
+      "confidence": "high",
+      "comment": "ну, одинаково хорошо. добавить нечего.",
+      "completed_at": "2026-12-10T18:25:15+03:00"
+    },
+    "BP-BEE90F": {
+      "A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "winner": "tie",
+      "confidence": "medium",
+      "comment": "ну, опять как будто я сильно расслабленный человек либо выпивший.",
+      "completed_at": "2026-12-10T18:25:49+03:00"
+    },
+    "BP-940F20": {
+      "A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "winner": "tie",
+      "confidence": "high",
+      "comment": "ну, примерно оба неплохо звучат очень неплохо на четвёрочку. из 5",
+      "completed_at": "2026-12-10T18:26:19+03:00"
+    },
+    "BP-E317AD": {
+      "A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "winner": "tie",
+      "confidence": "medium",
+      "comment": "ну смотри смотри ола теряется он как будто проглатывает его возможно это так и должно быть так что в принципе неплохо.",
+      "completed_at": "2026-12-10T18:27:29+03:00"
+    },
+    "BP-27132E": {
+      "A": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "B": {
+        "naturalness": null,
+        "pronunciation": null,
+        "intonation": null,
+        "artifacts": null,
+        "intelligibility": null
+      },
+      "winner": "tie",
+      "confidence": "medium",
+      "comment": "ну слушай, как бы дублирование голоса неплохое, а вот подача вопросительности не достаёт. тяжело понять, что это предложение вопросительного характера, успеет ли он до закрытия магазина?",
+      "completed_at": "2026-12-10T18:27:47+03:00"
+    }
+  },
+  "ui": {
+    "volume": 80
+  },
+  "status": "revealed",
+  "revealed_at": "2026-12-10T18:28:51+03:00",
+  "integrity": {
+    "payload_sha256": "9330fff4872cebc3cb2f472babe22246174a0e388153ff1db6e1c27124dfa909"
+  }
+}
