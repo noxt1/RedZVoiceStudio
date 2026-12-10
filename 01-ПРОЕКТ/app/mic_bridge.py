@@ -18,12 +18,28 @@ import playback_metrics
 BLOCK = 1024        # размер блока
 RATE_CANDIDATES = (48000, 44100, 32000, 16000)
 
+# Явный жизненный цикл MicBridge. Существующей модели (bool running) не
+# хватало: при ошибке на любом шаге start() оставались открытые потоки, а
+# повторный старт молча перезаписывал ссылки. FAILED всегда означает, что
+# откат выполнен, а исходное исключение сохранено в start_error.
+STATE_NEW = "NEW"
+STATE_STARTING = "STARTING"
+STATE_RUNNING = "RUNNING"
+STATE_STOPPING = "STOPPING"
+STATE_STOPPED = "STOPPED"
+STATE_FAILED = "FAILED"
+
 # Предел очереди перевода в СЕКУНДАХ. Движок отдаёт готовый перевод
 # пачкой (куски по ~0,5 с), поэтому ограничение «8 чанков» обрезало
 # длинные фразы: хвост не доходил до кабеля. Предел должен быть БОЛЬШЕ
 # самой длинной фразы движка (MAX_SEG = 10 с), иначе обрезка вернётся;
 # 30 с — это MAX_SEG с большим запасом. 30 с моно float32 — ~5,6 МБ.
 STREAM_MAX_SEC = 30.0
+# Второй предел — число чанков: длительность ограничивает байты, но поток
+# микрочанков (по 1 сэмплу) иначе набил бы миллионы элементов. Политика
+# переполнения здесь - вытеснение самого старого с ЯВНЫМ учётом в ledger
+# (note_drop), а не молчаливая потеря.
+STREAM_MAX_ITEMS = 4096
 
 # Порог мягкого лимитера: выше начинается плавное сжатие.
 LIMIT_THRESHOLD = 0.90
@@ -151,6 +167,12 @@ class MicBridge:
         self._out = None
         self._mon = None
         self.running = False
+        # Отдельный замок только для переходов состояния: он НИКОГДА не
+        # удерживается во время stop()/close() потоков (R-04).
+        self._life_lock = threading.RLock()
+        self.state = STATE_NEW
+        self.start_error = ""
+        self.cleanup_errors: list[str] = []
         self.peak_out = 0.0
         self.mic_peak = 0.0
         # Общая громкость того, что уходит В КАБЕЛЬ (и речь, и перевод).
@@ -250,52 +272,104 @@ class MicBridge:
         outdata[:] = mix.reshape(-1, 1)
 
     # ---------- публичное ----------
-    def start(self) -> None:
-        import sounddevice as sd
-        if self.running:
-            return
-        self._mic_blocks.clear()
-        self._phrase = None
-        self._phrase_pos = 0
-        with self._lock:
-            self._closing = False
-            self.metrics.cancel("bridge_start")
-            self._stream_q.clear()
-            self._stream_len = 0
-            self._mon_q.clear()
-            self._mon_len = 0
+    def _rollback(self, created: list[tuple[str, object]]) -> None:
+        """Остановить и закрыть всё, что успели создать (вне self._lock).
 
-        mic_kwargs = {"device": self.mic_device} if self.mic_device is not None else {}
-        out_kwargs = {"device": self.render_device} if self.render_device is not None else {}
-        self._in = sd.InputStream(samplerate=self.sr, channels=1, dtype="float32",
-                                 blocksize=BLOCK, callback=self._in_callback, **mic_kwargs)
-        try:
-            self._out = sd.OutputStream(samplerate=self.sr, channels=1, dtype="float32",
-                                        blocksize=BLOCK, callback=self._out_callback, **out_kwargs)
-            self._in.start()
-            self._out.start()
-        except Exception:
-            # Раньше при отказе выхода входной поток оставался открытым навсегда:
-            # микрофон занят, повторный старт моста не работает.
-            for stream in (getattr(self, "_out", None), self._in):
-                try:
-                    if stream is not None:
-                        stream.close()
-                except Exception:
-                    pass
+        Ошибки очистки не подменяют исходное исключение: они копятся в
+        ``cleanup_errors`` для диагностики.
+        """
+        # Созданные потоки + всё, что успело попасть в атрибуты (например,
+        # монитор, открытый прямо перед исключением): ничего не теряем.
+        ordered: list[tuple[str, object]] = []
+        seen: set[int] = set()
+        for name, stream in reversed(created):
+            if stream is not None and id(stream) not in seen:
+                seen.add(id(stream))
+                ordered.append((name, stream))
+        for name, stream in (("mon", self._mon), ("out", self._out),
+                             ("in", self._in)):
+            if stream is not None and id(stream) not in seen:
+                seen.add(id(stream))
+                ordered.append((name, stream))
+        for name, stream in ordered:
+            try:
+                stream.stop()
+            except Exception as exc:  # noqa: BLE001
+                self.cleanup_errors.append(f"{name}.stop: {exc}")
+            try:
+                stream.close()
+            except Exception as exc:  # noqa: BLE001
+                self.cleanup_errors.append(f"{name}.close: {exc}")
+        with self._lock:
             self._in = None
             self._out = None
+            self._mon = None
+            self._mon_sr = 0
+
+    def start(self) -> None:
+        """Идемпотентный старт с полным откатом при ошибке на любом шаге."""
+        import sounddevice as sd
+        with self._life_lock:
+            if self.state in (STATE_STARTING, STATE_RUNNING):
+                return
+            if self.state == STATE_STOPPING:
+                raise RuntimeError("MicBridge останавливается: старт невозможен")
+            self.state = STATE_STARTING
+            self.running = False
+            self.start_error = ""
+            self.cleanup_errors = []
+        created: list[tuple[str, object]] = []
+        try:
+            self._mic_blocks.clear()
+            self._phrase = None
+            self._phrase_pos = 0
+            with self._lock:
+                self._closing = False
+                self.metrics.cancel("bridge_start")
+                self._stream_q.clear()
+                self._stream_len = 0
+                self._mon_q.clear()
+                self._mon_len = 0
+
+            mic_kwargs = ({"device": self.mic_device}
+                          if self.mic_device is not None else {})
+            out_kwargs = ({"device": self.render_device}
+                          if self.render_device is not None else {})
+            self._in = sd.InputStream(
+                samplerate=self.sr, channels=1, dtype="float32",
+                blocksize=BLOCK, callback=self._in_callback, **mic_kwargs)
+            created.append(("in", self._in))
+            self._out = sd.OutputStream(
+                samplerate=self.sr, channels=1, dtype="float32",
+                blocksize=BLOCK, callback=self._out_callback, **out_kwargs)
+            created.append(("out", self._out))
+            self._in.start()   # каждый шаг откатывается при ошибке
+            self._out.start()
+            # Отдельный выход в наушники: игрок слышит перевод (то, что
+            # говорят его персонажу), не мешая кабелю. Монитор открываем с
+            # подбором частоты: у наушников она не всегда совпадает.
+            self._mon = None
+            self._mon_sr = 0
+            self.monitor_error = ""
+            self._mon_tried = False
+            if self.monitor_device is not None:
+                self._open_monitor()
+                if self._mon is not None:
+                    created.append(("mon", self._mon))
+        except BaseException as exc:
+            # Откат: остановить запущенное, закрыть открытое, снять колбэки,
+            # обнулить ссылки. Исходное исключение сохраняется и бросается.
+            with self._life_lock:
+                self.state = STATE_STOPPING
+            self._rollback(created)
+            with self._life_lock:
+                self.state = STATE_FAILED
+                self.start_error = f"{type(exc).__name__}: {exc}"
+                self.running = False
             raise
-        # Отдельный выход в наушники: игрок слышит перевод (то, что говорят
-        # его персонажу), не мешая кабелю. Монитор открываем с подбором
-        # частоты: у наушников она не всегда совпадает с кабелем.
-        self._mon = None
-        self._mon_sr = 0
-        self.monitor_error = ""
-        self._mon_tried = False
-        if self.monitor_device is not None:
-            self._open_monitor()
-        self.running = True
+        with self._life_lock:
+            self.state = STATE_RUNNING
+            self.running = True
 
     def _open_monitor(self) -> None:
         """Открыть поток в наушники на первой поддерживаемой частоте."""
@@ -388,26 +462,35 @@ class MicBridge:
 
 
     def stop(self) -> None:
-        """Остановить мост без потери атрибуции остатка очереди.
+        """Идемпотентно остановить мост без потери атрибуции остатка.
 
         Порядок важен: сначала запрещаем новые push, затем останавливаем
         потоки (PortAudio дожидается активного колбэка), и только потом
         отменяем оставшиеся метаданные. Если отменить до остановки, колбэк
         успевает забрать PCM уже без метаданных — это и давало
-        unattributed_samples.
+        unattributed_samples. stop()/close() вызываются ВНЕ self._lock:
+        колбэк берёт тот же замок (R-04), иначе был бы дедлок.
         """
+        with self._life_lock:
+            if self.state == STATE_STOPPING:
+                # Параллельный stop() уже чистит ресурсы.
+                return
+            self.state = STATE_STOPPING
         with self._lock:
             self._closing = True
-        for stream in (self._in, self._out, self._mon):
-            if stream is not None:
-                try:
-                    stream.stop()
-                except Exception:
-                    pass
-                try:
-                    stream.close()
-                except Exception:
-                    pass
+        streams = (self._in, self._out, self._mon)
+        self._in = self._out = self._mon = None
+        for stream in streams:
+            if stream is None:
+                continue
+            try:
+                stream.stop()
+            except Exception as exc:  # noqa: BLE001
+                self.cleanup_errors.append(f"stop: {exc}")
+            try:
+                stream.close()
+            except Exception as exc:  # noqa: BLE001
+                self.cleanup_errors.append(f"close: {exc}")
         with self._lock:
             # Колбэки больше не идут: всё, что осталось в очереди,
             # никогда не сыграет. Учитываем как discarded.
@@ -418,9 +501,10 @@ class MicBridge:
             self._mon_len = 0
             self._phrase = None
             self._phrase_pos = 0
-        self._in = self._out = self._mon = None
         self._mon_sr = 0
         self.running = False
+        with self._life_lock:
+            self.state = STATE_STOPPED
 
     def _mon_callback(self, outdata, frames, time_info, status):  # noqa: ARG001
         """Вывод в наушники: перевод с регулируемой громкостью."""
@@ -563,7 +647,9 @@ class MicBridge:
             # Держим до STREAM_MAX_SEC звука: движок отдаёт фразу пачкой,
             # и раньше хвост длинных фраз просто терялся.
             limit = int(self.sr * STREAM_MAX_SEC)
-            while self._stream_q and self._stream_len + len(data) > limit:
+            while self._stream_q and (self._stream_len + len(data) > limit
+                                      or len(self._stream_q)
+                                      >= STREAM_MAX_ITEMS):
                 lost = self._stream_q.popleft()
                 cable.note_drop(len(lost))
                 self._stream_len -= len(lost)
@@ -623,7 +709,8 @@ class MicBridge:
         mon = np.asarray(mon, dtype=np.float32)
         limit = int((self._mon_sr or self.sr) * STREAM_MAX_SEC)
         monitor = self.metrics.ledger("monitor_out", self._mon_sr or self.sr)
-        while self._mon_q and self._mon_len + len(mon) > limit:
+        while self._mon_q and (self._mon_len + len(mon) > limit
+                               or len(self._mon_q) >= STREAM_MAX_ITEMS):
             lost = self._mon_q.popleft()
             self._mon_len -= len(lost)
             monitor.note_drop(len(lost))
