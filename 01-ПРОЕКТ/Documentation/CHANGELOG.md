@@ -11,6 +11,27 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-10 (Stage 3.1: Human Listening Gate - INCONCLUSIVE; план четырёх потоков)
+
+- Ветка `research/stage3-1-human-listening-results-2026-12-10` @ `1bd96ed`
+  (локально = `origin`). Владелец прошёл слепое A/B 12/12 пар: Prefix **2**,
+  Baseline **0**, ничьи **10**; знаковый тест двусторонний **p = 0,5**;
+  заполнено **1/120** шкал; **один слушатель**; условия прослушивания
+  **не записаны**. Human Listening Gate — **`INCONCLUSIVE`**; производственная
+  интеграция Prefix на этом основании не разрешена. Это не доказанный
+  проигрыш: Prefix не объявляется неработающим, но и преимущество не доказано.
+  Технические результаты (TTFA, реальный T7, отмена, soak, объективные прокси)
+  отдельны от субъективной оценки. Данные и анализ:
+  `experiments/zonos_prefix_streaming/stage3_1_human_gate/`
+  (`HUMAN_LISTENING_REPORT.md`, `human_gate_summary.json`).
+- Подготовлены `REPORTS/AGENT_PARALLEL_WORK_PLAN.md` и 4 пакета
+  `REPORTS/agent_work_packages/{A_VOICE_GENERATION,B_STREAMING_ENGINE,
+  C_PREFIX_RESEARCH,D_TESTING_INFRASTRUCTURE}.md`. Это **план, а не запуск**:
+  агентских веток, worktree и GPU-прогонов нет.
+- Обновлены `ROADMAP.md`, `PROJECT_STATUS.md`, `TEST_RESULTS.md`,
+  `RESEARCH_INDEX.md`, `DECISIONS.md` (D-36, D-37). `main` не тронут,
+  push/merge нет.
+
 ## 2026-12-10 (Stage 3: изолированный прототип Zonos prefix streaming - A/B, отмена, качество, soak)
 
 - Ветка `research/stage3-zonos-prefix-prototype-2026-12-10` от `6ed3ec0`
