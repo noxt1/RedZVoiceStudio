@@ -121,7 +121,8 @@ def cmd_lockstress(args):
                 "stream_published": engine._incoming_stream is not None}
 
     def one_clear():
-        engine._incoming_q = [s3.tone(0.1, SR_TTS, 440, 0.01)]
+        engine._incoming_q.clear()
+        engine._incoming_q.append(s3.tone(0.1, SR_TTS, 440, 0.01))
         engine.metrics.ledger("incoming_out", SR_TTS).note_push(
             "in-lock", len(engine._incoming_q[0]))
         called = {"n": 0}
