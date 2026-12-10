@@ -1,0 +1,721 @@
+{
+  "harness": "stage5_asr_mt.py",
+  "date": "2026-12-11 00:38:57",
+  "models": {
+    "asr": {
+      "id": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+      "snapshot": "C:\\Users\\cyril\\.cache\\huggingface\\hub\\models--mobiuslabsgmbh--faster-whisper-large-v3-turbo\\snapshots\\0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+      "device": "cuda",
+      "compute_type": "float16",
+      "load_ms": 1474.7
+    },
+    "mt": {
+      "id": "Helsinki-NLP/opus-mt-ru-es",
+      "path": "C:\\Users\\cyril\\.cache\\huggingface\\hub\\models--Helsinki-NLP--opus-mt-ru-es\\snapshots\\f7fd0cd65fab2ef22ff4e4e1a4237feddf0d067b",
+      "device": "cpu",
+      "framework": "transformers"
+    },
+    "mt_reverse": {
+      "id": "Helsinki-NLP/opus-mt-es-ru",
+      "loaded": true
+    }
+  },
+  "memory": {
+    "before_load": {
+      "rss_mb": 684.4,
+      "vms_mb": 2016.9,
+      "threads": 37,
+      "torch_allocated_mb": 0.0,
+      "torch_reserved_mb": 0.0,
+      "torch_peak_allocated_mb": 0.0,
+      "torch_peak_reserved_mb": 0.0
+    },
+    "driver_before": {
+      "driver_used_mb": 2252,
+      "driver_total_mb": 16303,
+      "gpu_util": 39
+    },
+    "driver_after_asr_load": {
+      "driver_used_mb": 4495,
+      "driver_total_mb": 16303,
+      "gpu_util": 63
+    },
+    "after_all": {
+      "rss_mb": 1875.9,
+      "vms_mb": 5956.6,
+      "threads": 50,
+      "torch_allocated_mb": 0.0,
+      "torch_reserved_mb": 0.0,
+      "torch_peak_allocated_mb": 0.0,
+      "torch_peak_reserved_mb": 0.0
+    }
+  },
+  "summary": {
+    "asr_ms": {
+      "n": 11,
+      "p50": 216.1,
+      "p90": 303.3,
+      "p95": 325.8,
+      "min": 191.1,
+      "max": 348.3,
+      "mean": 237.48,
+      "std": 48.13
+    },
+    "mt_ms": {
+      "n": 11,
+      "p50": 139.0,
+      "p90": 375.4,
+      "p95": 454.25,
+      "min": 106.2,
+      "max": 533.1,
+      "mean": 212.35,
+      "std": 132.27
+    },
+    "asr_mt_seq_ms": {
+      "n": 11,
+      "p50": 360.7,
+      "p90": 673.2,
+      "p95": 787.4,
+      "min": 315.1,
+      "max": 901.6,
+      "mean": 457.97,
+      "std": 182.96
+    },
+    "wer": {
+      "n": 11,
+      "p50": 0.0,
+      "p90": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "cer": {
+      "n": 11,
+      "p50": 0.0,
+      "p90": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "by_bucket": {
+      "short": {
+        "asr_ms": {
+          "n": 3,
+          "p50": 199.8,
+          "p90": 204.84,
+          "p95": 205.47,
+          "min": 191.1,
+          "max": 206.1,
+          "mean": 199.0,
+          "std": 6.15
+        },
+        "mt_ms": {
+          "n": 3,
+          "p50": 119.3,
+          "p90": 135.06,
+          "p95": 137.03,
+          "min": 106.2,
+          "max": 139.0,
+          "mean": 121.5,
+          "std": 13.48
+        },
+        "asr_mt_seq_ms": {
+          "n": 3,
+          "p50": 338.1,
+          "p90": 341.3,
+          "p95": 341.7,
+          "min": 315.1,
+          "max": 342.1,
+          "mean": 331.77,
+          "std": 11.9
+        },
+        "wer": {
+          "n": 3,
+          "p50": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "medium": {
+        "asr_ms": {
+          "n": 5,
+          "p50": 216.1,
+          "p90": 219.98,
+          "p95": 220.54,
+          "min": 210.1,
+          "max": 221.1,
+          "mean": 216.3,
+          "std": 3.62
+        },
+        "mt_ms": {
+          "n": 5,
+          "p50": 130.1,
+          "p90": 184.04,
+          "p95": 191.12,
+          "min": 120.9,
+          "max": 198.2,
+          "mean": 147.72,
+          "std": 29.16
+        },
+        "asr_mt_seq_ms": {
+          "n": 5,
+          "p50": 360.7,
+          "p90": 399.54,
+          "p95": 402.62,
+          "min": 334.6,
+          "max": 405.7,
+          "mean": 366.54,
+          "std": 27.51
+        },
+        "wer": {
+          "n": 5,
+          "p50": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "long": {
+        "asr_ms": {
+          "n": 3,
+          "p50": 303.3,
+          "p90": 339.3,
+          "p95": 343.8,
+          "min": 282.2,
+          "max": 348.3,
+          "mean": 311.27,
+          "std": 27.57
+        },
+        "mt_ms": {
+          "n": 3,
+          "p50": 375.4,
+          "p90": 501.56,
+          "p95": 517.33,
+          "min": 324.3,
+          "max": 533.1,
+          "mean": 410.93,
+          "std": 88.87
+        },
+        "asr_mt_seq_ms": {
+          "n": 3,
+          "p50": 673.2,
+          "p90": 855.92,
+          "p95": 878.76,
+          "min": 634.9,
+          "max": 901.6,
+          "mean": 736.57,
+          "std": 117.74
+        },
+        "wer": {
+          "n": 3,
+          "p50": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "std": 0.0
+        }
+      }
+    },
+    "by_variant": {
+      "clean": {
+        "asr_ms": {
+          "n": 9,
+          "p50": 218.3,
+          "p90": 312.3,
+          "p95": 330.3,
+          "min": 191.1,
+          "max": 348.3,
+          "mean": 242.26,
+          "std": 52.01
+        },
+        "wer": {
+          "n": 9,
+          "p50": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "noise10db": {
+        "asr_ms": {
+          "n": 1,
+          "p50": 215.9,
+          "p90": 215.9,
+          "p95": 215.9,
+          "min": 215.9,
+          "max": 215.9,
+          "mean": 215.9,
+          "std": 0.0
+        },
+        "wer": {
+          "n": 1,
+          "p50": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "pauses": {
+        "asr_ms": {
+          "n": 1,
+          "p50": 216.1,
+          "p90": 216.1,
+          "p95": 216.1,
+          "min": 216.1,
+          "max": 216.1,
+          "mean": 216.1,
+          "std": 0.0
+        },
+        "wer": {
+          "n": 1,
+          "p50": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "std": 0.0
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "ru_s1",
+      "bucket": "short",
+      "variant": "clean",
+      "audio_s": 1.867,
+      "asr_ms": [
+        191.1,
+        183.2,
+        193.2
+      ],
+      "asr_median_ms": 191.1,
+      "asr_lang": "ru",
+      "asr_lang_prob": 1,
+      "wer_cer": {
+        "wer": 0.0,
+        "cer": 0.0,
+        "ref_words": 3,
+        "hyp_words": 3
+      },
+      "mt_ms": [
+        138.7,
+        139.0,
+        139.7
+      ],
+      "mt_median_ms": 139.0,
+      "asr_mt_seq_ms": [
+        327.4,
+        338.1,
+        342.1
+      ],
+      "asr_mt_seq_median_ms": 338.1,
+      "roundtrip_wer_cer": {
+        "wer": 0.0,
+        "cer": 0.0,
+        "ref_words": 3,
+        "hyp_words": 3
+      }
+    },
+    {
+      "id": "ru_s2",
+      "bucket": "short",
+      "variant": "clean",
+      "audio_s": 2.2,
+      "asr_ms": [
+        199.8,
+        202.5,
+        196.4
+      ],
+      "asr_median_ms": 199.8,
+      "asr_lang": "ru",
+      "asr_lang_prob": 1,
+      "wer_cer": {
+        "wer": 0.0,
+        "cer": 0.0,
+        "ref_words": 4,
+        "hyp_words": 4
+      },
+      "mt_ms": [
+        105.4,
+        109.0,
+        106.2
+      ],
+      "mt_median_ms": 106.2,
+      "asr_mt_seq_ms": [
+        315.1,
+        300.6,
+        325.8
+      ],
+      "asr_mt_seq_median_ms": 315.1,
+      "roundtrip_wer_cer": {
+        "wer": 0.0,
+        "cer": 0.0,
+        "ref_words": 4,
+        "hyp_words": 4
+      }
+    },
+    {
+      "id": "ru_s3",
+      "bucket": "short",
+      "variant": "clean",
+      "audio_s": 1.667,
+      "asr_ms": [
+        205.1,
+        206.1,
+        234.5
+      ],
+      "asr_median_ms": 206.1,
+      "asr_lang": "ru",
+      "asr_lang_prob": 1,
+      "wer_cer": {
+        "wer": 0.0,
+        "cer": 0.0,
+        "ref_words": 3,
+        "hyp_words": 3
+      },
+      "mt_ms": [
+        119.1,
+        119.3,
+        120.0
+      ],
+      "mt_median_ms": 119.3,
+      "asr_mt_seq_ms": [
+        325.1,
+        342.1,
+        349.5
+      ],
+      "asr_mt_seq_median_ms": 342.1,
+      "roundtrip_wer_cer": {
+        "wer": 0.3333,
+        "cer": 0.25,
+        "ref_words": 3,
+        "hyp_words": 3
+      }
+    },
+    {
+      "id": "ru_m1",
+      "bucket": "medium",
+      "variant": "clean",
+      "audio_s": 3.6,
+      "asr_ms": [
+        720.9,
+        218.3,
+        214.4
+      ],
+      "asr_median_ms": 218.3,
+      "asr_lang": "ru",
+      "asr_lang_prob": 1,
+      "wer_cer": {
+        "wer": 0.0,
+        "cer": 0.0,
+        "ref_words": 7,
+        "hyp_words": 7
+      },
+      "mt_ms": [
+        198.2,
+        195.7,
+        199.7
+      ],
+      "mt_median_ms": 198.2,
+      "asr_mt_seq_ms": [
+        401.5,
+        405.7,
+        418.7
+      ],
+      "asr_mt_seq_median_ms": 405.7,
+      "roundtrip_wer_cer": {
+        "wer": 0.5714,
+        "cer": 0.2121,
+        "ref_words": 7,
+        "hyp_words": 6
+      }
+    },
+    {
+      "id": "ru_m2",
+      "bucket": "medium",
+      "variant": "clean",
+      "audio_s": 3.0,
+      "asr_ms": [
+        221.1,
+        225.4,
+        209.7
+      ],
+      "asr_median_ms": 221.1,
+      "asr_lang": "ru",
+      "asr_lang_prob": 1,
+      "wer_cer": {
+        "wer": 0.0,
+        "cer": 0.0,
+        "ref_words": 6,
+        "hyp_words": 6
+      },
+      "mt_ms": [
+        130.1,
+        123.0,
+        131.4
+      ],
+      "mt_median_ms": 130.1,
+      "asr_mt_seq_ms": [
+        339.7,
+        341.4,
+        348.2
+      ],
+      "asr_mt_seq_median_ms": 341.4,
+      "roundtrip_wer_cer": {
+        "wer": 0.3333,
+        "cer": 0.3462,
+        "ref_words": 6,
+        "hyp_words": 6
+      }
+    },
+    {
+      "id": "ru_m3",
+      "bucket": "medium",
+      "variant": "clean",
+      "audio_s": 3.333,
+      "asr_ms": [
+        223.1,
+        209.4,
+        210.1
+      ],
+      "asr_median_ms": 210.1,
+      "asr_lang": "ru",
+      "asr_lang_prob": 1,
+      "wer_cer": {
+        "wer": 0.0,
+        "cer": 0.0,
+        "ref_words": 7,
+        "hyp_words": 7
+      },
+      "mt_ms": [
+        162.8,
+        171.0,
+        161.8
+      ],
+      "mt_median_ms": 162.8,
+      "asr_mt_seq_ms": [
+        390.3,
+        406.9,
+        369.2
+      ],
+      "asr_mt_seq_median_ms": 390.3,
+      "roundtrip_wer_cer": {
+        "wer": 0.2857,
+        "cer": 0.2667,
+        "ref_words": 7,
+        "hyp_words": 6
+      }
+    },
+    {
+      "id": "ru_l1",
+      "bucket": "long",
+      "variant": "clean",
+      "audio_s": 7.267,
+      "asr_ms": [
+        299.9,
+        306.1,
+        303.3
+      ],
+      "asr_median_ms": 303.3,
+      "asr_lang": "ru",
+      "asr_lang_prob": 1,
+      "wer_cer": {
+        "wer": 0.0,
+        "cer": 0.0,
+        "ref_words": 17,
+        "hyp_words": 17
+      },
+      "mt_ms": [
+        363.0,
+        378.0,
+        375.4
+      ],
+      "mt_median_ms": 375.4,
+      "asr_mt_seq_ms": [
+        673.2,
+        697.0,
+        671.1
+      ],
+      "asr_mt_seq_median_ms": 673.2,
+      "roundtrip_wer_cer": {
+        "wer": 0.5294,
+        "cer": 0.4444,
+        "ref_words": 17,
+        "hyp_words": 16
+      }
+    },
+    {
+      "id": "ru_l2",
+      "bucket": "long",
+      "variant": "clean",
+      "audio_s": 5.933,
+      "asr_ms": [
+        300.2,
+        279.6,
+        282.2
+      ],
+      "asr_median_ms": 282.2,
+      "asr_lang": "ru",
+      "asr_lang_prob": 1,
+      "wer_cer": {
+        "wer": 0.0,
+        "cer": 0.0,
+        "ref_words": 15,
+        "hyp_words": 15
+      },
+      "mt_ms": [
+        324.9,
+        323.2,
+        324.3
+      ],
+      "mt_median_ms": 324.3,
+      "asr_mt_seq_ms": [
+        634.9,
+        607.9,
+        645.7
+      ],
+      "asr_mt_seq_median_ms": 634.9,
+      "roundtrip_wer_cer": {
+        "wer": 0.5333,
+        "cer": 0.3636,
+        "ref_words": 15,
+        "hyp_words": 13
+      }
+    },
+    {
+      "id": "ru_l3",
+      "bucket": "long",
+      "variant": "clean",
+      "audio_s": 11.0,
+      "asr_ms": [
+        358.4,
+        309.6,
+        348.3
+      ],
+      "asr_median_ms": 348.3,
+      "asr_lang": "ru",
+      "asr_lang_prob": 1,
+      "wer_cer": {
+        "wer": 0.0,
+        "cer": 0.0,
+        "ref_words": 23,
+        "hyp_words": 23
+      },
+      "mt_ms": [
+        533.1,
+        527.1,
+        553.6
+      ],
+      "mt_median_ms": 533.1,
+      "asr_mt_seq_ms": [
+        912.5,
+        877.5,
+        901.6
+      ],
+      "asr_mt_seq_median_ms": 901.6,
+      "roundtrip_wer_cer": {
+        "wer": 0.3043,
+        "cer": 0.3143,
+        "ref_words": 23,
+        "hyp_words": 23
+      }
+    },
+    {
+      "id": "ru_m2_pauses",
+      "bucket": "medium",
+      "variant": "pauses",
+      "audio_s": 3.45,
+      "asr_ms": [
+        216.8,
+        216.1,
+        209.7
+      ],
+      "asr_median_ms": 216.1,
+      "asr_lang": "ru",
+      "asr_lang_prob": 1,
+      "wer_cer": {
+        "wer": 0.0,
+        "cer": 0.0,
+        "ref_words": 6,
+        "hyp_words": 6
+      },
+      "mt_ms": [
+        124.9,
+        119.3,
+        120.9
+      ],
+      "mt_median_ms": 120.9,
+      "asr_mt_seq_ms": [
+        351.4,
+        368.4,
+        360.7
+      ],
+      "asr_mt_seq_median_ms": 360.7,
+      "roundtrip_wer_cer": {
+        "wer": 0.3333,
+        "cer": 0.3462,
+        "ref_words": 6,
+        "hyp_words": 6
+      }
+    },
+    {
+      "id": "ru_m2_noise10db",
+      "bucket": "medium",
+      "variant": "noise10db",
+      "audio_s": 3.0,
+      "asr_ms": [
+        235.1,
+        215.9,
+        204.4
+      ],
+      "asr_median_ms": 215.9,
+      "asr_lang": "ru",
+      "asr_lang_prob": 1,
+      "wer_cer": {
+        "wer": 0.0,
+        "cer": 0.0,
+        "ref_words": 6,
+        "hyp_words": 6
+      },
+      "mt_ms": [
+        126.6,
+        127.9,
+        119.9
+      ],
+      "mt_median_ms": 126.6,
+      "asr_mt_seq_ms": [
+        330.9,
+        334.6,
+        351.2
+      ],
+      "asr_mt_seq_median_ms": 334.6,
+      "roundtrip_wer_cer": {
+        "wer": 0.3333,
+        "cer": 0.3462,
+        "ref_words": 6,
+        "hyp_words": 6
+      }
+    }
+  ]
+}

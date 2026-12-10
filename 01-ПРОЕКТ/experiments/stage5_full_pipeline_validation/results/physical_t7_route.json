@@ -1,0 +1,624 @@
+{
+  "threshold": 0.8,
+  "repeats": 5,
+  "mic_device": {
+    "index": 1,
+    "name": "Микрофон (2- fifine Microphone)"
+  },
+  "devices": [],
+  "positive_control": {
+    "device": {
+      "index": 7,
+      "name": "CABLE Input (VB-Audio Virtual C",
+      "hostapi": "MME",
+      "max_out": 16,
+      "max_in": 0,
+      "default_samplerate": 44100.0
+    },
+    "runs": [
+      {
+        "corr": 1.0,
+        "lag_ms": 329.4,
+        "mic_rms": 0.267965,
+        "accepted": true
+      },
+      {
+        "corr": 1.0,
+        "lag_ms": 330.8,
+        "mic_rms": 0.267965,
+        "accepted": true
+      }
+    ],
+    "accepted": true
+  },
+  "routes": [
+    {
+      "device": {
+        "index": 4,
+        "name": "Переназначение звуковых устр. - Output",
+        "hostapi": "MME",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "corr": -0.0052,
+          "lag_ms": 312.7,
+          "mic_rms": 0.000428,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": -0.0052,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 5,
+        "name": "Наушники (Razer Nari Ultimate -",
+        "hostapi": "MME",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "corr": 0.0065,
+          "lag_ms": 788.3,
+          "mic_rms": 0.000431,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0065,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 6,
+        "name": "Динамики (2- fifine Microphone)",
+        "hostapi": "MME",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "corr": 0.0054,
+          "lag_ms": 341.4,
+          "mic_rms": 0.000451,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0054,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 8,
+        "name": "LG ULTRAGEAR (NVIDIA High Defin",
+        "hostapi": "MME",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "corr": 0.0043,
+          "lag_ms": 319.3,
+          "mic_rms": 0.000435,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0043,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 10,
+        "name": "Realtek Digital Output (Realtek",
+        "hostapi": "MME",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "corr": 0.0054,
+          "lag_ms": 436.2,
+          "mic_rms": 0.000457,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0054,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 11,
+        "name": "Наушники гарнитуры (Razer Nari ",
+        "hostapi": "MME",
+        "max_out": 1,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "corr": -0.005,
+          "lag_ms": 594.7,
+          "mic_rms": 0.000348,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": -0.005,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 12,
+        "name": "Динамики (Яндекс Станция Макс)",
+        "hostapi": "MME",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "corr": 0.404,
+          "lag_ms": 631.5,
+          "mic_rms": 0.000626,
+          "accepted": false
+        },
+        {
+          "corr": 0.409,
+          "lag_ms": 607.1,
+          "mic_rms": 0.000618,
+          "accepted": false
+        },
+        {
+          "corr": 0.3913,
+          "lag_ms": 607.6,
+          "mic_rms": 0.000657,
+          "accepted": false
+        },
+        {
+          "corr": 0.3914,
+          "lag_ms": 634.0,
+          "mic_rms": 0.000665,
+          "accepted": false
+        },
+        {
+          "corr": 0.3913,
+          "lag_ms": 609.7,
+          "mic_rms": 0.000665,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.409,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 17,
+        "name": "Первичный звуковой драйвер",
+        "hostapi": "Windows DirectSound",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "corr": 0.0043,
+          "lag_ms": 394.2,
+          "mic_rms": 0.000396,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0043,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 18,
+        "name": "Наушники (Razer Nari Ultimate - Game)",
+        "hostapi": "Windows DirectSound",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "corr": -0.0054,
+          "lag_ms": 274.6,
+          "mic_rms": 0.000404,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": -0.0054,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 19,
+        "name": "Динамики (2- fifine Microphone)",
+        "hostapi": "Windows DirectSound",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "corr": -0.0042,
+          "lag_ms": 566.1,
+          "mic_rms": 0.000423,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": -0.0042,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 21,
+        "name": "LG ULTRAGEAR (NVIDIA High Definition Audio)",
+        "hostapi": "Windows DirectSound",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "corr": 0.0048,
+          "lag_ms": 777.5,
+          "mic_rms": 0.000396,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0048,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 23,
+        "name": "Realtek Digital Output (Realtek USB Audio)",
+        "hostapi": "Windows DirectSound",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "corr": 0.0045,
+          "lag_ms": 174.7,
+          "mic_rms": 0.000425,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0045,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 24,
+        "name": "Наушники гарнитуры (Razer Nari Ultimate - Chat)",
+        "hostapi": "Windows DirectSound",
+        "max_out": 1,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "corr": 0.0106,
+          "lag_ms": 166.6,
+          "mic_rms": 0.000407,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0106,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 25,
+        "name": "Динамики (Яндекс Станция Макс)",
+        "hostapi": "Windows DirectSound",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "corr": 0.0048,
+          "lag_ms": 381.2,
+          "mic_rms": 0.000465,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0048,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 26,
+        "name": "Динамики (2- fifine Microphone)",
+        "hostapi": "Windows WASAPI",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 48000.0
+      },
+      "runs": [
+        {
+          "corr": 0.0045,
+          "lag_ms": 157.6,
+          "mic_rms": 0.000434,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0045,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 28,
+        "name": "Наушники (Razer Nari Ultimate - Game)",
+        "hostapi": "Windows WASAPI",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 48000.0
+      },
+      "runs": [
+        {
+          "corr": 0.0063,
+          "lag_ms": 0.0,
+          "mic_rms": 0.000473,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0063,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 29,
+        "name": "LG ULTRAGEAR (NVIDIA High Definition Audio)",
+        "hostapi": "Windows WASAPI",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 48000.0
+      },
+      "runs": [
+        {
+          "corr": 0.0047,
+          "lag_ms": 154.2,
+          "mic_rms": 0.000469,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0047,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 31,
+        "name": "Realtek Digital Output (Realtek USB Audio)",
+        "hostapi": "Windows WASAPI",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 48000.0
+      },
+      "runs": [
+        {
+          "corr": 0.0071,
+          "lag_ms": 114.1,
+          "mic_rms": 0.0004,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0071,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 32,
+        "name": "Наушники гарнитуры (Razer Nari Ultimate - Chat)",
+        "hostapi": "Windows WASAPI",
+        "max_out": 1,
+        "max_in": 0,
+        "default_samplerate": 48000.0
+      },
+      "runs": [
+        {
+          "corr": 0.0061,
+          "lag_ms": 397.2,
+          "mic_rms": 0.000447,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0061,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 33,
+        "name": "Динамики (Яндекс Станция Макс)",
+        "hostapi": "Windows WASAPI",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 48000.0
+      },
+      "runs": [
+        {
+          "corr": -0.0053,
+          "lag_ms": 756.3,
+          "mic_rms": 0.000402,
+          "accepted": false
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": -0.0053,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 40,
+        "name": "Output (NVIDIA High Definition Audio)",
+        "hostapi": "Windows WDM-KS",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "error": "PortAudioError: Error opening OutputStream: Unanticipated host error [PaErrorCode -9999]: 'Blocking API not supported yet' [Windows WDM-KS error -9999]"
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 44,
+        "name": "Наушники (Realtek USB Audio)",
+        "hostapi": "Windows WDM-KS",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "error": "PortAudioError: Error opening OutputStream: Unanticipated host error [PaErrorCode -9999]: 'Blocking API not supported yet' [Windows WDM-KS error -9999]"
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 45,
+        "name": "Динамики (Realtek USB Audio)",
+        "hostapi": "Windows WDM-KS",
+        "max_out": 8,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "error": "PortAudioError: Error opening OutputStream: Unanticipated host error [PaErrorCode -9999]: 'Blocking API not supported yet' [Windows WDM-KS error -9999]"
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 46,
+        "name": "Интерфейс SPDIF (Realtek USB Audio)",
+        "hostapi": "Windows WDM-KS",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "error": "PortAudioError: Error opening OutputStream: Unanticipated host error [PaErrorCode -9999]: 'Blocking API not supported yet' [Windows WDM-KS error -9999]"
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 47,
+        "name": "Динамики (fifine Microphone)",
+        "hostapi": "Windows WDM-KS",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "error": "PortAudioError: Error opening OutputStream: Unanticipated host error [PaErrorCode -9999]: 'Blocking API not supported yet' [Windows WDM-KS error -9999]"
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 50,
+        "name": "Наушники гарнитуры (Razer Nari Ultimate - Chat)",
+        "hostapi": "Windows WDM-KS",
+        "max_out": 1,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "error": "PortAudioError: Error opening OutputStream: Unanticipated host error [PaErrorCode -9999]: 'Blocking API not supported yet' [Windows WDM-KS error -9999]"
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 51,
+        "name": "Динамики ()",
+        "hostapi": "Windows WDM-KS",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 48000.0
+      },
+      "runs": [
+        {
+          "error": "PortAudioError: Error opening OutputStream: Unanticipated host error [PaErrorCode -9999]: 'Blocking API not supported yet' [Windows WDM-KS error -9999]"
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0,
+      "route_accepted": false
+    },
+    {
+      "device": {
+        "index": 52,
+        "name": "Наушники (Razer Nari Ultimate - Game)",
+        "hostapi": "Windows WDM-KS",
+        "max_out": 2,
+        "max_in": 0,
+        "default_samplerate": 44100.0
+      },
+      "runs": [
+        {
+          "error": "PortAudioError: Error opening OutputStream: Unanticipated host error [PaErrorCode -9999]: 'Blocking API not supported yet' [Windows WDM-KS error -9999]"
+        }
+      ],
+      "accepted_runs": 0,
+      "best_corr": 0.0,
+      "route_accepted": false
+    }
+  ]
+}

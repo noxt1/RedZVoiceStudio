@@ -19,6 +19,7 @@ import os
 import queue
 import threading
 import time
+import weakref
 
 import numpy as np
 from PySide6.QtCore import QObject, Signal, Slot, Property, QTimer
@@ -298,6 +299,10 @@ class LiveEngine(QObject):
         self._incoming_stream = None
         self._incoming_playing = False
         self._incoming_lock = threading.Lock()
+        # Drain-поток входящего воспроизведения: weakref + событие остановки,
+        # чтобы поток не продлевал жизнь QObject (R-03).
+        self._incoming_drain_thread = None
+        self._incoming_drain_stop = None
         # Фактическая частота и устройство открытого входящего выхода.
         # Источник PCM всегда lc.SR_TTS; если устройство не умеет 24 кГц,
         # поток открывается на поддерживаемой частоте, а очередь
@@ -1212,11 +1217,41 @@ class LiveEngine(QObject):
         self.stop()
         self._stop_capture()
         self._watchdog.stop()
-        # Воркер сегментов ждёт вечно на очереди: разбудить и попросить выйти.
+        self._stop_incoming_drain()
+        self._stop_segment_worker()
+
+    def _stop_incoming_drain(self) -> None:
+        """Остановить drain-поток входящего воспроизведения и дождаться его."""
+        stop = self._incoming_drain_stop
+        if stop is not None:
+            stop.set()
+        thread = self._incoming_drain_thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=5.0)
+        if thread is None or not thread.is_alive():
+            self._incoming_drain_thread = None
+            self._incoming_drain_stop = None
+
+    def _stop_segment_worker(self) -> None:
+        """Детерминированно завершить воркер ``auraloom-segment``.
+
+        Sentinel в очередь + join: фоновый поток не должен переживать
+        владеющий им объект. Идемпотентно; воркер не join'ит сам себя.
+        """
+        worker = self._seg_worker
+        if worker is None:
+            return
         try:
             self._seg_queue.put_nowait(None)
-        except Exception:
-            pass
+        except queue.Full:
+            try:
+                self._seg_queue.put(None, timeout=2.0)
+            except queue.Full:
+                pass
+        if worker is not threading.current_thread():
+            worker.join(timeout=5.0)
+        if not worker.is_alive():
+            self._seg_worker = None
 
     # ==================================================================
     # ЯЗЫК / ЖИВОСТЬ
@@ -1826,29 +1861,43 @@ class LiveEngine(QObject):
         with self._seg_thread_lock:
             if self._seg_worker is not None and self._seg_worker.is_alive():
                 return
+            # Воркер держит только weakref на движок: QObject не должен жить
+            # дольше владельца из-за фонового потока (R-03).
             self._seg_worker = threading.Thread(
-                target=self._segment_worker, name="auraloom-segment",
-                daemon=True)
+                target=LiveEngine._segment_worker_loop,
+                args=(weakref.ref(self), self._seg_queue),
+                name="auraloom-segment", daemon=True)
             self._seg_worker.start()
 
-    def _segment_worker(self) -> None:
+    @staticmethod
+    def _segment_worker_loop(ref, seg_queue) -> None:
         while True:
-            item = self._seg_queue.get()
+            if ref() is None:
+                return
+            try:
+                item = seg_queue.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            engine = None
             try:
                 if item is None:
                     return
+                engine = ref()
+                if engine is None:
+                    continue
                 kind = item[0]
                 if kind == "mic":
-                    self._process_segment(*item[1:])
+                    engine._process_segment(*item[1:])
                 elif kind == "peer":
-                    self._process_peer_segment(*item[1:])
+                    engine._process_peer_segment(*item[1:])
                 elif kind == "peer_partial":
-                    self._process_peer_partial(*item[1:])
+                    engine._process_peer_partial(*item[1:])
             except Exception:  # noqa: BLE001
                 # Воркер не должен умирать: иначе очередь застрянет навсегда.
                 pass
             finally:
-                self._seg_queue.task_done()
+                engine = None
+                seg_queue.task_done()
 
     def _process_segment(self, buf: list, cap_sr: int, op_id: str,
                          capture: dict, strong: int) -> None:
@@ -3250,7 +3299,7 @@ class LiveEngine(QObject):
             self._log_play(
                 f"входящий выход: {rate} Гц"
                 + ("" if out is None else f", устройство {out}"))
-            threading.Thread(target=self._drain_incoming, daemon=True).start()
+            self._start_incoming_drain()
             return
         self._incoming_retry_at = time.monotonic() + INCOMING_RETRY_SEC
         note = ("входящий выход не открылся: "
@@ -3344,20 +3393,45 @@ class LiveEngine(QObject):
                 pass
         outdata[:, 0] = out
 
-    def _drain_incoming(self) -> None:
+    def _start_incoming_drain(self) -> None:
+        """Запустить единственный drain-поток входящего воспроизведения.
+
+        Поток держит weakref на движок и событие остановки: он не продлевает
+        жизнь QObject и завершается по shutdown (R-03).
+        """
+        with self._incoming_lock:
+            thread = self._incoming_drain_thread
+            if thread is not None and thread.is_alive():
+                return
+            stop = threading.Event()
+            self._incoming_drain_stop = stop
+            self._incoming_drain_thread = threading.Thread(
+                target=LiveEngine._drain_incoming_loop,
+                args=(weakref.ref(self), stop),
+                name="auraloom-incoming-drain", daemon=True)
+            self._incoming_drain_thread.start()
+
+    @staticmethod
+    def _drain_incoming_loop(ref, stop_event) -> None:
         idle = 0.0
-        while True:
-            time.sleep(0.2)
-            with self._incoming_lock:
-                if self._incoming_q:
-                    idle = 0.0
-                    continue
-                idle += 0.2
-                if idle < INCOMING_IDLE_CLOSE_SEC:
-                    continue
-                stream = self._incoming_stream
-                self._incoming_stream = None
-                self._incoming_playing = False
+        while not stop_event.wait(0.2):
+            engine = ref()
+            if engine is None:
+                return
+            stream = None
+            try:
+                with engine._incoming_lock:
+                    if engine._incoming_q:
+                        idle = 0.0
+                        continue
+                    idle += 0.2
+                    if idle < INCOMING_IDLE_CLOSE_SEC:
+                        continue
+                    stream = engine._incoming_stream
+                    engine._incoming_stream = None
+                    engine._incoming_playing = False
+            finally:
+                engine = None
             if stream is not None:
                 try:
                     stream.stop()

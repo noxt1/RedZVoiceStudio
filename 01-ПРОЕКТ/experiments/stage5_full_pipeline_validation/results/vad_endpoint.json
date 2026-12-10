@@ -1,0 +1,212 @@
+{
+  "harness": "stage5_vad.py",
+  "product_constants": {
+    "block_sec": 0.05,
+    "silence_end_s": 0.6,
+    "sample_rate": 44100
+  },
+  "note": "T1 = first block where the product VAD sets _cont_has_speech; T2 = first product endpoint flush at/after the end of the trimmed speech, in the audio timeline. Early flushes = the product ended the phrase during an internal pause.",
+  "rows": [
+    {
+      "id": "ru_s1",
+      "bucket": "short",
+      "variant": "clean",
+      "trial": 0,
+      "T1_ms_from_stream_start": 350.0,
+      "T2_endpoint_ms_after_speech_end": 770.0,
+      "flush_count": 1,
+      "flush_positions_s": [
+        1.85
+      ],
+      "early_flush_before_speech_end": 0,
+      "accepted_segments": 0,
+      "speech_s": 1.08
+    },
+    {
+      "id": "ru_s1",
+      "bucket": "short",
+      "variant": "clean",
+      "trial": 1,
+      "T1_ms_from_stream_start": 350.0,
+      "T2_endpoint_ms_after_speech_end": 770.0,
+      "flush_count": 1,
+      "flush_positions_s": [
+        1.85
+      ],
+      "early_flush_before_speech_end": 0,
+      "accepted_segments": 1,
+      "speech_s": 1.08
+    },
+    {
+      "id": "ru_s1",
+      "bucket": "short",
+      "variant": "clean",
+      "trial": 2,
+      "T1_ms_from_stream_start": 350.0,
+      "T2_endpoint_ms_after_speech_end": 770.0,
+      "flush_count": 1,
+      "flush_positions_s": [
+        1.85
+      ],
+      "early_flush_before_speech_end": 0,
+      "accepted_segments": 1,
+      "speech_s": 1.08
+    },
+    {
+      "id": "ru_m2",
+      "bucket": "medium",
+      "variant": "clean",
+      "trial": 0,
+      "T1_ms_from_stream_start": 200.0,
+      "T2_endpoint_ms_after_speech_end": 650.0,
+      "flush_count": 1,
+      "flush_positions_s": [
+        2.85
+      ],
+      "early_flush_before_speech_end": 0,
+      "accepted_segments": 1,
+      "speech_s": 2.2
+    },
+    {
+      "id": "ru_m2",
+      "bucket": "medium",
+      "variant": "clean",
+      "trial": 1,
+      "T1_ms_from_stream_start": 200.0,
+      "T2_endpoint_ms_after_speech_end": 650.0,
+      "flush_count": 1,
+      "flush_positions_s": [
+        2.85
+      ],
+      "early_flush_before_speech_end": 0,
+      "accepted_segments": 1,
+      "speech_s": 2.2
+    },
+    {
+      "id": "ru_m2",
+      "bucket": "medium",
+      "variant": "clean",
+      "trial": 2,
+      "T1_ms_from_stream_start": 200.0,
+      "T2_endpoint_ms_after_speech_end": 650.0,
+      "flush_count": 1,
+      "flush_positions_s": [
+        2.85
+      ],
+      "early_flush_before_speech_end": 0,
+      "accepted_segments": 1,
+      "speech_s": 2.2
+    },
+    {
+      "id": "ru_l1",
+      "bucket": "long",
+      "variant": "clean",
+      "trial": 0,
+      "T1_ms_from_stream_start": 100.0,
+      "T2_endpoint_ms_after_speech_end": 690.0,
+      "flush_count": 1,
+      "flush_positions_s": [
+        7.35
+      ],
+      "early_flush_before_speech_end": 0,
+      "accepted_segments": 1,
+      "speech_s": 6.66
+    },
+    {
+      "id": "ru_l1",
+      "bucket": "long",
+      "variant": "clean",
+      "trial": 1,
+      "T1_ms_from_stream_start": 100.0,
+      "T2_endpoint_ms_after_speech_end": 690.0,
+      "flush_count": 1,
+      "flush_positions_s": [
+        7.35
+      ],
+      "early_flush_before_speech_end": 0,
+      "accepted_segments": 1,
+      "speech_s": 6.66
+    },
+    {
+      "id": "ru_l1",
+      "bucket": "long",
+      "variant": "clean",
+      "trial": 2,
+      "T1_ms_from_stream_start": 100.0,
+      "T2_endpoint_ms_after_speech_end": 690.0,
+      "flush_count": 1,
+      "flush_positions_s": [
+        7.35
+      ],
+      "early_flush_before_speech_end": 0,
+      "accepted_segments": 1,
+      "speech_s": 6.66
+    },
+    {
+      "id": "ru_m2",
+      "bucket": "medium",
+      "variant": "noise10db",
+      "trial": 0,
+      "T1_ms_from_stream_start": 450.0,
+      "T2_endpoint_ms_after_speech_end": 600.0,
+      "flush_count": 1,
+      "flush_positions_s": [
+        2.8
+      ],
+      "early_flush_before_speech_end": 0,
+      "accepted_segments": 0,
+      "speech_s": 2.2
+    },
+    {
+      "id": "ru_m2",
+      "bucket": "medium",
+      "variant": "noise10db",
+      "trial": 1,
+      "T1_ms_from_stream_start": 450.0,
+      "T2_endpoint_ms_after_speech_end": 600.0,
+      "flush_count": 1,
+      "flush_positions_s": [
+        2.8
+      ],
+      "early_flush_before_speech_end": 0,
+      "accepted_segments": 1,
+      "speech_s": 2.2
+    },
+    {
+      "id": "ru_m2",
+      "bucket": "medium",
+      "variant": "noise10db",
+      "trial": 2,
+      "T1_ms_from_stream_start": 450.0,
+      "T2_endpoint_ms_after_speech_end": 600.0,
+      "flush_count": 1,
+      "flush_positions_s": [
+        2.8
+      ],
+      "early_flush_before_speech_end": 0,
+      "accepted_segments": 0,
+      "speech_s": 2.2
+    }
+  ],
+  "summary": {
+    "T1_ms": {
+      "n": 12,
+      "p50": 275.0,
+      "min": 100.0,
+      "max": 450.0
+    },
+    "T2_endpoint_ms_after_speech_end": {
+      "n": 12,
+      "p50": 670.0,
+      "min": 600.0,
+      "max": 770.0
+    },
+    "runs_with_endpoint": 12,
+    "runs_with_early_flush": 0,
+    "runs": 12
+  },
+  "environment": {
+    "python": "3.14.7",
+    "platform": "win32"
+  }
+}

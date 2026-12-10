@@ -1,0 +1,183 @@
+{
+  "root": "B:\\Auraloom-Stage5-Runtime-2026-12-11",
+  "artifacts": {
+    "audio\\stage5_ru_m2_noise10db.wav": {
+      "size": 96044,
+      "sha256": "298c2f08c75eef3b2d9b55e5f6497c1378550a0b64f0a08cbd736493ff134190"
+    },
+    "audio\\stage5_ru_m2_pauses.wav": {
+      "size": 110444,
+      "sha256": "1599d5541c1282f86f007e828668dfa296421cf36ce3e16d1564ec39d0eaa438"
+    },
+    "logs\\bisect_37.log": {
+      "size": 68978,
+      "sha256": "0811004a1246d7a080e46351e1bf6cb03d4c0db2fb98f2dcf52882408dcd367a"
+    },
+    "logs\\bisect_46.log": {
+      "size": 76852,
+      "sha256": "2818266e307b06dc06fd7e6ddc9d35420325c0574d24bd2d966267e268d3d405"
+    },
+    "logs\\bisect_51.log": {
+      "size": 86830,
+      "sha256": "1f104a68b502bd35ded8ef95d8b2dade6e65479b79e7656d6afb9fa5ba9b5427"
+    },
+    "logs\\bisect_52.log": {
+      "size": 86864,
+      "sha256": "02f5cad4eace16b81488d582f5cc82a015097d0ade076746bfe74518e0239462"
+    },
+    "logs\\bisect_53.log": {
+      "size": 169554,
+      "sha256": "7b557e0af81965b02102dab240708fe3f494f875564cf42bf6e96f8f3953f2d1"
+    },
+    "logs\\bisect_53_keepapp.log": {
+      "size": 94120,
+      "sha256": "2e95bf51a6b8aa97eac0ce162c94ed4cbf9deef38eca92d8c2a6279adfcfb64c"
+    },
+    "logs\\bisect_53_mallocdebug.log": {
+      "size": 94120,
+      "sha256": "a680a3e907f9666ae9e939ced3bb89a6d144b9408aabfdb5372080fc46387468"
+    },
+    "logs\\bisect_53_postfix.log": {
+      "size": 94120,
+      "sha256": "f0b0199df613f7f671e2532be4818266dc7477845c379e1069d731e18547a06f"
+    },
+    "logs\\bisect_56.log": {
+      "size": 90270,
+      "sha256": "0a50cc29705e30961edab0e9db3d3ec6b6017d5328a0b137ba29955e0ec0a57d"
+    },
+    "logs\\full_suite_attempt1.log": {
+      "size": 259086,
+      "sha256": "abf2a4d1d770ae04284e262bf2ea463c7f756a9a49d002dcd495b86e04221cc6"
+    },
+    "logs\\full_suite_attempt2.log": {
+      "size": 180380,
+      "sha256": "f0adcafbeef887c62ba3d62c66ccab47e0593d4e3d575c9afbfdc2525538af5f"
+    },
+    "logs\\full_suite_postfix1.log": {
+      "size": 163656,
+      "sha256": "7ac242482696759d078e79df3f024556307e36391ef0565eaf5f4aa8c705ea48"
+    },
+    "logs\\full_suite_postfix3.log": {
+      "size": 259168,
+      "sha256": "6cbc9a3885007602d41dbb84c612827dcea0a796832ec3aa8d82783809c8972d"
+    },
+    "logs\\full_suite_postfix4.log": {
+      "size": 163656,
+      "sha256": "82119221c887a20efe2488da8a3914203220f8d531e103c5c99d015be04dd031"
+    },
+    "logs\\memory_stability.log": {
+      "size": 3712,
+      "sha256": "cfdc87db82ea74e539eb11990a24f23bc8839abe6f63737196bcb825979a210a"
+    },
+    "logs\\pair_streamlock_peer.log": {
+      "size": 12744,
+      "sha256": "324034d96960053949c8204546c5bd01a71e07f8810f46aa714089241597fc81"
+    },
+    "logs\\playback_preroll.log": {
+      "size": 7416,
+      "sha256": "c387f08c48fbe672ac80fc9f4f66d156270708f391e55573b6d2df1f1c0c9e17"
+    },
+    "logs\\playback_preroll2.log": {
+      "size": 10436,
+      "sha256": "2b60d1ee5154fb2921eace9d75cae45c46372f549315b5e4e51588f31a1ae493"
+    },
+    "logs\\playback_preroll3.log": {
+      "size": 12450,
+      "sha256": "10924126024e71862014d4e6f27df2ccad4e803767abe1a1b59bd4e96129786b"
+    },
+    "logs\\r03_stress_no_shutdown.log": {
+      "size": 1038,
+      "sha256": "cf427334b4a8becceeb0ae9ee7fe8a32c1eff763653242ad99923ea09397c8b6"
+    },
+    "logs\\r03_stress_postfix.log": {
+      "size": 1038,
+      "sha256": "cf427334b4a8becceeb0ae9ee7fe8a32c1eff763653242ad99923ea09397c8b6"
+    },
+    "logs\\r03_stress_shutdown.log": {
+      "size": 598,
+      "sha256": "b1c9154ed65540399ba7160b7e5d3e9ec9b6917685c5ad08d5d5c97c04606c69"
+    },
+    "logs\\t7_route.log": {
+      "size": 11396,
+      "sha256": "64b7bb46711e3402f5a18eca39b768cd8f9fc3670983592466ffca2c8ad35b06"
+    },
+    "raw\\asr_mt_e2e.json": {
+      "size": 18351,
+      "sha256": "7d239884fdc276b9903d34f5364fa8cad4d078f8a782118d6ac88a6b426cedae"
+    },
+    "raw\\latency_budget.json": {
+      "size": 2190,
+      "sha256": "8d2ab8eb8204329333edb13eb4ddb5dd4f99c9c0c76bd524643262d2866151ce"
+    },
+    "raw\\memory_stability.json": {
+      "size": 8001,
+      "sha256": "b71262fd588f4e86005b290e11ab401d85a51db5b9d6df19545644bb88418f99"
+    },
+    "raw\\model_inventory.json": {
+      "size": 20243,
+      "sha256": "635ba7bbd3d0edcdbf702b609998f3b0a35677e85ed56749a82f51e6293ec8b6"
+    },
+    "raw\\model_inventory_summary.txt": {
+      "size": 840,
+      "sha256": "a76ec0a433a36848ffad3d336abf2158abc99d8815c0c17f402b1cbf85677aee"
+    },
+    "raw\\physical_t7_route.json": {
+      "size": 15776,
+      "sha256": "292c174a6295a76054b9e5a09f61a8bc5a4be29c9dbe0e0d5b72308a28dba891"
+    },
+    "raw\\playback_preroll.json": {
+      "size": 12211,
+      "sha256": "07c8419f91b7fa1484fc7d868dd385e587f94940cfe5e452d893d7700aa1313e"
+    },
+    "raw\\r03_stress.json": {
+      "size": 810,
+      "sha256": "e9d0578e1fcbea39fcb832c5ff5144efaf0124e6e4638bbb38ff3ba157441431"
+    },
+    "raw\\r03_stress_postfix.json": {
+      "size": 831,
+      "sha256": "f4208b76ae4260d074793cc126a01fdd3f6e602f0560e95e58b0426792048ba8"
+    },
+    "raw\\test_module_order.txt": {
+      "size": 2751,
+      "sha256": "cc8aefd9226c96b58d7013827bf4e28fb69a9fb7be36594007644c2c1641ce85"
+    },
+    "raw\\vad_endpoint.json": {
+      "size": 5331,
+      "sha256": "f86b72439a0490c7bfab4d94f703230edd832777222935cf07a6678e336d45b8"
+    }
+  },
+  "published": {
+    "model_inventory_summary.txt": {
+      "repo_file": "results\\model_inventory_summary.txt",
+      "raw_sha256": "a76ec0a433a36848ffad3d336abf2158abc99d8815c0c17f402b1cbf85677aee"
+    },
+    "vad_endpoint.json": {
+      "repo_file": "results\\vad_endpoint.json",
+      "raw_sha256": "f86b72439a0490c7bfab4d94f703230edd832777222935cf07a6678e336d45b8"
+    },
+    "asr_mt_e2e.json": {
+      "repo_file": "results\\asr_mt_e2e.json",
+      "raw_sha256": "7d239884fdc276b9903d34f5364fa8cad4d078f8a782118d6ac88a6b426cedae"
+    },
+    "playback_preroll.json": {
+      "repo_file": "results\\playback_preroll.json",
+      "raw_sha256": "07c8419f91b7fa1484fc7d868dd385e587f94940cfe5e452d893d7700aa1313e"
+    },
+    "latency_budget.json": {
+      "repo_file": "results\\latency_budget.json",
+      "raw_sha256": "8d2ab8eb8204329333edb13eb4ddb5dd4f99c9c0c76bd524643262d2866151ce"
+    },
+    "memory_stability.json": {
+      "repo_file": "results\\memory_stability.json",
+      "raw_sha256": "b71262fd588f4e86005b290e11ab401d85a51db5b9d6df19545644bb88418f99"
+    },
+    "physical_t7_route.json": {
+      "repo_file": "results\\physical_t7_route.json",
+      "raw_sha256": "292c174a6295a76054b9e5a09f61a8bc5a4be29c9dbe0e0d5b72308a28dba891"
+    },
+    "r03_stress_postfix.json": {
+      "repo_file": "results\\r03_stress_postfix.json",
+      "raw_sha256": "f4208b76ae4260d074793cc126a01fdd3f6e602f0560e95e58b0426792048ba8"
+    }
+  }
+}

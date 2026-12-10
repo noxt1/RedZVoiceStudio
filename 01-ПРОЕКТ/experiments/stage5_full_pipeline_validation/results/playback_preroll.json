@@ -1,0 +1,517 @@
+{
+  "harness": "stage5_playback.py",
+  "device": 7,
+  "device_name": "CABLE Input (VB-Audio Virtual C",
+  "threshold_note": "pre-roll gates the start of device playback; underruns counted by the real callback ledger",
+  "abr": {
+    "0": {
+      "requests": 3,
+      "underruns_total": 65,
+      "underruns_per_request": [
+        23,
+        21,
+        21
+      ],
+      "incomplete_requests": 0,
+      "pushed_frames": 285180,
+      "consumed_frames": 285180,
+      "preroll_delay_ms": {
+        "n": 3,
+        "p50": 24.6,
+        "p90": 35.72,
+        "min": 18.2,
+        "max": 38.5,
+        "mean": 27.1,
+        "std": 8.47
+      },
+      "t6_first_take_ms": {
+        "n": 3,
+        "p50": 24.6,
+        "p90": 35.72,
+        "min": 18.2,
+        "max": 38.5,
+        "mean": 27.1,
+        "std": 8.47
+      },
+      "ttfa_ms": {
+        "n": 3,
+        "p50": 210.0,
+        "p90": 230.72,
+        "min": 207.6,
+        "max": 235.9,
+        "mean": 217.83,
+        "std": 12.81
+      },
+      "request_to_first_take_ms": {
+        "n": 3,
+        "p50": 248.5,
+        "p90": 258.1,
+        "min": 225.8,
+        "max": 260.5,
+        "mean": 244.93,
+        "std": 14.39
+      }
+    },
+    "100": {
+      "requests": 3,
+      "underruns_total": 5,
+      "underruns_per_request": [
+        1,
+        2,
+        2
+      ],
+      "incomplete_requests": 0,
+      "pushed_frames": 285180,
+      "consumed_frames": 285180,
+      "preroll_delay_ms": {
+        "n": 3,
+        "p50": 395.3,
+        "p90": 407.86,
+        "min": 384.5,
+        "max": 411.0,
+        "mean": 396.93,
+        "std": 10.88
+      },
+      "t6_first_take_ms": {
+        "n": 3,
+        "p50": 395.3,
+        "p90": 407.86,
+        "min": 384.5,
+        "max": 411.0,
+        "mean": 396.93,
+        "std": 10.88
+      },
+      "ttfa_ms": {
+        "n": 3,
+        "p50": 206.4,
+        "p90": 229.36,
+        "min": 200.1,
+        "max": 235.1,
+        "mean": 213.87,
+        "std": 15.23
+      },
+      "request_to_first_take_ms": {
+        "n": 3,
+        "p50": 611.1,
+        "p90": 626.46,
+        "min": 590.9,
+        "max": 630.3,
+        "mean": 610.77,
+        "std": 16.09
+      }
+    },
+    "150": {
+      "requests": 3,
+      "underruns_total": 9,
+      "underruns_per_request": [
+        4,
+        4,
+        1
+      ],
+      "incomplete_requests": 0,
+      "pushed_frames": 285180,
+      "consumed_frames": 285180,
+      "preroll_delay_ms": {
+        "n": 3,
+        "p50": 405.5,
+        "p90": 411.42,
+        "min": 379.5,
+        "max": 412.9,
+        "mean": 399.3,
+        "std": 14.32
+      },
+      "t6_first_take_ms": {
+        "n": 3,
+        "p50": 405.5,
+        "p90": 411.42,
+        "min": 379.5,
+        "max": 412.9,
+        "mean": 399.3,
+        "std": 14.32
+      },
+      "ttfa_ms": {
+        "n": 3,
+        "p50": 211.7,
+        "p90": 226.82,
+        "min": 197.5,
+        "max": 230.6,
+        "mean": 213.27,
+        "std": 13.56
+      },
+      "request_to_first_take_ms": {
+        "n": 3,
+        "p50": 610.4,
+        "p90": 630.96,
+        "min": 591.3,
+        "max": 636.1,
+        "mean": 612.6,
+        "std": 18.36
+      }
+    },
+    "250": {
+      "requests": 3,
+      "underruns_total": 0,
+      "underruns_per_request": [
+        0,
+        0,
+        0
+      ],
+      "incomplete_requests": 0,
+      "pushed_frames": 285180,
+      "consumed_frames": 285180,
+      "preroll_delay_ms": {
+        "n": 3,
+        "p50": 538.7,
+        "p90": 546.38,
+        "min": 535.8,
+        "max": 548.3,
+        "mean": 540.93,
+        "std": 5.34
+      },
+      "t6_first_take_ms": {
+        "n": 3,
+        "p50": 538.7,
+        "p90": 546.38,
+        "min": 535.8,
+        "max": 548.3,
+        "mean": 540.93,
+        "std": 5.34
+      },
+      "ttfa_ms": {
+        "n": 3,
+        "p50": 212.4,
+        "p90": 223.92,
+        "min": 204.9,
+        "max": 226.8,
+        "mean": 214.7,
+        "std": 9.09
+      },
+      "request_to_first_take_ms": {
+        "n": 3,
+        "p50": 760.7,
+        "p90": 764.54,
+        "min": 740.6,
+        "max": 765.5,
+        "mean": 755.6,
+        "std": 10.79
+      }
+    },
+    "500": {
+      "requests": 3,
+      "underruns_total": 0,
+      "underruns_per_request": [
+        0,
+        0,
+        0
+      ],
+      "incomplete_requests": 0,
+      "pushed_frames": 285180,
+      "consumed_frames": 285180,
+      "preroll_delay_ms": {
+        "n": 3,
+        "p50": 806.5,
+        "p90": 807.78,
+        "min": 799.0,
+        "max": 808.1,
+        "mean": 804.53,
+        "std": 3.97
+      },
+      "t6_first_take_ms": {
+        "n": 3,
+        "p50": 806.5,
+        "p90": 807.78,
+        "min": 799.0,
+        "max": 808.1,
+        "mean": 804.53,
+        "std": 3.97
+      },
+      "ttfa_ms": {
+        "n": 3,
+        "p50": 213.5,
+        "p90": 218.38,
+        "min": 192.4,
+        "max": 219.6,
+        "mean": 208.5,
+        "std": 11.65
+      },
+      "request_to_first_take_ms": {
+        "n": 3,
+        "p50": 1018.6,
+        "p90": 1019.72,
+        "min": 1000.5,
+        "max": 1020.0,
+        "mean": 1013.03,
+        "std": 8.88
+      }
+    }
+  },
+  "rows": [
+    {
+      "request_id": "pre0-0",
+      "preroll_ms": 0,
+      "chunks": 6,
+      "pushed_frames": 91140,
+      "consumed_frames": 91140,
+      "underruns": 23,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 18.2,
+      "t6_first_take_ms": 18.2,
+      "ttfa_ms": 207.6,
+      "request_to_first_take_ms": 225.8
+    },
+    {
+      "request_id": "pre0-1",
+      "preroll_ms": 0,
+      "chunks": 6,
+      "pushed_frames": 102900,
+      "consumed_frames": 102900,
+      "underruns": 21,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 38.5,
+      "t6_first_take_ms": 38.5,
+      "ttfa_ms": 210.0,
+      "request_to_first_take_ms": 248.5
+    },
+    {
+      "request_id": "pre0-2",
+      "preroll_ms": 0,
+      "chunks": 6,
+      "pushed_frames": 91140,
+      "consumed_frames": 91140,
+      "underruns": 21,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 24.6,
+      "t6_first_take_ms": 24.6,
+      "ttfa_ms": 235.9,
+      "request_to_first_take_ms": 260.5
+    },
+    {
+      "kind": "cancel",
+      "preroll_ms": 0,
+      "cancel_outcome": "RequestCancelled",
+      "old_pushed": 7350,
+      "old_consumed": 7350,
+      "old_underruns": 26,
+      "new_consumed": 7350,
+      "dropped_frames": 0
+    },
+    {
+      "request_id": "pre100-0",
+      "preroll_ms": 100,
+      "chunks": 6,
+      "pushed_frames": 91140,
+      "consumed_frames": 91140,
+      "underruns": 1,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 411.0,
+      "t6_first_take_ms": 411.0,
+      "ttfa_ms": 200.1,
+      "request_to_first_take_ms": 611.1
+    },
+    {
+      "request_id": "pre100-1",
+      "preroll_ms": 100,
+      "chunks": 6,
+      "pushed_frames": 102900,
+      "consumed_frames": 102900,
+      "underruns": 2,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 384.5,
+      "t6_first_take_ms": 384.5,
+      "ttfa_ms": 206.4,
+      "request_to_first_take_ms": 590.9
+    },
+    {
+      "request_id": "pre100-2",
+      "preroll_ms": 100,
+      "chunks": 6,
+      "pushed_frames": 91140,
+      "consumed_frames": 91140,
+      "underruns": 2,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 395.3,
+      "t6_first_take_ms": 395.3,
+      "ttfa_ms": 235.1,
+      "request_to_first_take_ms": 630.3
+    },
+    {
+      "kind": "cancel",
+      "preroll_ms": 100,
+      "cancel_outcome": "RequestCancelled",
+      "old_pushed": 7350,
+      "old_consumed": 7350,
+      "old_underruns": 26,
+      "new_consumed": 7350,
+      "dropped_frames": 0
+    },
+    {
+      "request_id": "pre150-0",
+      "preroll_ms": 150,
+      "chunks": 6,
+      "pushed_frames": 91140,
+      "consumed_frames": 91140,
+      "underruns": 4,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 412.9,
+      "t6_first_take_ms": 412.9,
+      "ttfa_ms": 197.5,
+      "request_to_first_take_ms": 610.4
+    },
+    {
+      "request_id": "pre150-1",
+      "preroll_ms": 150,
+      "chunks": 6,
+      "pushed_frames": 102900,
+      "consumed_frames": 102900,
+      "underruns": 4,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 379.5,
+      "t6_first_take_ms": 379.5,
+      "ttfa_ms": 211.7,
+      "request_to_first_take_ms": 591.3
+    },
+    {
+      "request_id": "pre150-2",
+      "preroll_ms": 150,
+      "chunks": 6,
+      "pushed_frames": 91140,
+      "consumed_frames": 91140,
+      "underruns": 1,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 405.5,
+      "t6_first_take_ms": 405.5,
+      "ttfa_ms": 230.6,
+      "request_to_first_take_ms": 636.1
+    },
+    {
+      "kind": "cancel",
+      "preroll_ms": 150,
+      "cancel_outcome": "RequestCancelled",
+      "old_pushed": 7350,
+      "old_consumed": 7350,
+      "old_underruns": 26,
+      "new_consumed": 7350,
+      "dropped_frames": 0
+    },
+    {
+      "request_id": "pre250-0",
+      "preroll_ms": 250,
+      "chunks": 6,
+      "pushed_frames": 91140,
+      "consumed_frames": 91140,
+      "underruns": 0,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 535.8,
+      "t6_first_take_ms": 535.8,
+      "ttfa_ms": 204.9,
+      "request_to_first_take_ms": 740.6
+    },
+    {
+      "request_id": "pre250-1",
+      "preroll_ms": 250,
+      "chunks": 6,
+      "pushed_frames": 102900,
+      "consumed_frames": 102900,
+      "underruns": 0,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 548.3,
+      "t6_first_take_ms": 548.3,
+      "ttfa_ms": 212.4,
+      "request_to_first_take_ms": 760.7
+    },
+    {
+      "request_id": "pre250-2",
+      "preroll_ms": 250,
+      "chunks": 6,
+      "pushed_frames": 91140,
+      "consumed_frames": 91140,
+      "underruns": 0,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 538.7,
+      "t6_first_take_ms": 538.7,
+      "ttfa_ms": 226.8,
+      "request_to_first_take_ms": 765.5
+    },
+    {
+      "kind": "cancel",
+      "preroll_ms": 250,
+      "cancel_outcome": "RequestCancelled",
+      "old_pushed": 7350,
+      "old_consumed": 7350,
+      "old_underruns": 28,
+      "new_consumed": 7350,
+      "dropped_frames": 0
+    },
+    {
+      "request_id": "pre500-0",
+      "preroll_ms": 500,
+      "chunks": 6,
+      "pushed_frames": 91140,
+      "consumed_frames": 91140,
+      "underruns": 0,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 808.1,
+      "t6_first_take_ms": 808.1,
+      "ttfa_ms": 192.4,
+      "request_to_first_take_ms": 1000.5
+    },
+    {
+      "request_id": "pre500-1",
+      "preroll_ms": 500,
+      "chunks": 6,
+      "pushed_frames": 102900,
+      "consumed_frames": 102900,
+      "underruns": 0,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 806.5,
+      "t6_first_take_ms": 806.5,
+      "ttfa_ms": 213.5,
+      "request_to_first_take_ms": 1020.0
+    },
+    {
+      "request_id": "pre500-2",
+      "preroll_ms": 500,
+      "chunks": 6,
+      "pushed_frames": 91140,
+      "consumed_frames": 91140,
+      "underruns": 0,
+      "drained": true,
+      "complete": true,
+      "preroll_delay_ms": 799.0,
+      "t6_first_take_ms": 799.0,
+      "ttfa_ms": 219.6,
+      "request_to_first_take_ms": 1018.6
+    },
+    {
+      "kind": "cancel",
+      "preroll_ms": 500,
+      "cancel_outcome": "RequestCancelled",
+      "old_pushed": 7350,
+      "old_consumed": 7350,
+      "old_underruns": 26,
+      "new_consumed": 7350,
+      "dropped_frames": 0
+    }
+  ],
+  "chunk_loss": {
+    "0": 0,
+    "100": 0,
+    "150": 0,
+    "250": 0,
+    "500": 0
+  }
+}

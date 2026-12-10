@@ -1,0 +1,59 @@
+{
+  "sources": {
+    "vad_endpoint": "B:\\Auraloom-Stage5-Runtime-2026-12-11\\raw\\vad_endpoint.json",
+    "asr_mt_e2e": "B:\\Auraloom-Stage5-Runtime-2026-12-11\\raw\\asr_mt_e2e.json",
+    "playback_preroll": "B:\\Auraloom-Stage5-Runtime-2026-12-11\\raw\\playback_preroll.json"
+  },
+  "preroll_used_for_tts": "250",
+  "rows": [
+    {
+      "bucket": "short",
+      "T1_speech_detect_ms": 275.0,
+      "T2_endpoint_after_speech_ms": 770.0,
+      "T3_asr_start_ms": 0.0,
+      "T4_asr_result_ms": 199.8,
+      "T5_mt_result_ms": 119.3,
+      "T5_to_T6_tts_ttfa_ms": 212.4,
+      "device_first_take_after_first_chunk_ms": 538.7,
+      "end_of_speech_to_T6_ms_DERIVED": 1301.5,
+      "end_of_speech_to_T7_ms": "UNVERIFIED",
+      "asr_mt_seq_measured_ms": 338.1
+    },
+    {
+      "bucket": "medium",
+      "T1_speech_detect_ms": 275.0,
+      "T2_endpoint_after_speech_ms": 650.0,
+      "T3_asr_start_ms": 0.0,
+      "T4_asr_result_ms": 216.1,
+      "T5_mt_result_ms": 130.1,
+      "T5_to_T6_tts_ttfa_ms": 212.4,
+      "device_first_take_after_first_chunk_ms": 538.7,
+      "end_of_speech_to_T6_ms_DERIVED": 1208.6,
+      "end_of_speech_to_T7_ms": "UNVERIFIED",
+      "asr_mt_seq_measured_ms": 360.7
+    },
+    {
+      "bucket": "long",
+      "T1_speech_detect_ms": 275.0,
+      "T2_endpoint_after_speech_ms": 690.0,
+      "T3_asr_start_ms": 0.0,
+      "T4_asr_result_ms": 303.3,
+      "T5_mt_result_ms": 375.4,
+      "T5_to_T6_tts_ttfa_ms": 212.4,
+      "device_first_take_after_first_chunk_ms": 538.7,
+      "end_of_speech_to_T6_ms_DERIVED": 1581.1,
+      "end_of_speech_to_T7_ms": "UNVERIFIED",
+      "asr_mt_seq_measured_ms": 673.2
+    }
+  ],
+  "targets": {
+    "T0_to_T6_research_300ms": "NOT MET (VAD endpoint alone exceeds it)",
+    "full_path_P90_500ms": "NOT MET and cannot be declared without T7",
+    "T7": "UNVERIFIED"
+  },
+  "notes": [
+    "T2 is measured in the audio timeline on the product VAD (SILENCE_END=0.6 s + 50 ms blocks).",
+    "ASR/MT are measured in the engine interpreter, TTS/device in the zonos interpreter: the sum is DERIVED, not one-process E2E.",
+    "T6 is device callback consumption, never T7."
+  ]
+}

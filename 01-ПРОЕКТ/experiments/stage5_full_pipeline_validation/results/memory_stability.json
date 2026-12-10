@@ -1,0 +1,294 @@
+{
+  "cycles": [
+    {
+      "cycle": 0,
+      "cold_load_ms": 2171.3,
+      "chunks": 7,
+      "before": {
+        "driver_used_mb": 2290,
+        "driver_total_mb": 16303,
+        "gpu_util": 37,
+        "temp_c": 51.9,
+        "torch_allocated_mb": 0.0,
+        "torch_reserved_mb": 0.0,
+        "torch_peak_allocated_mb": 0.0,
+        "torch_peak_reserved_mb": 0.0,
+        "rss_mb": 500.1,
+        "threads": 28
+      },
+      "after_load": {
+        "driver_used_mb": 6121,
+        "driver_total_mb": 16303,
+        "gpu_util": 45,
+        "temp_c": 51.9,
+        "torch_allocated_mb": 1690.3,
+        "torch_reserved_mb": 3538.0,
+        "torch_peak_allocated_mb": 3388.5,
+        "torch_peak_reserved_mb": 3538.0,
+        "rss_mb": 893.6,
+        "threads": 38
+      },
+      "peak": {
+        "torch_allocated_mb": 2308.7,
+        "torch_reserved_mb": 3616.0,
+        "torch_peak_allocated_mb": 2378.6,
+        "torch_peak_reserved_mb": 3616.0,
+        "driver_used_mb": 6237,
+        "driver_total_mb": 16303,
+        "gpu_util": 62,
+        "temp_c": 53.2
+      },
+      "after_unload": {
+        "driver_used_mb": 3109,
+        "driver_total_mb": 16303,
+        "gpu_util": 36,
+        "temp_c": 52.6,
+        "torch_allocated_mb": 63.1,
+        "torch_reserved_mb": 488.0,
+        "torch_peak_allocated_mb": 2378.6,
+        "torch_peak_reserved_mb": 3616.0,
+        "rss_mb": 9256.8,
+        "threads": 60
+      }
+    },
+    {
+      "cycle": 1,
+      "cold_load_ms": 1123.6,
+      "chunks": 7,
+      "before": {
+        "driver_used_mb": 3109,
+        "driver_total_mb": 16303,
+        "gpu_util": 36,
+        "temp_c": 52.6,
+        "torch_allocated_mb": 63.1,
+        "torch_reserved_mb": 488.0,
+        "torch_peak_allocated_mb": 2378.6,
+        "torch_peak_reserved_mb": 3616.0,
+        "rss_mb": 9256.9,
+        "threads": 60
+      },
+      "after_load": {
+        "driver_used_mb": 6193,
+        "driver_total_mb": 16303,
+        "gpu_util": 38,
+        "temp_c": 52.6,
+        "torch_allocated_mb": 1753.4,
+        "torch_reserved_mb": 3572.0,
+        "torch_peak_allocated_mb": 3453.4,
+        "torch_peak_reserved_mb": 3616.0,
+        "rss_mb": 9339.1,
+        "threads": 60
+      },
+      "peak": {
+        "torch_allocated_mb": 2351.4,
+        "torch_reserved_mb": 3648.0,
+        "torch_peak_allocated_mb": 2417.3,
+        "torch_peak_reserved_mb": 3648.0,
+        "driver_used_mb": 6269,
+        "driver_total_mb": 16303,
+        "gpu_util": 46,
+        "temp_c": 53.1
+      },
+      "after_unload": {
+        "driver_used_mb": 3145,
+        "driver_total_mb": 16303,
+        "gpu_util": 37,
+        "temp_c": 52.5,
+        "torch_allocated_mb": 106.7,
+        "torch_reserved_mb": 524.0,
+        "torch_peak_allocated_mb": 2417.3,
+        "torch_peak_reserved_mb": 3648.0,
+        "rss_mb": 9796.1,
+        "threads": 59
+      }
+    },
+    {
+      "cycle": 2,
+      "cold_load_ms": 1218.3,
+      "chunks": 7,
+      "before": {
+        "driver_used_mb": 3145,
+        "driver_total_mb": 16303,
+        "gpu_util": 37,
+        "temp_c": 52.5,
+        "torch_allocated_mb": 106.7,
+        "torch_reserved_mb": 524.0,
+        "torch_peak_allocated_mb": 2417.3,
+        "torch_peak_reserved_mb": 3648.0,
+        "rss_mb": 9796.3,
+        "threads": 59
+      },
+      "after_load": {
+        "driver_used_mb": 6236,
+        "driver_total_mb": 16303,
+        "gpu_util": 49,
+        "temp_c": 52.1,
+        "torch_allocated_mb": 1797.1,
+        "torch_reserved_mb": 3608.0,
+        "torch_peak_allocated_mb": 3496.2,
+        "torch_peak_reserved_mb": 3648.0,
+        "rss_mb": 9813.6,
+        "threads": 59
+      },
+      "peak": {
+        "torch_allocated_mb": 2395.8,
+        "torch_reserved_mb": 3684.0,
+        "torch_peak_allocated_mb": 2462.8,
+        "torch_peak_reserved_mb": 3684.0,
+        "driver_used_mb": 6303,
+        "driver_total_mb": 16303,
+        "gpu_util": 61,
+        "temp_c": 53.1
+      },
+      "after_unload": {
+        "driver_used_mb": 3199,
+        "driver_total_mb": 16303,
+        "gpu_util": 40,
+        "temp_c": 52.7,
+        "torch_allocated_mb": 150.1,
+        "torch_reserved_mb": 580.0,
+        "torch_peak_allocated_mb": 2462.8,
+        "torch_peak_reserved_mb": 3684.0,
+        "rss_mb": 9797.3,
+        "threads": 59
+      }
+    },
+    {
+      "cycle": 3,
+      "cold_load_ms": 1137.1,
+      "chunks": 7,
+      "before": {
+        "driver_used_mb": 3199,
+        "driver_total_mb": 16303,
+        "gpu_util": 40,
+        "temp_c": 52.7,
+        "torch_allocated_mb": 150.1,
+        "torch_reserved_mb": 580.0,
+        "torch_peak_allocated_mb": 2462.8,
+        "torch_peak_reserved_mb": 3684.0,
+        "rss_mb": 9797.4,
+        "threads": 59
+      },
+      "after_load": {
+        "driver_used_mb": 6285,
+        "driver_total_mb": 16303,
+        "gpu_util": 39,
+        "temp_c": 52.4,
+        "torch_allocated_mb": 1841.5,
+        "torch_reserved_mb": 3666.0,
+        "torch_peak_allocated_mb": 3539.6,
+        "torch_peak_reserved_mb": 3684.0,
+        "rss_mb": 9829.9,
+        "threads": 59
+      },
+      "peak": {
+        "torch_allocated_mb": 2441.4,
+        "torch_reserved_mb": 3740.0,
+        "torch_peak_allocated_mb": 2507.5,
+        "torch_peak_reserved_mb": 3740.0,
+        "driver_used_mb": 6359,
+        "driver_total_mb": 16303,
+        "gpu_util": 58,
+        "temp_c": 53.1
+      },
+      "after_unload": {
+        "driver_used_mb": 3257,
+        "driver_total_mb": 16303,
+        "gpu_util": 57,
+        "temp_c": 52.8,
+        "torch_allocated_mb": 193.8,
+        "torch_reserved_mb": 638.0,
+        "torch_peak_allocated_mb": 2507.5,
+        "torch_peak_reserved_mb": 3740.0,
+        "rss_mb": 9822.1,
+        "threads": 56
+      }
+    },
+    {
+      "cycle": 4,
+      "cold_load_ms": 1131.0,
+      "chunks": 7,
+      "before": {
+        "driver_used_mb": 3257,
+        "driver_total_mb": 16303,
+        "gpu_util": 39,
+        "temp_c": 52.7,
+        "torch_allocated_mb": 193.8,
+        "torch_reserved_mb": 638.0,
+        "torch_peak_allocated_mb": 2507.5,
+        "torch_peak_reserved_mb": 3740.0,
+        "rss_mb": 9822.2,
+        "threads": 56
+      },
+      "after_load": {
+        "driver_used_mb": 6329,
+        "driver_total_mb": 16303,
+        "gpu_util": 47,
+        "temp_c": 53.1,
+        "torch_allocated_mb": 1884.1,
+        "torch_reserved_mb": 3702.0,
+        "torch_peak_allocated_mb": 3583.8,
+        "torch_peak_reserved_mb": 3740.0,
+        "rss_mb": 9852.0,
+        "threads": 56
+      },
+      "peak": {
+        "torch_allocated_mb": 2484.0,
+        "torch_reserved_mb": 3778.0,
+        "torch_peak_allocated_mb": 2549.9,
+        "torch_peak_reserved_mb": 3778.0,
+        "driver_used_mb": 6403,
+        "driver_total_mb": 16303,
+        "gpu_util": 59,
+        "temp_c": 53.3
+      },
+      "after_unload": {
+        "driver_used_mb": 3397,
+        "driver_total_mb": 16303,
+        "gpu_util": 36,
+        "temp_c": 52.5,
+        "torch_allocated_mb": 237.8,
+        "torch_reserved_mb": 772.0,
+        "torch_peak_allocated_mb": 2549.9,
+        "torch_peak_reserved_mb": 3778.0,
+        "rss_mb": 9830.9,
+        "threads": 56
+      }
+    }
+  ],
+  "summary": {
+    "cycles": 5,
+    "cold_load_ms": {
+      "n": 5,
+      "p50": 1137.1,
+      "p90": 1790.1,
+      "min": 1123.6,
+      "max": 2171.3,
+      "mean": 1356.26,
+      "std": 408.96
+    },
+    "driver_after_unload_mb": [
+      3109,
+      3145,
+      3199,
+      3257,
+      3397
+    ],
+    "driver_growth_mb": 288,
+    "rss_after_unload_mb": [
+      9256.8,
+      9796.1,
+      9797.3,
+      9822.1,
+      9830.9
+    ],
+    "rss_growth_mb": 574.1,
+    "threads_after_unload": [
+      60,
+      59,
+      59,
+      56,
+      56
+    ]
+  }
+}

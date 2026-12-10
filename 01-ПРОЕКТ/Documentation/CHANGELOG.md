@@ -11,6 +11,35 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-11 (Stage 5: полный конвейер и физическая аудио-валидация)
+
+- Ветка `integration/stage5-full-pipeline-validation-2026-12-11` от
+  проверенного Stage 4 `01a6a3f`; `main` не тронут, push/merge нет.
+- Реальные ASR/MT восстановлены без скачивания и без второй копии: кэш
+  `~/.cache/huggingface` сегодня полный (симлинки в общий blob-store;
+  SHA-256 совпадает с резервным кэшем B:). faster-whisper large-v3-turbo
+  (CUDA fp16) + opus-mt-ru-es: 11 стимулов x 3 повтора, WER/CER 0,
+  ASR+MT P50 360,7 мс.
+- VAD endpoint измерен на реальном колбэке продукта: P50 670 мс после конца
+  речи (`SILENCE_END=0,6 с` + блоки 50 мс) - один этот член превышает цель
+  500 мс. Сквозной бюджет T0-T6: 1,2-1,6 с P50 (скомпонован из измеренных
+  стадий в разных интерпретаторах, не single-process E2E).
+- Pre-roll A/B на реальном устройстве: 0 мс - 65 underrun, 100/150 мс -
+  5/9, 250 мс - 0, 500 мс - 0 (лишние +258 мс). Потерь/дублей чанков 0.
+- R-03: найдены и исправлены две утечки потоков `LiveEngine`
+  (`auraloom-segment`, `auraloom-incoming-drain`: weakref + join,
+  регрессионные тесты 3/3). Остаточный нативный crash `0xC0000005` в
+  Qt6Core.dll 6.12 воспроизводится (~50% полных прогонов) и остаётся
+  `BLOCKED` до анализа minidump (предложение в пакете).
+- Пакет: `experiments/stage5_full_pipeline_validation/` (README,
+  EXECUTIVE_SUMMARY, ASR_MT_E2E, PHYSICAL_T7_VALIDATION,
+  VAD_LATENCY_ANALYSIS, AUDIO_PREROLL_UNDERRUN, R03_ROOT_CAUSE,
+  LATENCY_BUDGET, MEMORY_STABILITY, TEST_RESULTS, READINESS_DECISION,
+  results/). Сырые артефакты - `B:\Auraloom-Stage5-Runtime-2026-12-11`.
+- Вердикт: `READY WITH CONDITIONS`; T7 `UNVERIFIED`, полный suite -
+  `BLOCKED` (R-03), тесты: 2 OK / 3 crash из 5 попыток, целенаправленные
+  24 + 3 + 57 OK. Ни один тест не отключён.
+
 ## 2026-12-10 (Wave 2: выравнивание контрактов - I-01 capabilities, Fake по B, кэш, отмена)
 
 - Ветка `fix/wave2-contract-alignment-2026-12-10` от локального review HEAD
