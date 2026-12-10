@@ -5025,8 +5025,10 @@ def main() -> None:
                 # Синтез - в рабочий поток. IPC отвечает ПРИЁМОМ сразу и не
                 # ждёт завершения: cmd_done придёт от рабочего (фактическое
                 # завершение), а не от цикла чтения.
+                # arrival_ts - монотонные часы планировщика, не time.time():
+                # иначе accepted_ms вычитал бы разные базы.
                 job = scheduler.submit(str(cmd), msg, _cmd_id,
-                                       arrival_ts=_cmd_t0)
+                                       arrival_ts=time.monotonic())
                 if job is None:
                     emit({"event": "busy", "cmd": str(cmd), "id": _cmd_id,
                           "reason": "synthesis_queue_full",
