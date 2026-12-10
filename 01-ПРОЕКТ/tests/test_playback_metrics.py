@@ -420,15 +420,19 @@ class LiveEngineCallbacks(unittest.TestCase):
         dummy = Dummy()
         dummy.metrics = pm.PlaybackMetrics()
         dummy._play_lock = threading.Lock()
-        dummy._play_queue = []
+        dummy._play_queue = self.le.audio_queue.BoundedPcmQueue(
+            "playback_out", 60000.0, SR)
         dummy._play_sr = SR
+        dummy._play_stale = 0
         dummy._incoming_lock = threading.Lock()
-        dummy._incoming_q = []
+        dummy._incoming_q = self.le.audio_queue.BoundedPcmQueue(
+            "incoming_out", 60000.0, SR)
+        dummy._incoming_stale = 0
         return dummy
 
     def test_play_callback_consumes_and_attributes(self):
         dummy = self._dummy()
-        dummy._play_queue = [np.ones(400, dtype=np.float32)]
+        dummy._play_queue.append(np.ones(400, dtype=np.float32))
         dummy.metrics.ledger("playback_out", SR).note_push("out-1", 400)
         out = np.zeros((256, 1), dtype=np.float32)
         self.le.LiveEngine._play_callback(dummy, out, 256, None, None)
@@ -438,7 +442,7 @@ class LiveEngineCallbacks(unittest.TestCase):
 
     def test_incoming_callback_consumes_and_attributes(self):
         dummy = self._dummy()
-        dummy._incoming_q = [np.ones(100, dtype=np.float32)]
+        dummy._incoming_q.append(np.ones(100, dtype=np.float32))
         dummy.metrics.ledger("incoming_out", SR).note_push("in-1", 100)
         out = np.zeros((64, 1), dtype=np.float32)
         self.le.LiveEngine._incoming_callback(dummy, out, 64, None, None)

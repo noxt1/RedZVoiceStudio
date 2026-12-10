@@ -335,8 +335,10 @@ class PlaybackTrimAccounting(unittest.TestCase):
         fake.OutputStream = fail
         dummy = types.SimpleNamespace()
         dummy._play_lock = threading.Lock()
-        dummy._play_queue = [np.ones(SR, dtype=np.float32)
-                             for _ in range(30)]       # 30 с
+        dummy._play_queue = self.le.audio_queue.BoundedPcmQueue(
+            "playback_out", 60000.0, SR)
+        for _ in range(30):                              # 30 с
+            dummy._play_queue.push(np.ones(SR, dtype=np.float32), "out-1")
         dummy._play_sr = SR
         dummy._playing = False
         dummy._out_idx = None

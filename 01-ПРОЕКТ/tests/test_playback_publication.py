@@ -116,7 +116,7 @@ class PlaybackPublication(unittest.TestCase):
         self.engine._play_sr = rate
         ledger = self.engine.metrics.ledger("playback_out", rate)
         chunk = np.ones(samples, dtype=np.float32) * 0.25
-        self.engine._play_queue.append(chunk)
+        self.engine._play_queue.push(chunk, request_id)
         ledger.note_push(request_id, samples)
         return ledger
 
@@ -226,7 +226,9 @@ class PlaybackPublication(unittest.TestCase):
         ledger = self.engine.metrics.ledger("playback_out", SR_TTS)
         first = np.full(100, 0.1, dtype=np.float32)
         second = np.full(100, 0.2, dtype=np.float32)
-        self.engine._play_queue = [first, second]
+        self.engine._play_queue.clear()
+        self.engine._play_queue.push(first, "out-1")
+        self.engine._play_queue.push(second, "out-1")
         ledger.note_push("out-1", len(first))
         ledger.note_push("out-1", len(second))
         self._open_with_watchdog()

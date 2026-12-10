@@ -627,21 +627,33 @@ class GuiDrain(unittest.TestCase):
         self.assertEqual(led.request_snapshot("out-1")
                          ["total_samples_consumed"], 250)
 
-    def test_busy_engine_defers_without_writing(self):
+    def test_ack_written_during_synthesis_but_deferred_during_load(self):
         led = self.engine.metrics.ledger("playback_out", SR)
         led.note_push("out-1", 500)
         led.note_take(100)
+        # M3: синтез идёт в рабочем потоке, IPC свободен - ACK пишутся
+        # (D-27 в этой части заменён решением D-31).
         self.engine._busy = True
+        self.engine._active_cmd = "translate"
+        self.engine._drain_acks()
+        self.assertTrue(self.sent)
+        # Загрузка держит ГЛАВНЫЙ цикл: ACK откладываются, не теряются.
+        self.sent.clear()
+        led.note_take(50)
+        self.engine._ack_next_at = 0.0
+        self.engine._active_cmd = "load"
+        self.engine._loading = True
         self.engine._drain_acks()
         self.assertEqual(self.sent, [])
         self.assertGreater(self.engine._ack_hub.pending(), 0)
-        self.engine._busy = False
+        self.engine._active_cmd = ""
+        self.engine._loading = False
         self.engine._ack_next_at = 0.0
         self.engine._drain_acks()
         self.assertTrue(self.sent)
 
     def test_callback_never_touches_ack_transport(self):
-        self.engine._play_queue = []
+        self.engine._play_queue.clear()
         self.engine._play_stream = None
         self.engine._play_sr = SR
         with mock.patch.object(self.engine._ack_hub, "note_snapshot",

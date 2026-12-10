@@ -370,7 +370,8 @@ class IncomingLockOrderTests(unittest.TestCase):
     # ---- 12. callback already waiting when stop is requested -------------
     def test_callback_waiting_when_stop_requested(self):
         """The callback is blocked on the lock while stop() is requested."""
-        self.engine._incoming_q = [np.ones(4800, dtype=np.float32)]
+        self.engine._incoming_q.clear()
+        self.engine._incoming_q.append(np.ones(4800, dtype=np.float32))
         self.engine.metrics.ledger(
             "incoming_out", SR).note_push("in-1", 4800)
         # Pre-take the lock so the fake callback is guaranteed to be waiting.

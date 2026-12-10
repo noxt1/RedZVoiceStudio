@@ -31,6 +31,7 @@ import audiodev
 import diagnostics as app_diag
 import playback_metrics
 import playback_ack
+import audio_queue
 
 SR_REC = 44100
 BLOCK_SEC = 0.05
@@ -110,6 +111,26 @@ INCOMING_IDLE_CLOSE_SEC = 2.0
 ACK_INTERVAL_SEC = 0.2
 ACK_BATCH = 4
 
+# Пределы PCM-очередей воспроизведения (Stage 3, M1.1, R-06). Не только
+# элементы, а длительность (главный предел), байты (производное: 4 байта на
+# float32-кадр) и возраст чанка.
+#   * MAX_SEG движка - 9-10 с; входящих фраз в работе максимум 3
+#     (incoming jobs) плюс играющая - это ~40 с;
+#   * 60 с - 1,5x запас: обычная сессия никогда не достигает предела;
+#   * 60 с при 48 кГц = 2 880 000 кадров = 11,52 МБ (24 кГц - 5,76 МБ);
+#   * допустимая задержка прослушивания - 60 с; глубже слушатель уже
+#     безнадёжно отстал, и честнее явная ошибка, чем безграничная память;
+#   * 4096 элементов страхует от потока микрочанков, 120 с возраста -
+#     от «зависшего» потребителя: такой чанк уже не нужен.
+PLAYBACK_QUEUE_MAX_MS = 60000.0
+PLAYBACK_QUEUE_MAX_ITEMS = 4096
+PLAYBACK_QUEUE_MAX_AGE_SEC = 120.0
+PLAYBACK_QUEUE_HIGH = 0.75
+PLAYBACK_QUEUE_LOW = 0.50
+# Синтез ждёт места не дольше этого (вне аудио-колбэка): при переполнении
+# операция завершается ЯВНОЙ ошибкой, а не молчаливой потерей чанка.
+PCM_PUSH_WAIT_SEC = 0.1
+
 
 class LiveEngine(QObject):
     """Управление живым переводом без UI-зависимостей."""
@@ -183,9 +204,18 @@ class LiveEngine(QObject):
 
         # --- воспроизведение (когда моста нет) ---
         self._play_stream = None
-        self._play_queue: list[np.ndarray] = []
+        # Ограниченная очередь (длительность/элементы/возраст), а не список:
+        # переполнение TTS-аудио - явная ошибка, не тихая потеря (R-06).
+        self._play_queue = audio_queue.BoundedPcmQueue(
+            "playback_out", PLAYBACK_QUEUE_MAX_MS, lc.SR_TTS,
+            max_items=PLAYBACK_QUEUE_MAX_ITEMS,
+            max_age_sec=PLAYBACK_QUEUE_MAX_AGE_SEC,
+            high_watermark=PLAYBACK_QUEUE_HIGH,
+            low_watermark=PLAYBACK_QUEUE_LOW)
         self._play_lock = threading.Lock()
         self._playing = False
+        self._play_overflow = 0
+        self._play_stale = 0
         # Диагностика воспроизведения (Stage 3, шаг 1): только счётчики.
         # Единый источник played offsets — аудио-колбэк устройства.
         self.metrics = playback_metrics.PlaybackMetrics()
@@ -252,7 +282,19 @@ class LiveEngine(QObject):
         self._incoming_volume = 1.0
         self._incoming_active = False
         self._incoming_seq = 0
-        self._incoming_q: list[np.ndarray] = []
+        # R-06: очередь ограничена длительностью/элементами/возрастом.
+        # Политика TTS: при переполнении продюсер ждёт (вне аудио-колбэка),
+        # а при неудаче операция завершается явной ошибкой.
+        self._incoming_q = audio_queue.BoundedPcmQueue(
+            "incoming_out", PLAYBACK_QUEUE_MAX_MS, lc.SR_TTS,
+            max_items=PLAYBACK_QUEUE_MAX_ITEMS,
+            max_age_sec=PLAYBACK_QUEUE_MAX_AGE_SEC,
+            high_watermark=PLAYBACK_QUEUE_HIGH,
+            low_watermark=PLAYBACK_QUEUE_LOW)
+        # Отмена освобождает продюсера, ждущего места в очереди.
+        self._incoming_cancel = threading.Event()
+        self._incoming_overflow = 0
+        self._incoming_stale = 0
         self._incoming_stream = None
         self._incoming_playing = False
         self._incoming_lock = threading.Lock()
@@ -2245,7 +2287,15 @@ class LiveEngine(QObject):
                 continue
             for view in metrics.ack_views():
                 self._ack_hub.note_snapshot(view.get("sink", ""), view)
-        if self._busy or self._active_cmd or self._loading:
+        # M3: во время синтеза главный цикл движка свободен (синтез в рабочем
+        # потоке), поэтому ACK можно писать - они не должны ждать конца
+        # фразы. Откладываем только на время загрузки/команды, которая
+        # реально держит главный цикл.
+        blocked = self._loading or (
+            bool(self._active_cmd)
+            and self._active_cmd not in ("translate", "speak",
+                                         "incoming_speak"))
+        if blocked:
             # Движок занят: не пишем в stdin, события остаются отложенными.
             return
         for event in self._ack_hub.flush(ACK_BATCH):
@@ -2300,13 +2350,29 @@ class LiveEngine(QObject):
                     pass
         if self._volume != 1.0:
             pcm = np.clip(pcm * self._volume, -1.0, 1.0)
+        # Обратная связь до замка: ожидание места не блокирует колбэк.
+        self._play_queue.wait_for_space(PCM_PUSH_WAIT_SEC)
         with self._play_lock:
             sr = self._play_sr or lc.SR_TTS
             chunk = self._resample(pcm, lc.SR_TTS, sr)
-            self._play_queue.append(chunk)
-            self._playback_op = op
-            self.metrics.ledger("playback_out", sr).note_push(
-                request_id, len(chunk), op_id=op)
+            res = self._play_queue.push(
+                chunk, request_id, policy=audio_queue.TTS, wait_sec=0.0)
+            ledger = self.metrics.ledger("playback_out", sr)
+            if res.accepted:
+                self._playback_op = op
+                ledger.note_push(request_id, len(chunk), op_id=op)
+            else:
+                # Явная ошибка вместо тихой потери: запрос завершается,
+                # остаток его чанков снимается, следующий начнётся заново.
+                self._play_overflow += 1
+                self._play_queue.drop_request(request_id)
+                ledger.note_created(request_id)
+                ledger.fail(request_id, "playback_queue_overflow")
+        if not res.accepted:
+            self._log_play(
+                f"очередь воспроизведения переполнена: {request_id} "
+                f"прерван ({res.reason})")
+            return
         self._diag_audio("RUNNING", "queued", "playback", op)
         self._ensure_playback()
 
@@ -2350,13 +2416,15 @@ class LiveEngine(QObject):
                 else:
                     if candidate != self._play_sr:
                         src = self._play_sr or lc.SR_TTS
+                        self._play_queue.set_sample_rate(candidate)
                         if src != candidate:
-                            self._play_queue = [
-                                self._resample(ch, src, candidate)
-                                for ch in self._play_queue]
+                            lengths = self._play_queue.rescale(
+                                lambda ch: self._resample(ch, src, candidate))
+                        else:
+                            lengths = [item.size for item in self._play_queue]
                         self._play_sr = candidate
-                        self.metrics.ledger("playback_out", candidate).rescale(
-                            [len(ch) for ch in self._play_queue])
+                        self.metrics.ledger(
+                            "playback_out", candidate).rescale(lengths)
                     self._play_stream = stream
             if orphan:
                 # Очередь очищена, пока открывались: поток ещё не запущен и
@@ -2393,12 +2461,11 @@ class LiveEngine(QObject):
                 self._playing = False
                 # не копим минуты тишины в памяти; выброшенное учитываем
                 # в ledger, иначе метаданные разойдутся с очередью
-                total = sum(len(c) for c in self._play_queue)
                 ledger = self.metrics.ledger(
                     "playback_out", self._play_sr or lc.SR_TTS)
-                while self._play_queue and total > lc.SR_TTS * 20:
+                while self._play_queue and \
+                        self._play_queue.frames > lc.SR_TTS * 20:
                     lost = self._play_queue.pop(0)
-                    total -= len(lost)
                     ledger.note_drop(len(lost))
             note = f"выход не открылся: {err}"
             if note != self._play_note:
@@ -2420,31 +2487,28 @@ class LiveEngine(QObject):
         try:
             need = outdata.shape[0]
             out = np.zeros(need, dtype=np.float32)
-            pos = 0
+            filled = 0
             metrics = getattr(self, "metrics", None)
             ledger = (metrics.ledger("playback_out", self._play_sr)
                       if metrics is not None else None)
             with self._play_lock:
-                while pos < need and self._play_queue:
-                    chunk = self._play_queue[0]
-                    take = min(need - pos, len(chunk))
-                    if take <= 0:
-                        self._play_queue.pop(0)
-                        continue
-                    out[pos:pos + take] = chunk[:take]
-                    if ledger is not None:
+                consumed, stale = self._play_queue.take_into(out)
+                filled = sum(taken for _rid, taken in consumed)
+                if ledger is not None:
+                    for _rid, taken in consumed:
                         try:
-                            ledger.note_take(take)
+                            ledger.note_take(taken)
                         except Exception:
                             pass
-                    if take < len(chunk):
-                        self._play_queue[0] = chunk[take:]
-                    else:
-                        self._play_queue.pop(0)
-                    pos += take
+                    if stale:
+                        try:
+                            ledger.note_drop(stale)
+                        except Exception:
+                            pass
+                        self._play_stale += stale
             if ledger is not None:
                 try:
-                    ledger.note_callback(need, pos)
+                    ledger.note_callback(need, filled)
                 except Exception:
                     pass
             outdata[:, 0] = out
@@ -3021,7 +3085,14 @@ class LiveEngine(QObject):
             pass
         if self._incoming_volume != 1.0:
             data = np.clip(data * self._incoming_volume, -1.0, 1.0)
+        # Обратная связь вне аудио-колбэка и вне _incoming_lock: ожидание
+        # места не должно блокировать колбэк, который забирает из очереди.
+        self._incoming_q.wait_for_space(PCM_PUSH_WAIT_SEC,
+                                        self._incoming_cancel)
         with self._incoming_lock:
+            # Ресемплинг, постановка и учёт - под ОДНИМ замком: иначе
+            # _open_incoming_stream сменил бы частоту между ними и чанк попал
+            # бы в очередь в старом домене.
             rate = self._incoming_sr or lc.SR_TTS
             if rate != lc.SR_TTS:
                 chunk, self._incoming_carry = self._resample_continuous(
@@ -3029,9 +3100,34 @@ class LiveEngine(QObject):
             else:
                 chunk, self._incoming_carry = data, 0.0
             if len(chunk):
-                self._incoming_q.append(chunk)
-                self.metrics.ledger("incoming_out", rate).note_push(
-                    request_id, len(chunk))
+                res = self._incoming_q.push(
+                    chunk, request_id, policy=audio_queue.TTS,
+                    wait_sec=0.0, cancel_event=self._incoming_cancel)
+                ledger = self.metrics.ledger("incoming_out", rate)
+                if res.accepted:
+                    # Метаданные ledger и PCM кладутся под одним замком:
+                    # колбэк не может забрать кадры раньше их учёта.
+                    ledger.note_push(request_id, len(chunk))
+                else:
+                    # Не теряем молча и не искажаем последовательность:
+                    # повреждённый сегмент завершается ошибкой, остаток его
+                    # чанков отсекается floor-проверкой, следующая фраза
+                    # начинается с чистого registered-барьера.
+                    self._incoming_overflow += 1
+                    self._incoming_q.drop_request(request_id)
+                    # even a never-queued request gets an explicit failed
+                    # record: the loss is visible in the ledger, not silent.
+                    ledger.note_created(request_id)
+                    ledger.fail(request_id, "incoming_queue_overflow")
+                    self._incoming_note = (
+                        "входящая очередь переполнена: сегмент "
+                        f"{request_id} прерван ({res.reason})")
+                    self._log_play(self._incoming_note)
+                    try:
+                        seq = int(request_id.rsplit("-", 1)[-1])
+                    except Exception:
+                        seq = self._incoming_seq
+                    self._incoming_floor = max(self._incoming_floor, seq + 1)
         self._ensure_incoming_playback()
 
     @staticmethod
@@ -3107,23 +3203,27 @@ class LiveEngine(QObject):
                 else:
                     previous = self._incoming_sr
                     source = previous or lc.SR_TTS
+                    self._incoming_q.set_sample_rate(rate)
                     if source != rate:
                         carry = self._incoming_carry if previous else 0.0
-                        rescaled = []
-                        for chunk in self._incoming_q:
-                            chunk, carry = self._resample_continuous(
-                                chunk, source, rate, carry)
-                            rescaled.append(chunk)
-                        self._incoming_q = rescaled
-                        self._incoming_carry = carry
+                        box = [carry]
+
+                        def _map(chunk):
+                            new, box[0] = self._resample_continuous(
+                                chunk, source, rate, box[0])
+                            return new
+
+                        lengths = self._incoming_q.rescale(_map)
+                        self._incoming_carry = box[0]
+                    else:
+                        lengths = [item.size for item in self._incoming_q]
                     self._incoming_stream = stream
                     self._incoming_playing = True
                     self._incoming_dev = out
                     self._incoming_sr = rate
                     self._incoming_retry_at = 0.0
                     self._incoming_note = ""
-                    self.metrics.ledger("incoming_out", rate).rescale(
-                        [len(chunk) for chunk in self._incoming_q])
+                    self.metrics.ledger("incoming_out", rate).rescale(lengths)
             if orphan:
                 try:
                     stream.close()
@@ -3211,8 +3311,8 @@ class LiveEngine(QObject):
     def _incoming_callback(self, outdata, frames, time_info, status) -> None:
         need = outdata.shape[0]
         out = np.zeros(need, dtype=np.float32)
-        pos = 0
         metrics = getattr(self, "metrics", None)
+        filled = 0
         with self._incoming_lock:
             # Частота читается ПОД замком: _open_incoming_stream меняет
             # _incoming_sr и ресемплит очередь под тем же замком. Иначе
@@ -3221,26 +3321,25 @@ class LiveEngine(QObject):
             rate = getattr(self, "_incoming_sr", 0) or lc.SR_TTS
             ledger = (metrics.ledger("incoming_out", rate)
                       if metrics is not None else None)
-            while pos < need and self._incoming_q:
-                chunk = self._incoming_q[0]
-                take = min(need - pos, len(chunk))
-                if take <= 0:
-                    self._incoming_q.pop(0)
-                    continue
-                out[pos:pos + take] = chunk[:take]
-                if ledger is not None:
+            # take_into не ждёт, не делает I/O и копирует только запрошенное.
+            consumed, stale = self._incoming_q.take_into(out)
+            filled = sum(taken for _rid, taken in consumed)
+            if ledger is not None:
+                for _rid, taken in consumed:
                     try:
-                        ledger.note_take(take)
+                        ledger.note_take(taken)
                     except Exception:
                         pass
-                if take < len(chunk):
-                    self._incoming_q[0] = chunk[take:]
-                else:
-                    self._incoming_q.pop(0)
-                pos += take
+                if stale:
+                    # Возрастной выброс - тоже учтённый, не молчаливый.
+                    try:
+                        ledger.note_drop(stale)
+                    except Exception:
+                        pass
+                    self._incoming_stale += stale
         if ledger is not None:
             try:
-                ledger.note_callback(need, pos)
+                ledger.note_callback(need, filled)
             except Exception:
                 pass
         outdata[:, 0] = out
@@ -3270,7 +3369,11 @@ class LiveEngine(QObject):
     def _clear_incoming(self) -> None:
         # всё, что уже в пути к наушникам от прошлых реплик, — не играем
         self._incoming_floor = self._incoming_seq + 1
+        # Отмена освобождает продюсера, ждущего места (backpressure), и
+        # запрещает новые ожидания до следующего жизненного цикла.
+        self._incoming_cancel.set()
         with self._incoming_lock:
+            self._incoming_cancel = threading.Event()
             self._incoming_q.clear()
             self._incoming_carry = 0.0
             self.metrics.cancel("clear_incoming", sinks=("incoming_out",))
@@ -4126,7 +4229,13 @@ class LiveEngine(QObject):
         try:
             if not t.ready or self._state in ("STOPPED", "STOPPING", "ERROR"):
                 return
-            if self._active_cmd or self._busy or self._loading:
+            # M3: синтез не блокирует IPC-цикл движка - ping нужен и во время
+            # него (именно так проверяется отзывчивость управления).
+            busy_loop = self._loading or (
+                bool(self._active_cmd)
+                and self._active_cmd not in ("translate", "speak",
+                                             "incoming_speak"))
+            if busy_loop:
                 return
             info = t.process_info()
             if not info.get("alive"):
