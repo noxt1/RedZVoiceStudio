@@ -759,7 +759,33 @@
 
 ---
 
-## Открытые решения
+## D-38. Wave 2: выравнивание контрактов (один I-01, Fake по B, кэш, отмена)
+
+- **Дата:** 2026-12-10.
+- **Статус:** `OPEN` для координатора Gate 1; контракты реализованы и
+  протестированы в ветке `fix/wave2-contract-alignment-2026-12-10` (от
+  `9317d49`, локально).
+- **Решение (предложение):**
+  - `I-07` не существует отдельно: поля генератора складываются в
+    `BackendCapabilities` (`I-01`) как необязательные с безопасными
+    значениями по умолчанию (`suspend_resume: none`,
+    `early_partial_decode: off`); версия схемы — `auraloom.caps/1`.
+  - `FakeTTSBackend` реализует реальные `I-01`/`I-02` (B), отмена — только
+    через `CancelToken`; собственные `cancel()/flush()` остаются fault driver.
+  - Ключ conditioning-кэша включает backend, model id/revision, schema,
+    artifact id/version и digest параметров; сырые ключи не логируются.
+    Бюджет 512 MB **не утверждён**; бюджет задаётся измерением в явном домене
+    памяти.
+  - Один механизм отмены: `CancelToken` + `CancellationManager`; D-handle
+    привязан к нему.
+- **Причина:** четыре потока Wave 1 дали два словаря возможностей, второй
+  интерфейс Fake и неопределённый кэш; это блокировало любые L2-заявления.
+- **Последствия:** см. `REPORTS/WAVE2_CONTRACT_ALIGNMENT_REPORT.md`,
+  `WAVE2_I01_CAPABILITIES_SPEC.md`, `WAVE2_CONDITIONING_CACHE_SPEC.md`,
+  `WAVE2_FAKE_BACKEND_ALIGNMENT.md`, `WAVE2_CANCELLATION_SPEC.md`,
+  `WAVE2_TEST_RESULTS.md`, `WAVE2_INTEGRATION_READINESS.md`. Merge/push нет,
+  main не тронут.
+
 
 | ID | Вопрос | Состояние |
 |---|---|---|

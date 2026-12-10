@@ -11,7 +11,24 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
-## 2026-12-10 (Stage 3.1: Human Listening Gate - INCONCLUSIVE; план четырёх потоков)
+## 2026-12-10 (Wave 2: выравнивание контрактов - I-01 capabilities, Fake по B, кэш, отмена)
+
+- Ветка `fix/wave2-contract-alignment-2026-12-10` от локального review HEAD
+  `9317d49` (не `main`). Привнесены только нужные модули из веток Wave 1
+  (`git checkout <branch> -- <path>`), без merge.
+- Один `I-01`: `BackendCapabilities` расширены необязательными полями
+  (`auraloom.caps/1`), `I-07` отдельно не создаётся. `FakeTTSBackend` привязан
+  к B `I-01`/`I-02`: `AudioChunk`, `BackendCapabilities`, `ConditioningArtifact`,
+  `BackendStats`, отмена только через `CancelToken`. Conditioning-кэш:
+  контракт и in-memory double; 512 MB **не утверждён**. Закрыты
+  документационные пробелы A.
+- Проверки: 64 B contract OK; 162 streaming OK; compileall OK; полный suite
+  - один чистый прогон (1412 тестов), один crash `0xC0000005` (R-03, вне Wave 2),
+  `test_rc53_regressions` 5/5 изолированно; `test_voice_navigation` - 2
+  предсуществующих падения. L3-L5 не запускались.
+- Отчёты: `REPORTS/WAVE2_*` и `REPORTS/VOICE_ENGINE_PRINCIPLES_AND_UNKNOWNS.md`.
+  Push/merge нет; исходные ветки и worktree не удалялись.
+
 
 - Ветка `research/stage3-1-human-listening-results-2026-12-10` @ `1bd96ed`
   (локально = `origin`). Владелец прошёл слепое A/B 12/12 пар: Prefix **2**,
