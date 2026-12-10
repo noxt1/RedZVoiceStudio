@@ -677,7 +677,12 @@ class SinkLedger:
                      "terminal_state": rec.terminal_state,
                      "sample_rate": rec.sample_rate,
                      "total_samples_consumed": int(rec.consumed),
-                     "buffered_samples": int(rec.buffered)}
+                     "buffered_samples": int(rec.buffered),
+                     # F-1: времена ФАКТОВ (колбэк), отдельно от времени
+                     # отправки ACK. Их читает только телеметрия.
+                     "playback_started_ts": rec.playback_started_ts,
+                     "last_consumed_ts": rec.last_consumed_ts,
+                     "last_update_ts": rec.last_update_ts}
                     for rec in self._records.values()],
             }
 
