@@ -4,7 +4,7 @@
 Нужен, чтобы не повторять работу. Каноническое состояние проекта — только
 документы в репозитории; `B:` — предварительное исследовательское знание.
 
-- Дата сверки: **2026-12-09**
+- Дата сверки: **2026-12-10**
 - Репозиторий: `C:\Users\cyril\Downloads\123\redz_mx_soundboard`
   (пути ниже — от `01-ПРОЕКТ/`, если не указано иное)
 - Исследовательское хранилище: `B:\Auraloom-TTS-Research-2026-12-08\`
@@ -35,6 +35,7 @@
 | `XTTS_LICENSE_AND_RIGHTS_AUDIT.md` | Права на XTTS | Код MPL-2.0 можно; веса CPML нельзя; правообладатель UNVERIFIED |
 | `REPORTS/AURALOOM_VOICE_ENGINE_TECHNICAL_SPEC.md` | Clean-room спека голосового движка Auraloom (Stage 2) | Спека v1.0 готова: схема, модули, требования, принципы, неизвестные, юридические границы; реализации нет |
 | `REPORTS/STAGE_2_ARCHITECTURE_REVIEW.md` | Архитектурное ревью спеки голосового движка (Stage 2) | APPROVE WITH CONDITIONS: 28 модулей (2 PROBLEM), 3 P0, 22 неизвестных; реализации нет |
+| `REPORTS/STAGE_3_ZONOS_PREFIX_PROTOTYPE_RESEARCH.md` | Stage 3: изолированный Zonos prefix-прототип — A/B, отмена, качество, soak | TTFA P50 306–316 мс (P90 314–330) против 986–3465 baseline; T6 17–46 мс; T7 `UNVERIFIED`; отмена 8/8; soak 30 мин 0 underrun; вердикт NEEDS WORK |
 | `XTTS_HISTORICAL_PERFORMANCE_AUDIT.md` | Исторические замеры | TTFA 186/182/191 мс, RTF 0,42–0,47 (средняя уверенность, сырых данных нет) |
 | `XTTS_BENCHMARK_VALIDATION.md` | Перепроверка | Заново не измерить: весов нет, XTTS исключён из `ENGINE_IDS` |
 | `XTTS_RIGHTSHOLDER_CONTACT_DRAFT.md` | Черновик письма правообладателю | **Не отправлять**, пока адресат и права не подтверждены |
@@ -92,6 +93,7 @@
 
 - `B:\Auraloom-BuildWork\tmp\auraloom-tts-sprint-2026-12-07\` — сырые замеры спринта латентности.
 - `B:\Auraloom-BuildWork\tmp\mt-audit-2026-12-08\` — артефакты парного MT-аудита.
+- `B:\Auraloom-BuildWork\tmp\stage3-zonos-prefix\` — Stage 3 prefix-прототип: сырые CSV/JSON прогонов, blind-listening пак (WAV + key.csv), логи (человеческое прослушивание `UNVERIFIED`).
 - `B:\Auraloom-TTS-Research-2026-12-08\results\` и `audio\` — JSON/CSV и WAV бенчмарков.
 - `B:\Auraloom-TTS-Research-2026-12-08\quality_pack\blinded\` — 60 слепых WAV + `key.csv`.
 - `B:\Auraloom-BuildWork\build\Auraloom-Test-2026.12.10-rc5.13-8c72368.zip` — проверенный комплект.

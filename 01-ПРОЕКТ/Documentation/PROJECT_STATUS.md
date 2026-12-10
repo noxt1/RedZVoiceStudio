@@ -3,7 +3,7 @@
 Краткая сводка текущего состояния. Детали и доказательства — в `ROADMAP.md`,
 `AI_HANDOFF.md` и `AUDIT/`.
 
-- Дата сверки: **2026-12-09**
+- Дата сверки: **2026-12-10**
 - Ветка шага 5: **`fix/stage3-incoming-playback-correctness`** @ **`5369f03`**
   (шаг 5 завершён, отчёт и код в ветке)
 - Ревью Stage 3: **`docs/stage3-architecture-integration-review-2026-12-09`**
@@ -14,11 +14,39 @@
 - M1.1 Stage 3: **`fix/stage3-m1-streaming-readiness-2026-12-10`** от `715c92c`
   — R-06, M3, F-2, F-1, MicBridge; отчёт
   `REPORTS/STAGE_3_M1_1_STREAMING_READINESS.md`
+- Research Stage 3 prefix: **`research/stage3-zonos-prefix-prototype-2026-12-10`**
+  от `6ed3ec0` (M1.1) — изолированный прототип; отчёт
+  `REPORTS/STAGE_3_ZONOS_PREFIX_PROTOTYPE_RESEARCH.md`
 - `main` (`9fc19e4`) не изменялся; слияния в `main` не было.
 
 ## Статус разработки
 
 - Приложение рабочее. Стабилизация и очистка завершены: **Stage 0 `DONE`**.
+- 2026-12-10: **Stage 3, изолированный прототип Zonos prefix streaming** (ветка
+  `research/stage3-zonos-prefix-prototype-2026-12-10` от `6ed3ec0` = M1.1;
+  `main` не тронут, push/merge нет; production-код не менялся). Отчёт
+  `REPORTS/STAGE_3_ZONOS_PREFIX_PROTOTYPE_RESEARCH.md` (16 разделов). Новый
+  исследовательский контур `experiments/zonos_prefix_streaming/stage3/`:
+  T0–T9 + T5b с уникальным `run_id`, отдельный consumer с независимой
+  телеметрией, adaptive pre-roll, ограниченный буфер, отмена, A/B-бенчмарк,
+  8 сценариев отмены, quality pack, 30-мин soak, акустический T7-зонд.
+  A/B (30 прогонов на bucket на режим, одинаковые фразы/seed): TTFA P50/P90
+  prefix **307/314, 306/314, 316/330** мс (short/medium/long) против baseline
+  **986/1319, 1744/2369, 3465/3714** мс; first PCM 326–358 мс; T6−T5b
+  17–46 мс; **0 underrun, 0 dropped, 0 ошибок** на 210 прогонах. Cold:
+  TTFA 318 против 1634 мс (загрузка ~6,1 с у обоих). Отмена: **8/8 PASS**
+  (ack 0,001–0,002 мс; in-flight остаток 9,4–24,1 мс; residual PCM учтён;
+  ресурсы освобождены; следующий синтез работает). Качество: SNR
+  46,7–53,3 дБ, 0 подозрительных стыков, ASR round-trip WER 0,0 на 12/12;
+  человеческое прослушивание **UNVERIFIED**. T7 (слышимый старт)
+  **UNVERIFIED** — акустический маршрут не зарегистрировал сигнал; T6 не
+  выдаётся за T7. Soak 30 мин: 1806,6 с, 518 прогонов, 0 underrun, 0 dropped,
+  VRAM drift 0,0 МБ, CUDA release 2290,3 МБ, 25/25 инъецированных ошибок
+  восстановлены, RAM +106,5 МБ (attribution `UNVERIFIED`); отдельный 3-мин
+  fault run дал явный `BufferOverflow` + recovery. Вердикт отчёта:
+  **NEEDS WORK** (нужны прослушивание владельца, T7 и интеграционные фазы).
+  Полный набор продукта на базе: `0xC0000005` воспроизводится 2/3 прогонов на
+  `6ed3ec0` (pre-existing, не связано с прототипом, не исправлялось).
 - 2026-12-10: **Stage 3, M1.1 - streaming readiness перед Zonos** (ветка
   `fix/stage3-m1-streaming-readiness-2026-12-10` от `715c92c`). **R-06**: входящая
   и fallback-очереди воспроизведения ограничены длительностью (60 с при частоте

@@ -1,0 +1,138 @@
+{
+  "environment": {
+    "python": "3.12.9",
+    "platform": "win32",
+    "torch": "2.11.0+cu128",
+    "cuda": "12.8",
+    "cuda_available": true,
+    "gpu": "NVIDIA GeForce RTX 5080",
+    "transformers": "4.57.3",
+    "model_repo": "Zyphra/ZONOS3-Mini-hf",
+    "model_revision": "e39d30df560125d9c434acd5cb0e83e4c2d64e0d"
+  },
+  "model": {
+    "repo": "Zyphra/ZONOS3-Mini-hf",
+    "revision": "e39d30df560125d9c434acd5cb0e83e4c2d64e0d",
+    "snapshot": "C:\\Users\\cyril\\.cache\\huggingface\\hub\\models--Zyphra--ZONOS3-Mini-hf\\snapshots\\e39d30df560125d9c434acd5cb0e83e4c2d64e0d",
+    "revision_policy": "pinned",
+    "fingerprint": {
+      "revision": "e39d30df560125d9c434acd5cb0e83e4c2d64e0d",
+      "files": {
+        "config.json": "8240d4ec52fa0403e1685c700df17e01d707888d962fcfa401edde0a62ac569b",
+        "configuration_zonos3.py": "a2f068eee6e4d4b85afdc219f3e74511026f5d804e5fb5d67223a7add656c0b0",
+        "modeling_zonos3.py": "ef938e3338d3d379ec62cbf3fb5d7d9f3eca5413eac4038d881b342e94c9f812",
+        "tokenizer.json": "065373b77939d79e27d86300c7c9112da8dcd7f36bd949fa658a7550ffdbfed0",
+        "tokenizer_config.json": "69bcf7601b2687e22a4f5519e32c5f89550f176fe69fb489f3d51b9a73b20411",
+        "special_tokens_map.json": "b500bca2c6aea722aed62e446af2a230c6a92c1d05f92a53a2a43f9a327b954b",
+        "voices.json": "e38c9517b995a3ac952adaef462a18271cacd359448ed57d9a9a6ee22b1e8174"
+      },
+      "weights": {
+        "model.safetensors": 2393730512,
+        "voices.safetensors": 239960
+      }
+    },
+    "reference": "B:\\Auraloom-TTS-Research-2026-12-08\\audio\\ref\\tts_ref\\zonos3-mini_reference.wav",
+    "reference_sig": [
+      "B:\\Auraloom-TTS-Research-2026-12-08\\audio\\ref\\tts_ref\\zonos3-mini_reference.wav",
+      479084,
+      1796887633
+    ],
+    "reference_seconds": 9.98,
+    "generation_config": {
+      "decode_context_frames": 30,
+      "headroom_db": 3.0,
+      "languages": {
+        "ar": null,
+        "bg": null,
+        "bn": null,
+        "cmn": "zh",
+        "cs": null,
+        "da": null,
+        "de": "de",
+        "el": null,
+        "en_gb": "en",
+        "en_us": "en",
+        "es": "es",
+        "fi": null,
+        "fr_fr": "fr",
+        "gu": null,
+        "he": null,
+        "hi": null,
+        "hu": null,
+        "id": null,
+        "it": "it",
+        "ja": "ja",
+        "ka": null,
+        "kn": null,
+        "ko": "ko",
+        "ml": null,
+        "mr": null,
+        "ms": null,
+        "nl": null,
+        "no": null,
+        "or": null,
+        "pa": null,
+        "pl": null,
+        "pt_br": "pt",
+        "ro": null,
+        "ru": null,
+        "sk": null,
+        "sv": null,
+        "ta": null,
+        "te": null,
+        "th": null,
+        "tl": null,
+        "tr": null,
+        "uk": null,
+        "ur": null,
+        "vi": null
+      },
+      "markup_tags": [
+        "laugh",
+        "breath",
+        "sigh",
+        "cough",
+        "panting",
+        "shouting",
+        "crying"
+      ],
+      "min_p": 0.0,
+      "output_limit_dbfs": -1.0,
+      "overlap_frames": 4,
+      "repetition_codebooks": 6,
+      "repetition_penalty": 2.4,
+      "repetition_window": 96,
+      "silence_frame": [
+        1918,
+        746,
+        3544,
+        234,
+        1267,
+        2914,
+        3944,
+        2849,
+        326,
+        1337
+      ],
+      "silence_prefill_frames": 3,
+      "silence_prefill_max_frames": 30,
+      "temperature": 0.75,
+      "top_p": 0.69,
+      "topk": 80
+    }
+  },
+  "load_ms": 6123,
+  "warmup": {
+    "ru": {
+      "ok": true,
+      "ms": 1910,
+      "error": ""
+    },
+    "es": {
+      "ok": true,
+      "ms": 975,
+      "error": ""
+    }
+  },
+  "downloads": "none - local snapshot only"
+}
