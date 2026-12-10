@@ -69,6 +69,9 @@
 | `Documentation/LEGAL/THIRD_PARTY_NOTICES.md` | Атрибуции | Это сводка, **не полный notices-файл** (см. LEGAL-аудит) |
 | `Documentation/LEGAL/LICENSE_MATRIX.csv` | Матрица лицензий | Генерируется `tools/legal_report.py`; вручную не править |
 | `Documentation/INVESTIGATIONS/MICROPHONE_INPUT_QUALITY.md` | Почему тихая речь распознавалась хуже | Историческое расследование; пороги исправлены |
+| `Documentation/REPORTS/STAGE3_1_T7_MEASUREMENT_REPORT.md` | Stage 3.1: реальный акустический T7 (Stage 3 prefix) | Prefix T7 P50 1,40–1,48 с против baseline 2,32–4,85; цели 500/700 мс не достигнуты из-за акустического маршрута (~1,0 с), не конвейера; 14/180 неудачных детекций |
+| `Documentation/REPORTS/STAGE3_1_FINAL_REPORT.md` | Stage 3.1: сводка A–D | Вердикт NEEDS WORK; человеческое прослушивание `UNVERIFIED` |
+| `Documentation/REPORTS/STAGE3_1_HUMAN_LISTENING_PROTOCOL.md` | Слепой A/B протокол владельца | Пак готов; результат `UNVERIFIED` до прослушивания |
 | `Documentation/CHANGELOG.md` | Подтверждённые изменения по датам | Первичный источник чисел и версий |
 
 ## 3. Юридический preflight `B:\Auraloom-Legal-Preflight-2026-12-07\`
