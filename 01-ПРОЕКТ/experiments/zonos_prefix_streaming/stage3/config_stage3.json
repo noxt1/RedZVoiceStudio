@@ -1,0 +1,88 @@
+{
+  "stage": "Stage 3 - isolated Zonos prefix-streaming research loop",
+  "date": "2026-12-10",
+  "base_sha": "6ed3ec078ded3f778de4a5fe382a7bfbf962a313",
+  "branch": "research/stage3-zonos-prefix-prototype-2026-12-10",
+  "model": {
+    "repo": "Zyphra/ZONOS3-Mini-hf",
+    "revision": "e39d30df560125d9c434acd5cb0e83e4c2d64e0d",
+    "dtype": "bfloat16",
+    "device": "cuda",
+    "reference_wav": "B:\\Auraloom-TTS-Research-2026-12-08\\audio\\ref\\ref10.wav",
+    "downloads_allowed": false
+  },
+  "stream": {
+    "chunk_frames": 15,
+    "first_chunk_frames": 1,
+    "hold_back_frames": 0,
+    "context_frames": 450,
+    "codebooks": "all (early partial decode OFF by default; separate experimental mode)",
+    "sampling": "checkpoint generation config defaults, same seed in both modes"
+  },
+  "consumer": {
+    "sample_rate_hz": 44100,
+    "blocksize_frames": 1024,
+    "max_buffer_s": 30.0,
+    "adaptive_preroll": true,
+    "adaptive_factor": 1.5,
+    "adaptive_p90_clamp_ms": [100, 1000],
+    "overflow_policy": "producer waits outside the callback; explicit BufferOverflow after timeout; cancel releases wait",
+    "persistent_stream": true,
+    "device": "CABLE Input (VB-Audio Virtual Cable) when present, else realtime clock simulation"
+  },
+  "timeline": {
+    "clock": "time.perf_counter (monotonic)",
+    "marks": ["T0 text received", "T1 text+conditioning ready", "T2 LM start",
+              "T3 first prefix available", "T4 first PCM fragment", "T5 PCM handed to consumer",
+              "T5b buffer start threshold", "T6 device callback took first samples",
+              "T7 independently registered first audible sound", "T8 generation done",
+              "T9 playback done"],
+    "rule": "T6 is never T7; T7 without an independent acoustic measurement is UNVERIFIED, never estimated"
+  },
+  "benchmark": {
+    "warm_runs_per_bucket_per_mode": 30,
+    "buckets": ["short", "medium", "long"],
+    "cold_starts_per_mode": 5,
+    "background_load_runs_per_bucket_per_mode": 5,
+    "background_load": "8 separate CPU-bound processes",
+    "modes": ["baseline (installed HF full synthesis, model.generate whole take + whole decode)",
+              "prefix (row LM + incremental stateful decode + experimental consumer)"],
+    "pairing": "same phrase, seed, model, revision, reference, precision, hardware in both modes"
+  },
+  "cancellation_scenarios": ["before_generation", "during_lm", "while_waiting_prefix",
+                             "during_decode", "during_pcm_handoff", "after_playback_started",
+                             "replace_current_phrase", "restart_after_cancel"],
+  "quality_set": ["s3_ru_s1", "s3_ru_m1", "s3_ru_m2", "s3_ru_m3", "s3_ru_m5", "s3_ru_m7",
+                  "s3_ru_l1", "s3_es_s1", "s3_es_m2", "s3_es_m3", "s3_es_m5", "s3_es_l1"],
+  "quality": {
+    "objective": ["SNR vs whole decode of the same rows (technical only)",
+                  "seam click detector", "duration ratio after offset",
+                  "trailing silence", "ASR round-trip (local faster-whisper, no download)"],
+    "human_listening": "UNVERIFIED - required, owner must run the blind protocol",
+    "snr_reference_only": "Stage 1 SNR 40-54 dB is not proof of quality"
+  },
+  "acoustic": {
+    "route": "physical output (Razer Nari Ultimate - Game) -> air -> fifine measurement microphone",
+    "probe": "0.5 s linear chirp 300->2500 Hz, amplitude 0.3, 5 ms fades",
+    "detection_threshold": 0.8,
+    "digital_loopback_accepted": false
+  },
+  "soak": {
+    "minutes": 30,
+    "phases": ["normal", "cancel every 8", "slow consumer (0.4x)", "fast consumer (3x, underruns expected and counted)",
+               "bounded-buffer pressure (0.5 s cap, 0.5x)", "stalled sink -> explicit overflow",
+               "injected decode error every 20 -> recovery run", "decoder re-init every run"],
+    "cuda_release_check": "backend.unload + empty_cache at the end, VRAM before/after"
+  },
+  "acceptance_targets": {
+    "acoustic_start_p50_ms": 500,
+    "acoustic_start_p90_ms": 1000,
+    "ttfa_p50_ms": 500,
+    "ttfa_p90_ms": 700,
+    "underruns_control_set": 0,
+    "decode_errors_control_set": 0,
+    "note": "TTFA passing while acoustic start fails is not full success"
+  },
+  "results_root": "B:\\Auraloom-BuildWork\\tmp\\stage3-zonos-prefix",
+  "experiment_switch": "AURALOOM_ZONOS_PREFIX_EXPERIMENT=0 disables everything"
+}

@@ -1,0 +1,18 @@
+{
+  "config": {
+    "out_device_index": 18,
+    "out_device_name": "Наушники (Razer Nari Ultimate - Game)",
+    "mic_name": "Микрофон (2- fifine Microphone)",
+    "threshold": 0.8,
+    "probe": "0.5 s linear chirp 300->2500 Hz, amplitude 0.3, 5 ms fades",
+    "capture_sr": 48000,
+    "play_sr": 48000,
+    "rule": "T7 is only registered when correlation >= threshold; otherwise UNVERIFIED",
+    "digital_loopback_accepted": false,
+    "route": "physical output -> air -> measurement microphone"
+  },
+  "chirp": {},
+  "phrase": {},
+  "t7": "UNVERIFIED",
+  "reason": "acoustic probe failed: TimeoutError: microphone capture did not start within 3 s"
+}

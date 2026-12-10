@@ -1,0 +1,87 @@
+{
+  "run_id": "soak-summary-20261210T072238Z-9b61e6f2",
+  "started_utc": "20261210T072238Z",
+  "minutes_requested": 3.0,
+  "wall_s": 182.3,
+  "environment": {
+    "python": "3.12.9",
+    "platform": "win32",
+    "torch": "2.11.0+cu128",
+    "cuda": "12.8",
+    "cuda_available": true,
+    "gpu": "NVIDIA GeForce RTX 5080",
+    "transformers": "4.57.3",
+    "model_repo": "Zyphra/ZONOS3-Mini-hf",
+    "model_revision": "e39d30df560125d9c434acd5cb0e83e4c2d64e0d"
+  },
+  "load_ms": 6139,
+  "warmup": {
+    "ru": {
+      "ok": true,
+      "ms": 1915,
+      "error": ""
+    },
+    "es": {
+      "ok": true,
+      "ms": 982,
+      "error": ""
+    }
+  },
+  "model_revision": "e39d30df560125d9c434acd5cb0e83e4c2d64e0d",
+  "device": null,
+  "runs": 49,
+  "errors": 3,
+  "cancels": 7,
+  "injected_errors": 2,
+  "recovery_runs": 3,
+  "recovery_ok": 3,
+  "underruns_total": 0,
+  "underrun_frames_total": 0,
+  "dropped_total": 0,
+  "discarded_on_cancel_total": 37956,
+  "overflow_total": 1,
+  "max_buffer_ms": 5499.8,
+  "ram_first_mb": 2259.5,
+  "ram_last_mb": 2361.7,
+  "ram_drift_mb": 102.2,
+  "vram_first": {
+    "vram_allocated_mb": 2299.4,
+    "vram_reserved_mb": 2686.0,
+    "vram_peak_allocated_mb": 2524.3,
+    "vram_peak_reserved_mb": 2686.0
+  },
+  "vram_last": {
+    "vram_allocated_mb": 2299.4,
+    "vram_reserved_mb": 3598.0,
+    "vram_peak_allocated_mb": 2530.7,
+    "vram_peak_reserved_mb": 3598.0
+  },
+  "vram_allocated_drift_mb": 0.0,
+  "cuda_release": {
+    "vram_before_unload": {
+      "vram_allocated_mb": 2299.4,
+      "vram_reserved_mb": 3598.0,
+      "vram_peak_allocated_mb": 2530.7,
+      "vram_peak_reserved_mb": 3598.0
+    },
+    "vram_after_release": {
+      "vram_allocated_mb": 9.1,
+      "vram_reserved_mb": 22.0,
+      "vram_peak_allocated_mb": 2530.7,
+      "vram_peak_reserved_mb": 3598.0
+    },
+    "freed_allocated_mb": 2290.3
+  },
+  "per_bucket_runs": {
+    "short": 15,
+    "medium": 28,
+    "long": 6
+  },
+  "max_wall_s": 9.41,
+  "raw_csv": "B:\\Auraloom-BuildWork\\tmp\\stage3-zonos-prefix\\runs\\soak_20261210T071927Z.csv",
+  "notes": [
+    "One soak is not a universal guarantee.",
+    "Errors are explicit and followed by a recovery run.",
+    "Underruns in the fast-device phase are expected and counted, never hidden."
+  ]
+}

@@ -1,0 +1,9 @@
+scenario,verdict,acknowledged,ack_delay_ms,ack_to_stop_ms,ack_to_release_ms,rows_at_cancel,rows_after_ack,decodes_after_ack,generation_stopped,resources_released,decoder_collected,vram_delta_mb,playback_stopped,residual_pcm_ms,consumer_underruns,next_synthesis_ok,error
+before_generation,PASS,True,0.0,0.02,0.02,0,0,0,True,True,True,0.0,True,0.0,0,True,
+during_lm,PASS,True,0.002,0.01,0.03,3,0,0,True,True,True,0.0,True,0.0,0,True,
+while_waiting_prefix,PASS,True,0.002,0.01,0.03,5,0,0,True,True,True,0.0,True,0.0,0,True,
+during_decode,PASS,True,0.001,24.14,24.17,11,0,1,True,True,True,0.0,True,33.3,0,True,
+during_pcm_handoff,PASS,True,0.001,0.01,0.04,10,0,0,True,True,True,0.0,True,0.0,0,True,
+after_playback_started,PASS,True,0.001,9.41,9.44,12,0,0,True,True,True,0.0,True,143.4,0,True,
+replace_current_phrase,PASS,True,0.001,22.84,22.86,12,0,0,True,True,True,0.0,True,143.4,0,True,
+restart_after_cancel,PASS,True,0.001,24.14,24.17,12,0,0,True,True,True,0.0,True,143.4,0,True,
