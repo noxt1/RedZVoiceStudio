@@ -192,6 +192,26 @@ class MicBridgeLifecycleTests(unittest.TestCase):
         self.assertEqual(bridge.state, mic_bridge.STATE_RUNNING)
         bridge.stop()
 
+    def test_ensure_alive_race_stops_fresh_stream_outside_lock(self):
+        """R-04: stop() свежего потока не под _lock, даже в гонке с stop()."""
+        fake = FakeSD()
+        bridge = self._bridge(fake)
+        bridge.start()
+        locked_seen = []
+
+        class Fresh(FakeStream):
+            def stop(inner):
+                locked_seen.append(bridge._lock.locked())
+                super().stop()
+
+        fake.OutputStream = lambda **kwargs: Fresh("fresh")
+        bridge._closing = True      # stop() прошёл, пока поток открывался
+        note = bridge.ensure_alive()
+        self.assertEqual(note, "выход закрыт")
+        self.assertEqual(locked_seen, [False],
+                         "fresh.stop() вызван под _lock (R-04)")
+        bridge.stop()
+
     def test_idempotent_start_and_stop(self):
         fake = FakeSD()
         bridge = self._bridge(fake)

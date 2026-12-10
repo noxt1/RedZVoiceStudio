@@ -797,16 +797,22 @@ class MicBridge:
         except Exception as exc:  # noqa: BLE001
             return f"выход не переоткрылся: {type(exc).__name__}: {exc}"
         with self._lock:
-            if self._closing or not self.running:
-                # stop() прошёл, пока поток открывался: не оставляем
-                # работающий поток после закрытия моста.
-                try:
-                    fresh.stop()
-                    fresh.close()
-                except Exception:
-                    pass
-                return "выход закрыт"
-            self._out = fresh
+            closing = self._closing or not self.running
+            if not closing:
+                self._out = fresh
+        if closing:
+            # stop() прошёл, пока поток открывался: не оставляем работающий
+            # поток после закрытия моста. stop()/close() - ВНЕ замка (R-04):
+            # колбэк свежего потока берёт тот же _lock.
+            try:
+                fresh.stop()
+            except Exception:
+                pass
+            try:
+                fresh.close()
+            except Exception:
+                pass
+            return "выход закрыт"
         return "выход переоткрыт после сбоя"
 
     def metrics_snapshot(self) -> dict:
