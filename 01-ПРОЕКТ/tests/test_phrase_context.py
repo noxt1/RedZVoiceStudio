@@ -335,8 +335,8 @@ class TtsPriorityTests(unittest.TestCase):
         self.assertIsInstance(gate, live_translate._TtsGate)
         orig_acquire = gate.acquire
 
-        def spy(priority=live_translate._TtsGate.PRIO_OUT):
-            orig_acquire(priority)
+        def spy(priority=live_translate._TtsGate.PRIO_OUT, cancel=None):
+            orig_acquire(priority, cancel=cancel)
             self.order.append(threading.current_thread().name)
 
         gate.acquire = spy  # type: ignore[method-assign]

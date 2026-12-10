@@ -82,6 +82,12 @@ try:
 except Exception:  # noqa: BLE001
     diag = None
 
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import synth_scheduler
+except Exception:  # noqa: BLE001
+    synth_scheduler = None
+
 
 def _diag_run_id() -> str:
     """Идентификатор запуска движка: общий для всех его событий."""
@@ -864,6 +870,13 @@ def _terminate_proc(proc, timeout: float = 8.0) -> None:
         pass
 
 
+# F-1: сравнивать метки времени РАЗНЫХ процессов можно только при общей базе
+# часов. На Windows time.monotonic - это QPC, общий для всех процессов
+# (проверено в M1: 0,097 мс расхождения). На других платформах базу не
+# гарантируем - там производные задержки не считаются, хранятся только метки.
+CROSS_PROCESS_CLOCKS_COMPARABLE = sys.platform == "win32"
+
+
 class _AckInbox:
     """Приёмник ACK воспроизведения в движке (Stage 3, M1).
 
@@ -918,8 +931,19 @@ class _AckInbox:
         if msg["kind"] == "consumed" and msg["frames"] <= 0:
             return False
         ts = msg.get("timestamp")
-        return (isinstance(ts, (int, float)) and not isinstance(ts, bool)
-                and float(ts) >= 0.0)
+        if not (isinstance(ts, (int, float)) and not isinstance(ts, bool)
+                and float(ts) >= 0.0):
+            return False
+        # F-1: новые метки необязательны (совместимость со старым GUI), но
+        # если пришли - должны быть числами.
+        for name in ("event_ts", "ack_emit_ts", "callback_ts", "last_take_ts"):
+            value = msg.get(name)
+            if value is None:
+                continue
+            if (not isinstance(value, (int, float))
+                    or isinstance(value, bool) or float(value) < 0.0):
+                return False
+        return True
 
     def _evict(self) -> None:
         victim = None
@@ -964,7 +988,8 @@ class _AckInbox:
             if len(self._state) >= self.MAX_KEYS:
                 self._evict()
             st = {"epoch": 0, "seq": 0, "consumed": 0, "buffered": 0,
-                  "terminal": False}
+                  "terminal": False, "ack_receive_ts": 0.0,
+                  "emit_to_receive_ms": None, "event_to_receive_ms": None}
             self._state[key] = st
         elif st["terminal"]:
             if kind != "consumed" or frames < st["consumed"]:
@@ -975,6 +1000,7 @@ class _AckInbox:
             # терминальным: поздний ACK не открывает запрос заново.
             st["consumed"] = frames
             st["seq"] = max(st["seq"], seq)
+            self._stamp_receive(st, msg)
             self.accepted += 1
             return True
 
@@ -1004,8 +1030,30 @@ class _AckInbox:
                 return False
             st["consumed"] = frames
         st["seq"] = seq
+        self._stamp_receive(st, msg)
         self.accepted += 1
         return True
+
+    def _stamp_receive(self, st: dict, msg) -> None:
+        """F-1: сохранить ВРЕМЯ ПОЛУЧЕНИЯ отдельно от времени отправки.
+
+        ``ack_receive_ts`` - всегда. Производные интервалы - только если базы
+        часов процессов сравнимы (Windows QPC); иначе чужие часы не вычитаем.
+        """
+        receive = time.monotonic()
+        st["ack_receive_ts"] = receive
+        emit_ts = msg.get("ack_emit_ts", msg.get("timestamp"))
+        if CROSS_PROCESS_CLOCKS_COMPARABLE and emit_ts is not None:
+            st["emit_to_receive_ms"] = round(
+                (receive - float(emit_ts)) * 1000.0, 3)
+        else:
+            st["emit_to_receive_ms"] = None
+        event_ts = msg.get("event_ts")
+        if CROSS_PROCESS_CLOCKS_COMPARABLE and event_ts is not None:
+            st["event_to_receive_ms"] = round(
+                (receive - float(event_ts)) * 1000.0, 3)
+        else:
+            st["event_to_receive_ms"] = None
 
     def note_terminal(self, sink_id: str, request_id: str) -> None:
         """Отметить терминальное состояние запроса (поток закрыт/отменён).
@@ -1055,17 +1103,30 @@ def log(msg: str) -> None:
 class _TtsHold:
     """Захват защёлки XTTS на время блока (для `with`)."""
 
-    def __init__(self, gate: "_TtsGate", priority: int) -> None:
+    def __init__(self, gate: "_TtsGate", priority: int,
+                 cancel=None) -> None:
         self._gate = gate
         self._priority = priority
+        self._cancel = cancel
 
     def __enter__(self) -> "_TtsHold":
-        self._gate.acquire(self._priority)
+        self._gate.acquire(self._priority, cancel=self._cancel)
         return self
 
     def __exit__(self, *exc) -> bool:
         self._gate.release()
         return False
+
+
+class _SeqCancel:
+    """Адаптер для _TtsGate: отмена входящей озвучки по seq."""
+
+    def __init__(self, engine: "Engine", seq: int) -> None:
+        self._engine = engine
+        self._seq = int(seq)
+
+    def is_set(self) -> bool:
+        return self._engine._incoming_cancelled(self._seq)
 
 
 class _TtsGate:
@@ -1095,14 +1156,26 @@ class _TtsGate:
         # Сколько последний acquire ждал — по потоку, для строки таймингов.
         self._tls = threading.local()
 
-    def acquire(self, priority: int = PRIO_OUT) -> None:
+    def acquire(self, priority: int = PRIO_OUT, cancel=None) -> None:
+        """Захватить защёлку. ``cancel`` (CancelToken|Event) прерывает ожидание.
+
+        Таймаут ожидания нужен только для проверки отмены: notify_all
+        будит немедленно, поэтому обычная задержка не растёт.
+        """
         t0 = time.perf_counter()
         with self._cond:
             self._waiting[priority] += 1
             try:
                 while self._busy or any(self._waiting[p]
                                         for p in range(priority)):
-                    self._cond.wait()
+                    if cancel is not None and cancel.is_set():
+                        if (synth_scheduler is not None
+                                and hasattr(synth_scheduler,
+                                            "SynthesisCancelled")):
+                            raise synth_scheduler.SynthesisCancelled(
+                                "tts_gate_wait")
+                        return
+                    self._cond.wait(0.05)
                 self._busy = True
             finally:
                 self._waiting[priority] -= 1
@@ -1118,9 +1191,9 @@ class _TtsGate:
             self._busy = False
             self._cond.notify_all()
 
-    def hold(self, priority: int = PRIO_IN) -> _TtsHold:
+    def hold(self, priority: int = PRIO_IN, cancel=None) -> _TtsHold:
         """Захватить замок на время блока с указанным приоритетом."""
-        return _TtsHold(self, priority)
+        return _TtsHold(self, priority, cancel)
 
     def __enter__(self) -> "_TtsGate":
         # Обычный `with self.lock` — это исходящий синтез/пересборка голоса.
@@ -1169,6 +1242,14 @@ class Engine:
         # Одна TTS-модель на оба направления; замок с приоритетом, чтобы
         # исходящий перевод не стоял за очередью входящих фраз.
         self.lock = _TtsGate()
+        # M3: доступ к Engine сериализован между IPC-циклом, рабочим синтеза
+        # и воркером входящей озвучки. RLock - потому что вложенные вызовы
+        # (process_outgoing -> speak) идут из одного потока.
+        self.engine_lock = threading.RLock()
+        # Токен отмены ТЕКУЩЕГО задания в этом потоке (ставит планировщик).
+        self._cancel_local = threading.local()
+        # Отменённые seq входящей озвучки: сигнал из IPC-цикла.
+        self._incoming_cancel: set[int] = set()
         self.load_ms = 0
         # Уровень живости (0 — ровно, 3 — максимум). Пользователь задаёт
         # ползунком; тон фразы сдвигает параметры поверх него.
@@ -3336,6 +3417,12 @@ class Engine:
         try:
             self._process_outgoing_inner(pcm, sr, floor, seq, capture)
         except Exception as exc:  # noqa: BLE001
+            if (synth_scheduler is not None
+                    and isinstance(exc, synth_scheduler.SynthesisCancelled)):
+                # Отмена - не ошибка движка: не шлём operation_error.
+                log("[engine] исходящий синтез отменён")
+                emit({"event": "done", "seq": seq, "cancelled": True})
+                return
             fields = (diag.error_fields(exc) if diag is not None else {})
             log(f"[engine] операция не удалась: {type(exc).__name__}: {exc}")
             self._diag("IPC", "FAILED", reason_code="operation_failed",
@@ -3357,6 +3444,29 @@ class Engine:
                 "op_id") or "")
         except Exception:
             return ""
+
+    # ---------- отмена синтеза (M3) ----------
+    def _cancel_token(self):
+        """Токен отмены текущего задания в этом потоке (ставит планировщик)."""
+        local = getattr(self, "_cancel_local", None)
+        return getattr(local, "token", None) if local is not None else None
+
+    def _cancel_requested(self) -> bool:
+        token = self._cancel_token()
+        return token is not None and token.is_set()
+
+    def note_incoming_cancel(self, seq: int) -> None:
+        """Сигнал отмены входящей озвучки по seq (из IPC-цикла)."""
+        seq = int(seq)
+        with self._incoming_jobs_lock:
+            self._incoming_cancel.add(seq)
+            # Реестр отмен ограничен: старые seq уже не могут прийти.
+            for old in [s for s in self._incoming_cancel if s < seq - 64]:
+                self._incoming_cancel.discard(old)
+
+    def _incoming_cancelled(self, seq: int) -> bool:
+        with self._incoming_jobs_lock:
+            return int(seq) in self._incoming_cancel
 
     def _process_outgoing_inner(self, pcm: bytes, sr: int, floor: float,
                                 seq: int, capture: dict | None = None) -> None:
@@ -4344,6 +4454,9 @@ class Engine:
     # ---------- синтез потоком ----------
     def _emit_chunk(self, part: np.ndarray, seq: int) -> None:
         """Отдать кусок аудио в GUI (base64 int16)."""
+        if self._cancel_requested():
+            # После отмены ни один новый чанк не достигает воспроизведения.
+            return
         t0 = getattr(self, "_out_t0", None)
         if t0 is not None and not getattr(self, "_out_first_sent", False):
             self._out_first_sent = True
@@ -4384,6 +4497,8 @@ class Engine:
         Идёт в отдельный event incoming_chunk, чтобы GUI мог разделить
         исходящий перевод (в кабель) и входящий (в наушники).
         """
+        if self._incoming_cancelled(seq):
+            return
         pcm = (np.clip(part, -1.0, 1.0) * 32767).astype(np.int16)
         emit({"event": "incoming_chunk", "seq": seq,
               "pcm": base64.b64encode(pcm.tobytes()).decode("ascii")})
@@ -4416,7 +4531,8 @@ class Engine:
         # XTTS — одна модель в памяти на оба направления. Без блокировки
         # входящая озвучка (свой поток) и исходящая лезли в неё
         # одновременно: часть фраз озвучивалась битым звуком или молча.
-        with self.lock:
+        # cancel: отменённое задание не ждёт защёлку вечно (M3).
+        with self.lock.hold(_TtsGate.PRIO_OUT, cancel=self._cancel_token()):
             parts = list(self._tts_stream(
                 spoken, lang or self.lang, params))
         if not parts:
@@ -4558,12 +4674,21 @@ class Engine:
             # Блокировка на всё время синтеза: XTTS не является
             # потокобезопасным, а входящая (русская) озвучка идёт своим
             # потоком. Без неё часть фраз оставалась без звука.
-            with self.lock:
+            # cancel: отмена прерывает и ожидание защёлки, и сам поток чанков.
+            with self.lock.hold(_TtsGate.PRIO_OUT,
+                                cancel=self._cancel_token()):
                 for part in self._tts_stream(spoken, tts_code, params):
+                    if self._cancel_requested():
+                        self.cancelled += 1
+                        log("[engine] синтез отменён - поток чанков оборван")
+                        break
                     if first_ms is None:
                         first_ms = int((time.time() - t0) * 1000)
                     self._emit_chunk(part, seq)
         except Exception as exc:
+            if (synth_scheduler is not None
+                    and isinstance(exc, synth_scheduler.SynthesisCancelled)):
+                raise
             log(f"[engine] синтез не удался: {type(exc).__name__}: {exc}")
             fields = (diag.error_fields(exc) if diag is not None else {})
             fields.update(reason_code="synthesis_error",
@@ -4630,7 +4755,23 @@ class Engine:
                 op_id = self._incoming_ops.pop(int(seq), "")
             try:
                 self._incoming_cur_op = op_id
-                self._synthesize_incoming(text, seq, voice_profile, lang)
+                # Engine не потокобезопасен: ждём общий замок, но отмена
+                # освобождает и это ожидание (M3).
+                acquired = False
+                while not acquired:
+                    acquired = self.engine_lock.acquire(timeout=0.02)
+                    if not acquired and self._incoming_cancelled(seq):
+                        break
+                if acquired:
+                    try:
+                        self._synthesize_incoming(text, seq, voice_profile,
+                                                  lang)
+                    finally:
+                        self.engine_lock.release()
+                else:
+                    log(f"[engine] входящая озвучка #{seq} отменена до старта")
+                    emit({"event": "incoming_done", "seq": seq, "ms": 0,
+                          "cancelled": True})
             except Exception as exc:  # noqa: BLE001
                 log(f"[engine] входящая озвучка: {type(exc).__name__}: {exc}")
                 emit({"event": "incoming_done", "seq": seq, "ms": 0})
@@ -4687,8 +4828,14 @@ class Engine:
             torch.manual_seed(seed)
             # Входящая озвучка — низкий приоритет: если пользователь начал
             # говорить, исходящий синтез пройдёт раньше следующей фразы.
-            with self.lock.hold(_TtsGate.PRIO_IN):
+            # cancel: отмена по seq прерывает и ожидание, и поток чанков.
+            with self.lock.hold(_TtsGate.PRIO_IN,
+                                cancel=_SeqCancel(self, seq)):
                 for part in self._tts_stream(spoken, lang, params):
+                    if self._incoming_cancelled(seq):
+                        self.cancelled += 1
+                        log("[engine] входящий синтез отменён по запросу")
+                        break
                     if gen != self.gen:
                         # язык/режим сменились — старый перевод не озвучиваем
                         self.cancelled += 1
@@ -4808,6 +4955,41 @@ def main() -> None:
     # событие обрабатывается O(1), без ответа и без cmd_start/cmd_done.
     ack_inbox = _AckInbox()
 
+    # ---- M3: синтез в одном постоянном рабочем потоке ----------------
+    # IPC-цикл остаётся только управлением: он читает stdin непрерывно,
+    # пока рабочий синтезирует. Engine не потокобезопасен - весь доступ
+    # сериализован engine_lock (тот же RLock держит и воркер входящей
+    # озвучки). Один рабочий поток на процесс, не поток на запрос.
+    engine_lock = engine.engine_lock
+    ENGINE_GUARD_TIMEOUT = 0.05
+
+    def _run_synthesis(job) -> None:
+        payload = job.payload
+        if job.command == "translate":
+            pcm = base64.b64decode(payload.get("pcm", ""))
+            engine.process_outgoing(
+                pcm, int(payload.get("sr", SR_ASR)),
+                float(payload.get("floor", 0.0)), payload.get("seq", 0),
+                op_id=str(payload.get("op_id") or "") or None,
+                capture=payload.get("capture") or {})
+        elif job.command == "speak":
+            engine.speak(payload.get("text", ""), payload.get("seq", 0),
+                         lang=payload.get("lang"))
+
+    scheduler = None
+    if synth_scheduler is not None:
+        scheduler = synth_scheduler.SynthesisScheduler(
+            engine, _run_synthesis, emit, log=log, max_queue=8,
+            engine_lock=engine_lock)
+
+    # Управляющие команды: не трогают Engine и никогда не ждут синтез.
+    _CONTROL_CMDS = {"ping", "ack", "cancel", "stop", "shutdown", "health",
+                     "status", "quit"}
+    # Транспорт звука собеседника: состояние защищено своими очередями,
+    # TTS-модель не трогается - не блокируем его за синтезом.
+    _NO_LOCK_CMDS = _CONTROL_CMDS | {"peer"}
+    _ASYNC_CMDS = ({"translate", "speak"} if scheduler is not None else set())
+
     for line in sys.stdin:
         line = line.strip()
         if not line:
@@ -4836,7 +5018,71 @@ def main() -> None:
             emit({"event": "cmd_start", "cmd": str(cmd or ""),
                   "id": _cmd_id, "ts": _cmd_t0,
                   "run_id": _diag_run_id()})
+        deferred = False
+        guarded = False
         try:
+            if cmd in _ASYNC_CMDS:
+                # Синтез - в рабочий поток. IPC отвечает ПРИЁМОМ сразу и не
+                # ждёт завершения: cmd_done придёт от рабочего (фактическое
+                # завершение), а не от цикла чтения.
+                job = scheduler.submit(str(cmd), msg, _cmd_id,
+                                       arrival_ts=_cmd_t0)
+                if job is None:
+                    emit({"event": "busy", "cmd": str(cmd), "id": _cmd_id,
+                          "reason": "synthesis_queue_full",
+                          "ts": time.time()})
+                else:
+                    deferred = True
+                    emit({"event": "cmd_accepted", "cmd": str(cmd),
+                          "id": _cmd_id, "job_id": job.job_id,
+                          "queue_depth": scheduler.status()["queue_depth"],
+                          "ts": time.time()})
+                continue
+            if cmd == "cancel":
+                ids = scheduler.cancel(
+                    job_id=msg.get("job_id"), seq=msg.get("seq"),
+                    op_id=msg.get("op_id"), all_jobs=bool(msg.get("all")),
+                    reason=str(msg.get("reason") or "cancel"))
+                if msg.get("seq") is not None:
+                    try:
+                        engine.note_incoming_cancel(int(msg["seq"]))
+                    except Exception:
+                        pass
+                emit({"event": "cancel_receipt", "id": _cmd_id,
+                      "targets": ids, "ts": time.time()})
+                continue
+            if cmd == "stop":
+                ids = scheduler.stop_all("stop")
+                try:
+                    engine.note_incoming_cancel(engine._incoming_seq)
+                except Exception:
+                    pass
+                emit({"event": "stop_receipt", "id": _cmd_id,
+                      "targets": ids, "ts": time.time()})
+                continue
+            if cmd == "shutdown":
+                ids = scheduler.stop_all("shutdown")
+                emit({"event": "shutdown_receipt", "id": _cmd_id,
+                      "targets": ids, "ts": time.time()})
+                break
+            if cmd in ("health", "status"):
+                emit({"event": str(cmd), "id": _cmd_id, "ts": time.time(),
+                      "scheduler": (scheduler.status()
+                                    if scheduler is not None else None),
+                      "ack": {"accepted": ack_inbox.accepted,
+                              "rejected": ack_inbox.rejected,
+                              "duplicates": ack_inbox.duplicates,
+                              "overflow": ack_inbox.overflow}})
+                continue
+            if cmd not in _NO_LOCK_CMDS:
+                # Всё, что трогает Engine, сериализовано с синтезом.
+                guarded = engine_lock.acquire(timeout=ENGINE_GUARD_TIMEOUT)
+                if not guarded:
+                    # Перегрузка: явный busy, команда не выполняется молча.
+                    emit({"event": "busy", "cmd": str(cmd), "id": _cmd_id,
+                          "reason": "engine_serialized",
+                          "ts": time.time()})
+                    continue
             if cmd == "ping":
                 emit({"event": "pong", "id": _cmd_id, "ts": time.time(),
                       "echo_ts": msg.get("ts"), "run_id": _diag_run_id(),
@@ -5018,6 +5264,9 @@ def main() -> None:
                                       msg.get("lang"),
                                       str(msg.get("op_id") or ""))
             elif cmd == "quit":
+                # Отмена не должна ждать синтез: сигнал ставится сразу.
+                if scheduler is not None:
+                    scheduler.stop_all("quit")
                 break
             elif cmd == "unload":
                 # Явная выгрузка моделей БЕЗ завершения процесса.
@@ -5035,11 +5284,17 @@ def main() -> None:
                   "traceback": traceback.format_exc()})
             log(traceback.format_exc())
         finally:
-            if cmd not in ("ping", "ack"):
+            if guarded:
+                engine_lock.release()
+            # Для асинхронного синтеза cmd_done отправляет РАБОЧИЙ в момент
+            # фактического завершения; цикл не должен опережать его.
+            if cmd not in ("ping", "ack") and not deferred:
                 emit({"event": "cmd_done", "cmd": str(cmd or ""),
                       "id": _cmd_id, "ts": time.time(),
                       "duration_ms": int((time.time() - _cmd_t0) * 1000),
                       "run_id": _diag_run_id()})
+    if scheduler is not None:
+        scheduler.shutdown(2.0)
     _heartbeat_stop.set()
     log("[engine] завершение")
 
