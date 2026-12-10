@@ -11,6 +11,39 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-10 (Stage 3, M1.1: streaming readiness - R-06, M3, F-2, F-1, MicBridge)
+
+- Ветка `fix/stage3-m1-streaming-readiness-2026-12-10` от `715c92c` (M1);
+  `main` `9fc19e4` не тронут, push/merge нет.
+- Новый отчёт `REPORTS/STAGE_3_M1_1_STREAMING_READINESS.md`.
+- **R-06**: `_incoming_q` и fallback `_play_queue` - ограниченные
+  `BoundedPcmQueue` (60 с по частоте потока, 4096 элементов, 120 с возраст,
+  watermark 75/50 %). Политики: захваченный звук - вытеснение с учётом в
+  ledger; TTS - backpressure вне колбэка и ЯВНАЯ ошибка вместо потери;
+  CONTROL - busy. Аудио-колбэк не ждёт. `app/audio_queue.py` (D-32).
+- **M3**: синтез (`translate`, `speak`) - в одном постоянном рабочем потоке
+  (`tools/synth_scheduler.py`); IPC-цикл обрабатывает ping/ack/cancel/stop/
+  shutdown/health/status независимо; доступ к Engine сериализован
+  `engine_lock`; отмена - `CancelToken`, освобождает ожидающих; `cmd_done`
+  от рабочего с раздельными arrival/accepted/started/cancel/completed.
+  Замер: 240 управляющих запросов за 5-секундный синтез, ping P95 0,32 мс,
+  P99 0,40 мс, cancel-receipt P95 1,58 мс (D-31, закрывает D-30; уточняет
+  D-27).
+- **F-2**: реестр курсоров ACK согласован с ledger (256 = 256, +1024 seen):
+  активные не вытесняются, вытесненные не регистрируются заново, при
+  переполнении - явный overflow. Warm: `registered` 100 вместо churn
+  (D-33).
+- **F-1**: ACK несёт `event_ts` (время факта), `ack_emit_ts` (отправка),
+  `callback_ts`, `last_take_ts`; приёмник хранит `ack_receive_ts`. `timestamp`
+  остаётся временем отправки. Кросс-процессные разности - только при общей
+  базе часов (Windows QPC) (D-34).
+- **MicBridge**: явный жизненный цикл NEW/STARTING/RUNNING/STOPPING/STOPPED/
+  FAILED и полный откат `start()` на любом шаге: потоки остановлены и
+  закрыты, состояние FAILED, исходное исключение сохранено, ошибки очистки -
+  отдельно; stop/close вне `_lock` (R-04) (D-35).
+- Полный набор: **1186 OK, 1 skip** (база 1135; +53 теста, 2 переписаны),
+  `compileall` exit 0. Stress/soak и hardware - в отчёте.
+
 ## 2026-12-09 (Stage 3, M1: ACK-контракт и проверка гонок)
 
 - Ветка `feat/stage3-m1-playback-ack-2026-12-09` от локального `b22a67b`
