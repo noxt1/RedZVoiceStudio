@@ -7,7 +7,7 @@ Result of Stream C (Prefix research), Wave 1.
 | Package | `C_PREFIX_RESEARCH` |
 | Branch | `wave1-c-prefix-research` |
 | Base SHA | `8de9f63` (`docs(plan): record Stage 3.1 human gate INCONCLUSIVE and prepare four agent streams`) |
-| Final SHA | recorded in the header commit that follows the content commit (a commit cannot contain its own SHA) |
+| Final SHA | content commit `c6962f9`; this header line is updated in the following commit (a commit cannot contain its own SHA) |
 | Date | 2026-12-10 |
 | Scope | Documentation only: no production code, no integration, no GPU run, no listening session |
 | Human Listening Gate | **INCONCLUSIVE** - quoted, never upgraded to a Prefix advantage |
