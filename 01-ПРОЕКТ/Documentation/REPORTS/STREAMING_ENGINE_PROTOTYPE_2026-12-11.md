@@ -30,7 +30,7 @@ prototype implements them (`AudioChunkBuffer`, `TTSBackend` vocabulary,
 |---|---|---|
 | New prototype suite | `python -m unittest tests.streaming.test_streaming_engine_runtime` | **19 OK** |
 | Whole streaming suite (contracts + fakes + prototype) | `python -m unittest discover -s tests\streaming -t tests -q` | **181 OK**, 0.68 s |
-| Full project suite | `python -X faulthandler -m unittest discover -s tests -q` (offscreen) | **1503 OK, 1 skip**, 79.8 s, exit 0 (`B:\Auraloom-Streaming-Owner-Acceptance-2026-12-11\full_suite.log`) |
+| Full project suite | `python -X faulthandler -m unittest discover -s tests -q` (offscreen) | **1513 OK, 1 skip**, 73.4 s, exit 0 (`B:\Auraloom-Streaming-Owner-Acceptance-2026-12-11\full_suite_final2.log`) |
 | Byte-compile | `python -m compileall -q app tools tests auraloom_stream experiments\...` | exit 0 |
 | Model-download tests | `python -m unittest tests.test_model_download` | **24 OK** |
 | Incoming ASR diagnostics | `python -m unittest tests.test_incoming_asr_diagnostics` | **5 OK** |
