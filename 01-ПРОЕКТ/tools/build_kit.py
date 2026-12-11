@@ -29,16 +29,17 @@ import zlib
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(APP)
 
-# Каталог рабочей сборки Setup/Uninstall. По умолчанию прежний app/build;
-# AURALOOM_BUILD_DIR позволяет увести её на другой диск, когда на системном
-# мало места (дисковая политика проекта). Содержимое не меняется.
-BUILD_ROOT = os.environ.get("AURALOOM_BUILD_DIR") or os.path.join(APP, "build")
-
 try:  # запуск и как tools/build_kit.py, и как tools.build_kit из тестов
-    from tools import build_retention, packaging_rules
+    from tools import build_env, build_retention, packaging_rules
 except ImportError:  # pragma: no cover
+    import build_env
     import build_retention
     import packaging_rules
+
+# Каталог рабочей сборки Setup/Uninstall. B: — диск сборок (дисковая
+# политика проекта), AURALOOM_BUILD_DIR переопределяет корень. Содержимое
+# не меняется.
+BUILD_ROOT = build_env.build_root("pyinstaller")
 
 # Документы тестера кладутся в корень комплекта: человек, который не знает
 # проекта, должен найти инструкцию рядом с Setup.exe, а не в Git.
@@ -544,6 +545,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true",
                         help="ротировать даже замороженный CURRENT")
     args = parser.parse_args(argv)
+    build_env.start_log(build_env.build_root("logs"), "build-kit")
     # "--no-docs" — документированный путь внутренней коммерческой сборки,
     # поэтому он обязан пройти Commercial Gate, а не обходить его.
     commercial = args.edition == "commercial" or args.no_docs
@@ -584,6 +586,11 @@ def main(argv: list[str] | None = None) -> int:
         except build_retention.RetentionError as exc:
             log(f"ротация не выполнена: {exc}")
             return 1
+        log("RESULT: комплект "
+            + os.path.join(build_retention.KITS,
+                           build_retention.CURRENT_NAME))
+    else:
+        log(f"RESULT: {out_dir}")
     log("готово")
     return 0
 

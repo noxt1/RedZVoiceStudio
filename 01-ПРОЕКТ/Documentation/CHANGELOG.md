@@ -11,6 +11,20 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-11 (сборки: B: как диск сборок, журналы и поставки)
+
+- `tools/build_env.py`: корень рабочих данных сборки - `AURALOOM_BUILD_DIR`,
+  иначе `B:\Auraloom-BuildWork`, иначе локальный `build/`; stdout/stderr
+  каждой сборки дублируются в журнал.
+- `tools/build_delivery.py`: одна поставка с уникальным именем, единственный
+  ZIP (временный `.zip.tmp` проверяется testzip и только потом
+  переименовывается), `MANIFEST.json`, `SHA256SUMS.txt`, `build.log`;
+  проверка полноты ONEDIR; удаление staging только после успешной проверки;
+  печать точных путей.
+- `build_kit.py`/`build_installer.py`: рабочая сборка PyInstaller и
+  beta-stage на B:, журнал каждой сборки, `RESULT:` с точными путями.
+- Тесты: `tests/test_build_delivery.py` (15 OK).
+
 ## 2026-12-11 (Streaming Engine: owner diagnostics, Model Manager path, two-session prototype)
 
 - Ветка `feat/streaming-engine-owner-acceptance-2026-12-11` от `e5f5073`

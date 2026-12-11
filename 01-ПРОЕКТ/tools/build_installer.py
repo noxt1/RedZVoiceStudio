@@ -43,8 +43,9 @@ APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(APP)
 
 try:  # запуск как tools/build_installer.py
-    from tools import build_retention, packaging_rules
+    from tools import build_env, build_retention, packaging_rules
 except ImportError:  # pragma: no cover
+    import build_env
     import build_retention
     import packaging_rules
 
@@ -57,7 +58,7 @@ ARCHIVE_ENGINE = os.path.join(REPO, "02-АРХИВ", "Auraloom-previous",
 TESTERS = os.path.join(REPO, "04-СБОРКИ-ДЛЯ-ТЕСТЕРОВ")
 SFX_NAME = "Auraloom-Setup-Beta.exe"
 SFX_PATH = os.path.join(TESTERS, SFX_NAME)
-STAGE = os.path.join(APP, "build", "beta")
+STAGE = build_env.build_root("beta")
 PYINSTALLER = ["-m", "PyInstaller", "--clean", "--noconfirm"]
 
 SEVEN_ZIP = r"C:\Program Files\7-Zip\7z.exe"
@@ -458,6 +459,7 @@ def main(argv: list[str] | None = None) -> int:
         help="test — обычная сборка; commercial — обязательный Commercial "
              "Release Gate по профилю, app, engine и установщику")
     args = parser.parse_args(argv)
+    build_env.start_log(build_env.build_root("logs"), "build-installer")
     commercial = args.edition == "commercial"
     if commercial:
         os.environ["AURALOOM_EDITION"] = "commercial"
@@ -502,6 +504,7 @@ def main(argv: list[str] | None = None) -> int:
             except build_retention.RetentionError as exc:
                 raise BuildError(f"замена бандла: {exc}") from exc
             shutil.rmtree(STAGING, ignore_errors=True)
+        log(f"RESULT: установщик {SFX_PATH}")
         log("PASS: установщик собран и проверен")
         return 0
     except BuildError as exc:
