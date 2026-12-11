@@ -76,6 +76,41 @@
   (медиана 1,67), 0 чанков после отмены. `host_memory_stats()` пуст на этой
   сборке - pinned host **UNVERIFIED**.
 
+### ASR memory attribution: 50-мин ASR-only и нативный зонд (2026-12-11)
+
+Ветка `asr-memory-attribution-2026-12-11` от `89c5bbe`; `main` `9fc19e4`
+не тронут, push/merge не было. Отчёт:
+`REPORTS/ASR_MEMORY_ATTRIBUTION_2026-12-11.md`; данные:
+`B:\Auraloom-ASR-Memory-Attribution-2026-12-11\`.
+
+- Перепроверка арифметики прошлого отчёта: +1,88 МБ/мин = 65,6 МБ / 35 мин
+  между минимумами окон 0-300 и 2100-2400 с, а не за 40 мин нагрузки и не
+  за 60 мин прогона. Вся нагрузка: +1,94 МБ/мин (МНК), тренд по спадам
+  +2,21; дренаж -149,5 МБ; простой ровный (+0,012 МБ/мин).
+- 50 мин ASR-only (40 нагрузка / 46 с дренаж / 9,2 мин простой): private
+  3463,4 → 3483,6 МБ (+0,30 МБ/мин МНК; по спадам +0,60), дно плато
+  3483,6 после ~25 мин; после остановки -218 МБ за 46 с; в простое
+  +0,02 МБ/мин. WS 1,0-1,06 ГБ, VRAM 2390,8 МБ ровно, Python-объекты
+  ограничены (11,45 МБ пик).
+- ETW (WPR Heap/VirtualAllocation) без прав администратора недоступен
+  (0x80070005) - зафиксировано; UMDH/VMMap/WinDbg нет. Использован внешний
+  зонд: VirtualQueryEx + QueryWorkingSetEx + Toolhelp.
+- Повторяющийся блок ~130 МБ = 4 × 32 МБ регионов
+  PAGE_READWRITE|PAGE_WRITECOMBINE, MEM_PRIVATE, standalone VirtualAlloc
+  (не куча), 46 базовых адресов переиспользуются; пул 41-45 слотов =
+  1,3-1,45 ГБ.
+- Дифференциально: загрузка WhisperModel (`ct2_load`, без torch) создаёт
+  32 слота; `torch.cuda.init` - 0 слотов 32 МБ; CPU-ASR - 0. В исходниках
+  CT2 4.8.5 нет `cudaHostAlloc`; cudart статически слинкован в
+  `ctranslate2.dll`.
+- Pinning не подтверждён: настоящий `cudaHostAllocWriteCombined` 32 МБ
+  полностью resident (32/32) при locked=0; наблюдаемый пул почти всегда
+  non-resident. Бит Locked на этой сборке не признак pinning.
+- Вердикты: подтверждённой утечки нет; allocator retention хост-staging
+  пула CUDA runtime; WS/VRAM/Python - bounded; точное место в cudart,
+  pin-состояние, heap-разбивка и плато >60 мин - UNVERIFIED. Следующий шаг:
+  ETW со стеками из сессии с правами администратора.
+
 ### Stage 5.2 - R-03 и память TTS (2026-12-11)
 
 Ветка `fix/stage5-2-r03-memory-2026-12-11` от вершины Stage 5.1 `c443233`;
