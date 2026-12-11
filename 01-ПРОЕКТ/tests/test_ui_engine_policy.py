@@ -94,7 +94,9 @@ class UiPolicyCase(unittest.TestCase):
             return json.load(fh)
 
     def _state(self):
-        return self.app_state.AppState()
+        state = self.app_state.AppState()
+        self.addCleanup(state.shutdown)
+        return state
 
     @staticmethod
     def _values(state) -> list[str]:

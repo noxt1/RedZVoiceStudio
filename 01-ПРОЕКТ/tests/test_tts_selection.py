@@ -162,13 +162,16 @@ class AppStatePersistence(unittest.TestCase):
 
     def test_choice_survives_restart(self):
         state = self.module.AppState()
+        self.addCleanup(state.shutdown)
         state.setTtsEngine("qwen3-tts-0.6b")
         self.assertEqual(state.ttsEngine, "qwen3-tts-0.6b")
         again = self.module.AppState()
+        self.addCleanup(again.shutdown)
         self.assertEqual(again.ttsEngine, "qwen3-tts-0.6b")
 
     def test_xtts_requires_cpml_even_for_selection(self):
         state = self.module.AppState()
+        self.addCleanup(state.shutdown)
         state.setTtsEngine("xtts")
         # Без принятия CPML выбор не применяется и не сохраняется.
         self.assertNotEqual(state.ttsEngine, "xtts")

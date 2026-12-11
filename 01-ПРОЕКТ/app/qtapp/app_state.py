@@ -2253,8 +2253,10 @@ class AppState(QObject):
     def shutdown(self) -> None:
         """Аккуратно остановить всё при закрытии окна."""
         self._poll_timer.stop()
+        self._ptt_timer.stop()
         self._status_timer.stop()
         self._vram_timer.stop()
+        self._mic_timer.stop()
         try:
             self.stopMicMeter()
         except Exception:

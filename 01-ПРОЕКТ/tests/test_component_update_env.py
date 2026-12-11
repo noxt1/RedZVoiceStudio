@@ -86,6 +86,7 @@ class ComponentUpdateEnvTests(unittest.TestCase):
                 stdout=json.dumps(payload), stderr="", returncode=0)
 
         state = self.app_state.AppState()
+        self.addCleanup(state.shutdown)
         with mock.patch.object(self.app_state.sp, "engine_python",
                                return_value=sys.executable), \
                 mock.patch.object(self.app_state.sp, "tool_path",

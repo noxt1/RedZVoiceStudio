@@ -79,6 +79,7 @@ class HotkeyPreference(unittest.TestCase):
     # ---------- helpers ----------
     def make_state(self):
         state = self.module.AppState()
+        self.addCleanup(state.shutdown)
         state.refreshDevices = lambda: None
         state._auto_route = lambda: None
         state._start_bridge = lambda: None
