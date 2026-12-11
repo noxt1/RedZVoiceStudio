@@ -29,6 +29,18 @@
   `TtsBackend._free()`; после исправления allocated 18,2 МБ, reserved
   388 МБ, VRAM процесса 721,5 МБ - плато без роста.
 
+### Stage 5.2 - packaged verification (2026-12-11)
+
+Ветка `verify/stage5-2-packaged-2026-12-11` от `38eb5d9`; `main` `9fc19e4`
+не тронут, push/merge не было. Отчёт:
+`REPORTS/STAGE5_2_PACKAGED_VERIFICATION.md`. Реальная ONEDIR-сборка на B::
+R-03-проверка внутри замороженного процесса - 5 QTimer, после
+`AppState.shutdown()` активных 0, exit 0; движок из сборки - IPC v3, M3
+scheduler, load/unload, outgoing/incoming/одновременно/stop-restart, exit 0;
+20 циклов TTS load/unload - allocated/reserved/VRAM процесса без роста.
+Физический аудиотракт и общая опасность GC QObject не проверены
+(`UNVERIFIED`).
+
 ### Лицензионный статус на 2026-12-07 (сверка Sprint 22 ↔ фактическое состояние)
 
 Сверка выполнена на ветке `fix/audit-remediation-2026-12-07`, commit `b9fb429`.
