@@ -717,6 +717,11 @@ class TtsBackend:
     # -- общее -------------------------------------------------------------
     def _free(self) -> None:
         self.model = None
+        try:
+            import tts_memory
+            tts_memory.release_speaker_encoder_caches()
+        except Exception:  # noqa: BLE001 - optional model dependency
+            pass
         gc.collect()
         try:
             import torch
