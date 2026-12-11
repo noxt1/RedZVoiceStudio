@@ -219,25 +219,41 @@ class BatchingTest(unittest.TestCase):
         self.assertEqual(out.count("T<Стой!>"), 2)
         self.assertEqual(eng._last_partial_detail["translated"], 2)
 
-    def test_batch_failure_does_not_shift_neighbours(self) -> None:
-        # Падает второй батч из трёх: первый и третий остаются на местах.
+    def test_batch_failure_retries_rows_individually(self) -> None:
+        # Падает второй батч из трёх: строки повторяются по одной и
+        # восстанавливаются, соседи не сдвигаются.
         chain, model = fake_chain(fail_at=1)
         eng = make_engine(chain)
         parts = lt.split_sentences(sentences(20))
         out = eng._run_chain(parts, chain)
         self.assertEqual(len(out), 20)
-        self.assertEqual(out[:6], [f"T<{p}>" for p in parts[:6]])
-        self.assertEqual(out[6:12], [""] * 6)
-        self.assertEqual(out[12:], [f"T<{p}>" for p in parts[12:]])
+        self.assertEqual(out, [f"T<{p}>" for p in parts])
+        self.assertFalse(eng._last_chain_failures)
+        self.assertEqual(eng._last_chain_retried, 6)
 
     def test_short_decode_is_explicit_not_silent_zip(self) -> None:
         chain, _ = fake_chain(short_at=0)
         eng = make_engine(chain)
         parts = lt.split_sentences(sentences(3))
         out = eng._run_chain(parts, chain)
+        # Короткий ответ батча не «застёгивается» молча: строки
+        # повторяются по одной и получают свой результат.
+        self.assertEqual(out, [f"T<{p}>" for p in parts])
+        self.assertEqual(eng._last_chain_retried, 3)
+
+    def test_unrecovered_rows_stay_explicit(self) -> None:
+        chain, _ = fake_chain()
+        eng = make_engine(chain)
+
+        def always_fail(tok, model, texts, beam, target=None):
+            raise RuntimeError("нет связи")
+
+        eng._generate_batch = always_fail
+        parts = lt.split_sentences(sentences(3))
+        out = eng._run_chain(parts, chain)
         self.assertEqual(out, ["", "", ""])
-        self.assertTrue(eng._last_chain_failures)
-        self.assertIn("batch_decode", eng._last_chain_failures[0][1])
+        self.assertEqual(len(eng._last_chain_failures), 3)
+        self.assertEqual(eng._last_chain_retried, 0)
 
     def test_single_string_call_stays_string(self) -> None:
         chain, _ = fake_chain("R")

@@ -161,6 +161,23 @@ def _details(repo: str) -> dict:
     return data if isinstance(data, dict) else {"id": repo}
 
 
+def _ct2_compatible(info: dict) -> bool:
+    """Может ли faster-whisper загрузить этот репозиторий.
+
+    Нужен CTranslate2-файл `model.bin` (плюс config/токенизатор, которые
+    проверяет движок при установке). Обычный transformers-репозиторий
+    Whisper скачивается, но не загружается никогда: «скачалось, а модели
+    нет» — ровно жалоба владельца. Если детали репозитория не получены
+    (нет списка файлов), по догадке не отбрасываем.
+    """
+    sibs = info.get("siblings")
+    if not isinstance(sibs, list):
+        return True
+    names = {str(s.get("rfilename") or "") for s in sibs
+             if isinstance(s, dict)}
+    return "model.bin" in names
+
+
 def refresh(user_lang: str = "ru", asr_limit: int = 16) -> dict:
     """Опросить HF и обновить кэш. Возвращает {'ok', 'found', 'asr', 'mt'}."""
     user_lang = (user_lang or "ru").strip().lower()
@@ -208,7 +225,11 @@ def refresh(user_lang: str = "ru", asr_limit: int = 16) -> dict:
         if m:
             models.append(_mt_entry(info, _canon(m.group(1)), _canon(m.group(2))))
     for repo in asr_repos:
-        models.append(_whisper_entry(details.get(repo) or {"id": repo}))
+        info = details.get(repo) or {"id": repo}
+        if not _ct2_compatible(info):
+            # Не CT2-репозиторий: скачался бы, но не загрузился.
+            continue
+        models.append(_whisper_entry(info))
 
     data = {
         "updated": int(time.time()),

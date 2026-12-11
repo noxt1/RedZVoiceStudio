@@ -476,58 +476,75 @@ def _chunks(audio: np.ndarray, seconds: float = 0.5) -> Iterator[np.ndarray]:
         yield audio[start:start + step]
 
 
-def _split_tts_chunks(text: str) -> list[str]:
-    """Разбить текст на короткие клаузы для раннего начала озвучки.
+# Политика членения текста для TTS: короткое начало ради раннего звука и
+# смысловые куски дальше, чтобы голос не «перезапускался» каждые 6 слов.
+TTS_FIRST_CHUNK_WORDS = 8
+TTS_CHUNK_MAX_WORDS = 14
 
-    ZONOS3-Mini не отдаёт токен-поток, поэтому синтезируем отдельные
-    предложения/клаузы. Первая клауза уходит в воспроизведение до того,
-    как завершится синтез всей длинной фразы.
+
+def _take_head(text: str, limit: int) -> tuple[str, str]:
+    """Отделить короткое начало фразы (для раннего первого звука)."""
+    words = text.split()
+    if len(words) <= limit:
+        return text.strip(), ""
+    cut = limit
+    # Если в пределах лимита есть запятая/точка с запятой — режем по ней:
+    # клауза целиком звучит естественнее, чем обрывок по слову.
+    for i, word in enumerate(words[:limit]):
+        if word.endswith((",", ";", ":")):
+            cut = i + 1
+            break
+    return " ".join(words[:cut]).strip(), " ".join(words[cut:]).strip()
+
+
+def _split_tts_chunks(text: str) -> list[str]:
+    """Разбить текст на смысловые куски для синтеза.
+
+    Политика (было: любая клауза > 8 слов режется по 6 слов без контекста):
+      * первая клауза короткая (≤ 8 слов) — первый звук приходит рано;
+      * дальше предложение целиком, пока ≤ TTS_CHUNK_MAX_WORDS: границы
+        только по настоящим границам предложения/клаузы, а не посреди
+        смысла. Каждая независимая генерация Zonos сбрасывает просодию,
+        поэтому лишние границы и давали «чужой» голос на длинной фразе;
+      * слишком длинное предложение режется по запятым, затем по словам.
     """
     src = (text or "").strip()
     if not src:
         return []
-    # Сначала режем по границам предложения.
-    parts = [p.strip() for p in re.split(r"(?<=[.!?…])\s+", src) if p.strip()]
-    if not parts:
-        parts = [src]
+    sentences = [p.strip() for p in re.split(r"(?<=[.!?…])\s+", src)
+                 if p.strip()] or [src]
     out: list[str] = []
-    for part in parts:
-        words = part.split()
-        if len(words) <= 8:
-            out.append(part)
+    head, rest = _take_head(sentences[0], TTS_FIRST_CHUNK_WORDS)
+    if head:
+        out.append(head)
+    if rest:
+        sentences[0] = rest
+    else:
+        sentences = sentences[1:]
+    for sentence in sentences:
+        words = sentence.split()
+        if len(words) <= TTS_CHUNK_MAX_WORDS:
+            out.append(sentence)
             continue
-        # Длинную клаузу режем по запятым/точкам с запятой, чтобы не
-        # ждать весь длинный кусок. Склеиваем слишком короткие хвосты.
-        subs = [s.strip() for s in re.split(r"(?<=[,;:])\s+", part)
-                if s.strip()]
-        if len(subs) <= 1:
-            # Нет пунктуации: режем по словам, чтобы первый звук появился
-            # раньше. Ограничиваем чанк 6 словами.
-            for i in range(0, len(words), 6):
-                chunk = " ".join(words[i:i + 6]).strip()
-                if chunk:
-                    out.append(chunk)
-            continue
+        pieces = [p.strip() for p in re.split(r"(?<=[,;:])\s+", sentence)
+                  if p.strip()] or [sentence]
         acc = ""
-        for sub in subs:
-            if acc and len((acc + " " + sub).split()) > 8:
+        for piece in pieces:
+            if acc and len((acc + " " + piece).split()) > TTS_CHUNK_MAX_WORDS:
                 out.append(acc)
-                acc = sub
+                acc = piece
             else:
-                acc = (acc + " " + sub).strip() if acc else sub
+                acc = (acc + " " + piece).strip() if acc else piece
         if acc:
             out.append(acc)
-    # Финальная нарезка слишком длинных чанков без пунктуации.
-    final = []
+    final: list[str] = []
     for chunk in out:
         ws = chunk.split()
-        if len(ws) <= 8:
+        if len(ws) <= TTS_CHUNK_MAX_WORDS:
             final.append(chunk)
             continue
-        for i in range(0, len(ws), 6):
-            piece = " ".join(ws[i:i + 6]).strip()
-            if piece:
-                final.append(piece)
+        for i in range(0, len(ws), TTS_CHUNK_MAX_WORDS):
+            final.append(" ".join(ws[i:i + TTS_CHUNK_MAX_WORDS]))
     return [p for p in final if p.strip()]
 
 
@@ -1334,6 +1351,17 @@ class Zonos3Backend(TtsBackend):
             audio = audio.reshape(-1)
             audio = _resample_hq(audio, int(out.sampling_rate or 44100),
                                  SAMPLE_RATE)
+            if audio.size:
+                # Каждая клауза синтезируется отдельно: её ведущая тишина
+                # иначе становится слышимой паузой между кусками, а стык
+                # без рампы щёлкает. Рампа 8 мс неслышима, но убирает щелчок.
+                audio = _trim_lead_silence(audio)
+                if audio.size:
+                    edge = min(int(SAMPLE_RATE * 0.008), audio.size // 2)
+                    if edge > 1:
+                        ramp = np.linspace(0.0, 1.0, edge, dtype=np.float32)
+                        audio[:edge] *= ramp
+                        audio[-edge:] *= ramp[::-1]
             if first is None:
                 first = int((time.time() - t0) * 1000)
             produced += len(audio)
@@ -1375,13 +1403,15 @@ def _zonos_params(params: dict | None) -> dict:
         "min_p": "min_p",
         "repetition_penalty": "repetition_penalty",
         "repetition_window": "repetition_window",
+        "seed": "seed",
     }
     for src, dst in mapping.items():
         value = (params or {}).get(src)
         if value is not None:
             out[dst] = value
-    # seed не фиксируем: у каждой фразы своя выборка, иначе речь звучит
-    # одинаково (и повторяет интонацию предыдущей фразы).
+    # seed задаёт вызывающий: один seed на всю реплику, чтобы отдельные
+    # клаузы одной фразы не «перезапускали» голос по-разному. Между
+    # репликами seed разный (от текста), монотонности нет.
     return out
 
 

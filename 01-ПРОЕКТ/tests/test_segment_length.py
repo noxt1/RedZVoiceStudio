@@ -23,7 +23,7 @@ for _p in (os.path.join(ROOT, "app"), os.path.join(ROOT, "app", "qtapp")):
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from live_engine import (  # noqa: E402
-    ABS_SPEECH, BLOCK_SEC, MAX_SEG, SR_REC, LiveEngine)
+    ABS_SPEECH, BLOCK_SEC, MAX_SEG, MAX_SEG_SEARCH, SR_REC, LiveEngine)
 
 
 def monologue(sec: float) -> np.ndarray:
@@ -70,7 +70,10 @@ class MonologueSegmentationTests(unittest.TestCase):
     def test_first_phrase_does_not_wait_the_whole_monologue(self) -> None:
         segs = self._segments(60.0)
         self.assertTrue(segs)
-        self.assertAlmostEqual(segs[0], MAX_SEG, delta=0.2)
+        # Первый сегмент режется не позже MAX_SEG; точное место выбирается
+        # в тихом окне хвоста (MAX_SEG_SEARCH), поэтому допуск шире.
+        self.assertLessEqual(segs[0], MAX_SEG)
+        self.assertGreaterEqual(segs[0], MAX_SEG - MAX_SEG_SEARCH - 0.1)
 
 
 if __name__ == "__main__":

@@ -45,6 +45,16 @@ MIN_SPEECH = 0.35
 # 3 фразы, первая на 25-й секунде). 10 с даёт первый перевод на
 # 10-й секунде и 6 фраз за минуту почти без провалов.
 MAX_SEG = 9.0
+# Принудительная нарезка по MAX_SEG не должна разрезать слово. В хвосте
+# сегмента ищем самое тихое место и режем там, а остаток оставляем в
+# буфере следующего сегмента: границы в тишине, речь не теряется.
+MAX_SEG_SEARCH = 1.5
+MIN_SEG_KEEP = 1.5
+# Ограниченная очередь исходящих фраз. Переполнение НЕ выбрасывает
+# самую старую фразу (это была прямая потеря части длинной речи):
+# соседние сегменты одной реплики склеиваются, пока длина ≤ MAX_MERGE_SEC.
+MAX_QUEUE = 8
+MAX_MERGE_SEC = 24.0
 # Порог обнаружения речи. Раньше здесь стоял абсолютный 0.006 (−44 dBFS)
 # плюс требование «громких блоков» относительно него: тихая, но чистая
 # речь порог не превышала, и фраза целиком не доходила до Whisper (замер
@@ -249,6 +259,9 @@ class LiveEngine(QObject):
         self._seg_worker: threading.Thread | None = None
         self._seg_thread_lock = threading.Lock()
         self._seg_dropped = 0
+        # Исходящие сегменты, забранные воркером, но ещё не дошедшие до
+        # очереди перевода (учитываются в ducking, Stage 5.3).
+        self._out_seg_pending = 0
         # Один проход _pump_queue за раз: его вызывают и GUI-поток, и воркер.
         self._pump_guard = threading.Lock()
 
@@ -1556,7 +1569,8 @@ class LiveEngine(QObject):
         # не ответил, русский не должен замолкнуть навсегда.
         stuck = time.monotonic() - self._hold_release_at > HOLD_MAX_WAIT
         if stuck or not (self._bridge_pending() or self._playback_busy()
-                         or self._busy):
+                         or self._busy or self._queue_pending()
+                         or int(getattr(self, "_out_seg_pending", 0)) > 0):
             self._hold_wait_play = False
             self._hold_timer.stop()
             # Не глушим безусловно: _update_duck сам учтёт оставшиеся
@@ -1848,22 +1862,62 @@ class LiveEngine(QObject):
             self._flush_segment()
             return
         if len(self._cont_buf) * BLOCK_SEC >= MAX_SEG:
-            self._flush_segment()
+            self._flush_segment(forced=True)
 
-    def _flush_segment(self) -> None:
+    @staticmethod
+    def _quiet_split_index(buf: list) -> int:
+        """Где разрезать длинный сегмент: самое тихое место в хвосте.
+
+        Возвращает индекс в ``buf`` (режется ПЕРЕД ним). 0 — резать негде,
+        весь буфер уходит одним сегментом. Ищем только в последних
+        MAX_SEG_SEARCH секундах и не отдаём короче MIN_SEG_KEEP.
+        """
+        if not buf:
+            return 0
+        block = len(buf[0]) if hasattr(buf[0], "__len__") else 0
+        if block <= 0:
+            return 0
+        per_block = float(BLOCK_SEC)
+        search = max(1, int(MAX_SEG_SEARCH / per_block))
+        keep = max(1, int(MIN_SEG_KEEP / per_block))
+        lo = max(keep, len(buf) - search)
+        hi = len(buf) - 1
+        if hi <= lo:
+            return 0
+        energies = []
+        for idx in range(lo, hi + 1):
+            block_arr = np.asarray(buf[idx], dtype=np.float64)
+            energies.append(float(np.sqrt(np.mean(block_arr ** 2))))
+        # Самое тихое место; при равенстве берём более позднее (реже режем речь).
+        best = min(range(len(energies)), key=lambda i: (energies[i], -i))
+        return lo + best
+
+    def _flush_segment(self, forced: bool = False) -> None:
         """Забрать готовый сегмент из аудио-колбэка и отдать воркеру.
 
         Здесь только лёгкие операции: снимок состояния, сброс VAD и
         постановка в очередь. Всё тяжёлое (обрезка, денойз, диагностика,
         отправка) выполняет `_process_segment` в отдельном потоке.
+
+        forced=True (достигнут MAX_SEG): режем в самом тихом месте хвоста,
+        остаток остаётся в буфере и продолжает копиться. Состояние речи не
+        сбрасывается, чтобы следующий сегмент не начинался с середины слова
+        и не терял начало.
         """
         buf = self._cont_buf
-        self._cont_buf = []
+        tail: list = []
+        if forced:
+            cut = self._quiet_split_index(buf)
+            if cut > 0:
+                tail = buf[cut:]
+                buf = buf[:cut]
+        self._cont_buf = tail
         had_speech = self._cont_has_speech
         strong = self._strong_blocks
-        self._cont_has_speech = False
-        self._strong_blocks = 0
-        self._cont_silence = 0.0
+        if not forced:
+            self._cont_has_speech = False
+            self._strong_blocks = 0
+            self._cont_silence = 0.0
         if not buf or not had_speech:
             return
         cap_sr = int(getattr(self, "_cap_sr", SR_REC) or SR_REC)
@@ -1878,12 +1932,25 @@ class LiveEngine(QObject):
                 # диагностики остаётся здесь, чтобы op_id следующего
                 # сегмента не зависел от скорости воркера.
                 self._begin_capture("continuous")
+        if forced:
+            # Событие нарезки: где именно резали и сколько осталось.
+            self._capture_diag("RUNNING", "max_seg_split",
+                               split_blocks=len(buf),
+                               carried_blocks=len(tail))
         self._ensure_segment_worker()
         try:
+            # Считаем сегмент «в работе» ещё до попадания в очередь перевода:
+            # между отпусканием PTT и стартом ASR есть окно, в котором
+            # русский микрофон возвращался в кабель.
+            self._out_seg_pending = int(
+                getattr(self, "_out_seg_pending", 0)) + 1
             self._seg_queue.put_nowait(("mic", list(buf), cap_sr, op_id,
                                         capture, int(strong)))
         except queue.Full:
+            self._out_seg_pending = max(0, self._out_seg_pending - 1)
             self._seg_dropped += 1
+            self._diag_event(event="segment_queue_overflow", dropped=1,
+                             pending=self._seg_dropped)
 
     def _ensure_segment_worker(self) -> None:
         with self._seg_thread_lock:
@@ -1915,7 +1982,11 @@ class LiveEngine(QObject):
                     continue
                 kind = item[0]
                 if kind == "mic":
-                    engine._process_segment(*item[1:])
+                    try:
+                        engine._process_segment(*item[1:])
+                    finally:
+                        engine._out_seg_pending = max(
+                            0, int(getattr(engine, "_out_seg_pending", 0)) - 1)
                 elif kind == "peer":
                     engine._process_peer_segment(*item[1:])
                 elif kind == "peer_partial":
@@ -2102,14 +2173,53 @@ class LiveEngine(QObject):
             self._send_op = ""
             self._send_capture = {}
         with self._queue_lock:
-            # Очередь исходящего ограничена: при перегрузке теряем САМУЮ
-            # старую фразу, а не копим задержку до неприемлемой.
-            if len(self._queue) >= 3:
+            # Очередь исходящего ограничена, но при перегрузке речь НЕ
+            # выбрасывается: соседние сегменты одной реплики склеиваются,
+            # пока это укладывается в окно Whisper. Только если склейка
+            # невозможна (разные частоты), теряем самый старый сегмент —
+            # и это явно фиксируется в диагностике, а не молча.
+            if len(self._queue) >= MAX_QUEUE and not self._merge_oldest():
                 self._queue.pop(0)
                 self._dropped += 1
+                self._diag_event(event="outgoing_queue_overflow",
+                                 dropped=1, pending=len(self._queue))
             self._queue.append((pcm, sr, str(op_id or ""),
                                 dict(capture or {})))
         self._pump_queue()
+
+    def _merge_oldest(self) -> bool:
+        """Склеить два самых старых сегмента очереди. Вызывать под замком.
+
+        Склейка сохраняет порядок и не теряет слова: это одна и та же
+        исходящая речь, разрезанная MAX_SEG. Ограничение MAX_MERGE_SEC
+        держит вход в окне Whisper.
+        """
+        if len(self._queue) < 2:
+            return False
+        first = self._queue[0]
+        second = self._queue[1]
+        if int(first[1]) != int(second[1]):
+            return False
+        pcm = np.concatenate([np.asarray(first[0]), np.asarray(second[0])])
+        if len(pcm) / float(max(1, int(first[1]))) > MAX_MERGE_SEC:
+            return False
+        cap_a = dict(first[3] or {})
+        cap_b = dict(second[3] or {})
+        capture = {
+            "frames": int(cap_a.get("frames", 0)) + int(cap_b.get("frames", 0)),
+            "rms": max(float(cap_a.get("rms", 0.0)),
+                       float(cap_b.get("rms", 0.0))),
+            "peak": max(float(cap_a.get("peak", 0.0)),
+                        float(cap_b.get("peak", 0.0))),
+            "merged_segments": int(cap_a.get("merged_segments", 1))
+            + int(cap_b.get("merged_segments", 1)),
+        }
+        self._queue[:2] = [(pcm, first[1], first[2] or second[2], capture)]
+        return True
+
+    def _queue_pending(self) -> bool:
+        with self._queue_lock:
+            return bool(self._queue)
 
     def _pump_queue(self) -> None:
         # Вызывается из GUI-потока и из воркера сегмента. Один проход за
@@ -2660,6 +2770,15 @@ class LiveEngine(QObject):
             reasons.append("ptt_tail")
         if self._busy:
             reasons.append("engine_busy")
+        if self._queue_pending():
+            # Фразы, ещё не отправленные в движок, тоже «активный перевод»:
+            # без этого русский микрофон возвращался в кабель в промежутке
+            # между сегментами длинной реплики.
+            reasons.append("outgoing_queue")
+        if int(getattr(self, "_out_seg_pending", 0)) > 0:
+            # Сегмент уже нарезан, но ещё не дошёл до очереди перевода
+            # (воркер делает ASR/MT). Это тоже активный перевод.
+            reasons.append("segment_worker")
         if self._playback_busy():
             reasons.append("playback")
         if self._bridge_pending():
@@ -2670,6 +2789,13 @@ class LiveEngine(QObject):
         """Глушить микрофон в кабеле, пока звучит или готовится перевод."""
         self._maintain_incoming()
         bridge = self.bridge
+        # Подавление захвата не зависит от наличия моста: считаем его
+        # всегда, иначе завершение одного направления снимало защиту,
+        # пока другое ещё звучало.
+        try:
+            self._recompute_capture_suppression()
+        except Exception:
+            pass
         if bridge is None or not getattr(bridge, "running", False):
             self._duck_state = None
             return
@@ -2691,13 +2817,6 @@ class LiveEngine(QObject):
                        bridge_pending=self._bridge_pending(),
                        playback=self._playback_busy())
         self._check_bridge(bridge)
-        # Пока звучит СВОЙ перевод, захват игры/наушников должен быть
-        # выключен: иначе он ловит наш же Spanish из наушников и озвучивает
-        # его обратно русским — слышно как «дублирование себя».
-        try:
-            self._suppress_capture(need)
-        except Exception:
-            pass
 
     def _diag_event(self, **fields) -> None:
         """Строка в workspace/logs/diagnostics.log (машинные состояния)."""
@@ -3093,7 +3212,7 @@ class LiveEngine(QObject):
             return
         self._note_incoming_created(f"in-{seq}", op_id)
         self._watchdog.start()
-        self._suppress_capture(True)
+        self._recompute_capture_suppression()
 
     def _set_incoming_active(self, flag: bool) -> None:
         if self._incoming_active == flag:
@@ -3110,17 +3229,29 @@ class LiveEngine(QObject):
         except Exception:
             pass
 
+    def _recompute_capture_suppression(self) -> None:
+        """Единый источник правды для подавления захвата.
+
+        Раньше исходящий перевод и входящая озвучка дёргали флаг по
+        отдельности, и завершение входящей снимало подавление, пока
+        исходящая ещё звучала (или наоборот): в захват попадал свой же
+        голос. Теперь флаг = «активно ХОТЬ ОДНО направление».
+        """
+        need = bool(self._incoming_active) or bool(self._duck_reasons())
+        self._suppress_capture(need)
+
     def _incoming_timeout(self) -> None:
         if self._incoming_active:
             self.logLine.emit("входящая озвучка не подтвердилась — снимаю блокировку")
             self._finish_playback_request(f"in-{self._incoming_seq}")
             self._set_incoming_active(False)
-            self._suppress_capture(False)
+            self._recompute_capture_suppression()
 
     def _incoming_finished(self) -> None:
         self._watchdog.stop()
         self._set_incoming_active(False)
-        self._suppress_capture(False)
+        # Не глушим захват безусловно: исходящий перевод мог ещё идти.
+        self._recompute_capture_suppression()
 
     def _incoming_done(self, seq: int, cancelled: bool = False,
                        reason: str = "engine_cancelled") -> None:

@@ -303,6 +303,9 @@ MT_BEAMS_FORWARD = max(1, int(os.environ.get("AURALOOM_MT_BEAMS_FORWARD", "1")))
 # страховка для источника без номера.
 PEER_PARTS_TTL = max(1.0, float(os.environ.get("AURALOOM_PEER_PARTS_TTL", "8")))
 PEER_PARTS_MAX_BYTES = int(os.environ.get("AURALOOM_PEER_PARTS_MAX", "2000000"))
+# Сколько секунд без единого события прогресса считаем оборванным соединением
+# при загрузке модели (huggingface_hub сам ретраит короткие обрывы).
+DOWNLOAD_STALL_SEC = float(os.environ.get("AURALOOM_DOWNLOAD_STALL", "600"))
 
 # Версия протокола GUI <-> движок. Меняется при любом изменении полей
 # команд/событий: GUI сравнивает её с boot-событием и предупреждает,
@@ -1411,16 +1414,22 @@ class Engine:
             self._diag_chain_attempts = {}
 
     def _diag_begin(self, direction: str = "outgoing",
-                    op_id: str | None = None) -> str:
+                    op_id: str | None = None,
+                    seq: int | None = None) -> str:
         """Начать операцию (фразу): у неё будет один op_id до конца.
 
         GUI создаёт op_id в момент нажатия PTT и передаёт его сюда, поэтому
         захват и открытие микрофона попадают в ту же операцию, что ASR/MT.
+        seq (номер фразы в канале) сохраняется в контексте: каждое событие
+        этапа несёт и его, чтобы отчёт связывал ASR/MT/TTS одной реплики.
         """
         self._diag_ensure()
         op = str(op_id or "") or (
             diag.new_op_id(direction) if diag is not None else "")
-        self._diag_local.ctx = {"op_id": op, "dir": direction}
+        ctx = {"op_id": op, "dir": direction}
+        if seq is not None:
+            ctx["seq"] = int(seq)
+        self._diag_local.ctx = ctx
         return op
 
     def _diag_finish(self) -> None:
@@ -1443,6 +1452,11 @@ class Engine:
                 "status": status,
                 "attempt": int(fields.pop("attempt", 1) or 1),
             }
+            seq = fields.pop("seq", None)
+            if seq is None:
+                seq = ctx.get("seq")
+            if seq is not None:
+                event["seq"] = seq
             event.update(fields)
             emit(event)
         except Exception:
@@ -1865,6 +1879,8 @@ class Engine:
         # засчитывал их как готовый файл. Именно поэтому оборванная
         # загрузка OPUS-MT выглядела установленной.
         names: set[str] = set()
+        snap_bytes = 0
+        seen: set = set()
         snaps = os.path.join(base, "snapshots")
         for rev in (os.listdir(snaps) if os.path.isdir(snaps) else []):
             folder = os.path.join(snaps, rev)
@@ -1879,6 +1895,8 @@ class Engine:
                     except OSError:
                         continue
                     names.add(name)
+                    snap_bytes += mreg._real_size(path, seen) if mreg else 0
+        snap_mb = snap_bytes / (1024.0 * 1024.0)
         missing = [f for f in self.REQUIRED_FILES.get(kind, ())
                    if f not in names]
         if kind in ("tts", "mt") and not any(
@@ -1893,9 +1911,16 @@ class Engine:
             result["missing"] = missing
             return result
         expected = self._expected_mb(repo)
-        if expected and size < expected * 0.85:
-            result["missing"] = [f"файлы неполные: скачано {size} из ~{expected} МБ"]
+        item = (mreg.model_by_id(repo) or {}) if mreg else {}
+        # Для найденных на HF моделей size_mb — объём ВСЕГО репозитория
+        # (все ревизии), а не скачанного снапшота: строгое сравнение по
+        # нему ложно объявляло полную загрузку неполной. У проверенных
+        # моделей ожидаемый размер известен точно и сравнение остаётся.
+        if expected and not item.get("discovered") and snap_mb < expected * 0.85:
+            result["missing"] = [f"файлы неполные: скачано {snap_mb:.0f} "
+                                 f"из ~{expected} МБ"]
             return result
+        result["snapshot_mb"] = round(snap_mb, 1)
         result["ok"] = True
         return result
 
@@ -2041,7 +2066,7 @@ class Engine:
             pass
 
     def download_repos(self, repos: list[str], request: str,
-                       label: str = "") -> bool:
+                       label: str = "", reinstall: bool = False) -> bool:
         """Скачать несколько моделей с прогрессом и отменой.
 
         Одна модели может входить в несколько пакетов — если она уже на
@@ -2093,7 +2118,7 @@ class Engine:
                           "label": label})
                     return False
                 if not self._download_one(repo, request, label,
-                                          force=not _repo_ready(repo)):
+                                          force=bool(reinstall)):
                     outcome = ("CANCELLED"
                                if request in self._download_cancelled
                                else "ERROR")
@@ -2141,6 +2166,23 @@ class Engine:
                   "state": "ERROR", "percent": 0, "label": label,
                   "expected_mb": expected, "message": problem})
             return False
+        # Место проверяем до запуска загрузчика: иначе пользователь получает
+        # оборванную загрузку и «неизвестную ошибку» вместо причины.
+        if expected:
+            try:
+                free = shutil.disk_usage(hub or tempfile.gettempdir()).free
+            except OSError:
+                free = 0
+            need = int(float(expected) * 1.15 * 1024 * 1024) + 256 * 1024 * 1024
+            if free and free < need:
+                message = (f"недостаточно места для {repo}: нужно ~"
+                           f"{need / 2**30:.2f} ГиБ, свободно "
+                           f"{free / 2**30:.2f} ГиБ в {hub or tempfile.gettempdir()}")
+                log(f"[engine] {message}")
+                send({"event": "download", "request": request, "id": repo,
+                      "state": "ERROR", "percent": 0, "label": label,
+                      "expected_mb": expected, "message": message})
+                return False
         send({"event": "download", "request": request, "id": repo,
               "state": "CONNECTING", "percent": 0, "label": label,
               "expected_mb": expected})
@@ -2175,6 +2217,7 @@ class Engine:
                 proc = subprocess.Popen(argv, stdout=out_fh, stderr=err_fh,
                                         stdin=subprocess.DEVNULL,
                                         creationflags=flags, env=env)
+                last_data = time.time()
                 while proc.poll() is None:
                     if request in self._cancel_requests:
                         self._cancel_requests.discard(request)
@@ -2186,6 +2229,21 @@ class Engine:
                               "percent": 0, "label": label})
                         return False
                     out_pos, events = _read_new_lines(out_path, out_pos)
+                    if events:
+                        # Данные идут: продлеваем окно ожидания. При
+                        # оборванном соединении ребёнок может зависнуть
+                        # без вывода — его нужно остановить, а не ждать вечно.
+                        last_data = time.time()
+                    elif time.time() - last_data > DOWNLOAD_STALL_SEC:
+                        _terminate_proc(proc)
+                        message = (f"нет данных загрузки {int(DOWNLOAD_STALL_SEC)} "
+                                   f"с — соединение прервано; повторите, "
+                                   f"скачанное продолжит скачиваться")
+                        log(f"[engine] {repo}: {message}")
+                        send({"event": "download", "request": request,
+                              "id": repo, "state": "ERROR", "percent": 0,
+                              "label": label, "message": message})
+                        return False
                     for event in events:
                         kind = event.get("event")
                         if kind == "total":
@@ -3384,6 +3442,7 @@ class Engine:
         items = [text] if single else [str(t) for t in text]
         failures: list[tuple[int, str]] = []
         self._last_chain_failures = failures
+        self._last_chain_retried = 0
         if not items:
             return "" if single else []
         # Имена и термины прячем за метками, чтобы модель их не переводила
@@ -3424,8 +3483,21 @@ class Engine:
                         import traceback
                         log("[engine] трассировка сбоя перевода:\n"
                             + traceback.format_exc())
-                    for idx, _ in live:
-                        failures.append((idx, reason))
+                    for idx, row_text in live:
+                        # Батч упал целиком, но это не значит, что каждая
+                        # строка не переводится: повторяем по одной, чтобы
+                        # не терять смысловую часть длинной реплики.
+                        try:
+                            one = self._generate_batch(
+                                tok, model, [row_text], beam, target)
+                        except Exception:  # noqa: BLE001
+                            failures.append((idx, reason))
+                            continue
+                        if one and str(one[0]).strip():
+                            out_items[idx] = one[0]
+                            self._last_chain_retried += 1
+                        else:
+                            failures.append((idx, reason))
                     continue
                 for (idx, _), translated in zip(live, decoded):
                     out_items[idx] = translated
@@ -3455,7 +3527,7 @@ class Engine:
         было видно, где именно фраза остановилась и почему. Ошибка фразы
         не роняет IPC-цикл и не объявляет весь движок неисправным.
         """
-        self._diag_begin("outgoing", op_id)
+        self._diag_begin("outgoing", op_id, seq=seq)
         try:
             self._process_outgoing_inner(pcm, sr, floor, seq, capture)
         except Exception as exc:  # noqa: BLE001
@@ -3703,6 +3775,10 @@ class Engine:
             failures.extend((i, "нет результата")
                             for i in range(len(translated), len(parts)))
         translated = list(translated)[:len(parts)]
+        if len(translated) < len(parts):
+            # Хвост, который цепочка не вернула: добиваем пустыми слотами,
+            # чтобы индексы сбоев совпадали с parts.
+            translated.extend([""] * (len(parts) - len(translated)))
         empty = [i for i, t in enumerate(translated)
                  if not (t or "").strip()]
         delivered = len(translated) - len(empty)
@@ -3717,6 +3793,7 @@ class Engine:
             "translated": delivered,
             "total": len(parts),
             "failed_indices": failed_indices,
+            "retried": int(getattr(self, "_last_chain_retried", 0) or 0),
             "reason": "; ".join(dict.fromkeys(reasons)),
         }
         if not text.strip():
@@ -4139,7 +4216,9 @@ class Engine:
                            chars=len(text))
                 # Контекст операции для последующих MT_VALIDATION/MT_INFERENCE,
                 # иначе они уходят без op_id/dir.
-                self._diag_begin("incoming", incoming_op)
+                self._diag_begin("incoming", incoming_op,
+                                 seq=(phrase if phrase is not None
+                                      else self._peer_seq))
                 if partial:
                     # Промежуточный текст: только для показа, без перевода.
                     self._peer_seq += 1
@@ -4742,10 +4821,17 @@ class Engine:
         first_ms = None
         try:
             import torch
+            import zlib
             # Вариативный seed: фиксированный 1234 давал монотонность.
+            # crc32 вместо hash(): воспроизводимо между запусками.
             self._seed_counter = getattr(self, "_seed_counter", 0) + 1
-            seed = (abs(hash(spoken)) % 100000) + self._seed_counter * 7919
+            seed = (zlib.crc32(spoken.encode("utf-8")) % 100000) \
+                + self._seed_counter * 7919
             torch.manual_seed(seed)
+            # Один seed на всю реплику: все клаузы синтезируются с одним
+            # профилем выборки, голос не «дрожит» от куска к куску.
+            params = dict(params or {})
+            params.setdefault("seed", seed)
             # Блокировка на всё время синтеза: XTTS не является
             # потокобезопасным, а входящая (русская) озвучка идёт своим
             # потоком. Без неё часть фраз оставалась без звука.
@@ -5301,6 +5387,7 @@ def main() -> None:
                 threading.Thread(
                     target=engine.download_repos,
                     args=(repos, req, msg.get("label", "")),
+                    kwargs={"reinstall": bool(msg.get("reinstall", False))},
                     daemon=True).start()
             elif cmd == "model_cancel":
                 engine.cancel_download(msg.get("request", ""))
