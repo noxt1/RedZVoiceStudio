@@ -146,6 +146,25 @@ class PeerSegmentationTests(unittest.TestCase):
         self.live._on_loopback_pcm(b"\x00\x00" * int(48000 * 1.4), 48000)
         self.assertFalse(self.sent)
 
+    def test_echo_gate_counts_and_reports_dropped_seconds(self):
+        """Сколько loopback выброшено гейтом — видно в диагностике."""
+        import live_engine as le
+
+        calls = []
+
+        class _Diag:
+            def record(self, event):
+                calls.append(dict(event))
+
+        self.live._incoming_active = True
+        self.live._peer_gate_note_t = 0.0  # отчёт сразу, без ожидания 5 с
+        with mock.patch.object(le.app_diag, "get", return_value=_Diag()):
+            self.live._on_loopback_pcm(b"\x00\x00" * 48000, 48000)
+        self.assertTrue(calls)
+        self.assertEqual(calls[-1]["event"], "incoming_gate_dropped")
+        self.assertAlmostEqual(calls[-1]["seconds"], 1.0, delta=0.05)
+        self.assertEqual(self.live._peer_gate_dropped_s, 0.0)
+
     def test_long_phrase_is_split(self):
         # больше PEER_MAX_SEG (18 с) — фраза обязана уйти частями
         self._feed(20.0)

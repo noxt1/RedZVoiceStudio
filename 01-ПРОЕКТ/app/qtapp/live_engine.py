@@ -283,6 +283,10 @@ class LiveEngine(QObject):
         self._peer_strong = 0
         self._peer_noise = 0.004
         self._peer_rms: list[float] = []
+        # Сколько секунд loopback выброшено гейтом, пока играла наша русская
+        # озвучка: это прямо измеряет подозреваемую потерю входящих фраз.
+        self._peer_gate_dropped_s = 0.0
+        self._peer_gate_note_t = 0.0
         # Окно тишины перед отдачей реплики (сек); можно менять на лету.
         self._peer_join_end = PEER_JOIN_END
         # Номер отправляемой реплики: куски разных фраз не склеиваются,
@@ -2990,7 +2994,9 @@ class LiveEngine(QObject):
             return
         if self._incoming_gate_closed():
             # Играет наш русский перевод — в ASR его не отдаём (нет петли).
+            # Но секунды не теряем молча: считаем, сколько loopback выброшено.
             self._peer_buf = []
+            self._note_incoming_gate_drop(pcm, sr)
             return
         try:
             block = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
@@ -3035,6 +3041,33 @@ class LiveEngine(QObject):
             self._flush_peer_segment()
         elif len(self._peer_buf) * block_sec >= PEER_MAX_SEG:
             self._flush_peer_segment()
+
+    def _note_incoming_gate_drop(self, pcm, sr: int) -> None:
+        """Учесть loopback-секунды, выброшенные гейтом во время озвучки.
+
+        Раз в 5 секунд пишет событие в диагностику: без этого «входящее
+        плохо слышно» нельзя было отличить от «мы сами его выбросили,
+        пока играл русский перевод».
+        """
+        try:
+            seconds = len(pcm) / 2.0 / max(1, int(sr))
+        except Exception:
+            return
+        self._peer_gate_dropped_s += max(0.0, seconds)
+        now = time.monotonic()
+        if now - self._peer_gate_note_t < 5.0:
+            return
+        self._peer_gate_note_t = now
+        dropped = self._peer_gate_dropped_s
+        self._peer_gate_dropped_s = 0.0
+        try:
+            app_diag.get().record({
+                "event": "incoming_gate_dropped",
+                "seconds": round(dropped, 2),
+                "window_s": 5,
+            })
+        except Exception:
+            pass
 
     def set_peer_join_end(self, seconds: float) -> float:
         """Окно ожидания паузы собеседника, сек (0,4–3,0)."""
@@ -3293,6 +3326,7 @@ class LiveEngine(QObject):
                     try:
                         app_diag.get().record_stage(
                             "AUDIO_OUTPUT", "SUCCESS", reason_code="monitor_bridge",
+                            dir="incoming",
                             device=getattr(bridge, "monitor_device", None))
                     except Exception:
                         pass
@@ -3303,7 +3337,7 @@ class LiveEngine(QObject):
         try:
             app_diag.get().record_stage(
                 "AUDIO_OUTPUT", "RUNNING", reason_code="direct_output",
-                device=self._monitor_idx)
+                dir="incoming", device=self._monitor_idx)
         except Exception:
             pass
         if self._incoming_volume != 1.0:

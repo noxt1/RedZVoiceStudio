@@ -58,6 +58,7 @@ APP_TOOL_FILES = (
     "component_rollback.py",
     "component_runtime.py",
     "diagnostics_core.py",
+    "download_model.py",
     "glossary.py",
     "live_translate.py",
     "model_discovery.py",

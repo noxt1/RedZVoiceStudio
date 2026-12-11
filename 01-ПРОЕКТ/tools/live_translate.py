@@ -782,13 +782,46 @@ def is_hallucination(text: str) -> bool:
 _emit_lock = threading.Lock()
 
 
+def _download_script_candidates() -> list[str]:
+    """Где искать `download_model.py`, в порядке приоритета.
+
+    В собранной версии `live_translate.py` лежит внутри бандла
+    (`_MEIPASS/tools`), но сам загрузчик мог не попасть в allowlist
+    PyInstaller. Тогда путь рядом с `__file__` не существует, и раньше
+    дочерний python падал с `can't open file ... download_model.py`.
+    Поэтому проверяем несколько реальных раскладок, а не доверяем одной.
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    raw = [os.path.join(here, "download_model.py")]
+    meipass = getattr(sys, "_MEIPASS", "")
+    if meipass:
+        raw.append(os.path.join(meipass, "tools", "download_model.py"))
+    exe_dir = os.path.dirname(os.path.abspath(sys.executable or ""))
+    raw.append(os.path.join(exe_dir, "tools", "download_model.py"))
+    raw.append(os.path.join(os.getcwd(), "tools", "download_model.py"))
+    candidates: list[str] = []
+    for path in raw:
+        norm = os.path.normcase(os.path.abspath(path))
+        if all(os.path.normcase(os.path.abspath(p)) != norm
+               for p in candidates):
+            candidates.append(path)
+    return candidates
+
+
 def _download_script() -> str:
-    """Путь к скрипту загрузчика (тесты подменяют через окружение)."""
+    """Путь к скрипту загрузчика; "" если он не найден ни в одной раскладке.
+
+    Тесты подменяют путь через `AURALOOM_DOWNLOAD_SCRIPT`. Пустой результат
+    обрабатывает `_download_one_locked`: пользователь получает конкретную
+    ошибку со списком проверенных путей, а не хвост чужого traceback.
+    """
     override = os.environ.get("AURALOOM_DOWNLOAD_SCRIPT", "")
     if override:
         return override
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "download_model.py")
+    for candidate in _download_script_candidates():
+        if os.path.isfile(candidate):
+            return candidate
+    return ""
 
 
 def _read_new_lines(path: str, offset: int):
@@ -2151,6 +2184,18 @@ class Engine:
             self._progress_hook_call(payload)
 
         script = _download_script()
+        if not script or not os.path.isfile(script):
+            searched = ", ".join(_download_script_candidates())
+            message = ("загрузчик моделей download_model.py не найден в "
+                       f"установленной версии; проверены: {searched}. "
+                       "Переустановите Auraloom (файл должен лежать в tools/ "
+                       "рядом с live_translate.py) или задайте "
+                       "AURALOOM_DOWNLOAD_SCRIPT.")
+            log(f"[engine] {repo}: {message}")
+            send({"event": "download", "request": request, "id": repo,
+                  "state": "ERROR", "percent": 0, "label": label,
+                  "message": message})
+            return False
         expected = self._expected_mb(repo)
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         try:
@@ -4386,17 +4431,34 @@ class Engine:
         # Без неё пиковая нормализация ниже делает из шума «речь», и Whisper
         # на нём сочиняет целые фразы (в живом тесте так появился перевод
         # «Значит, я пойду к тебе…», которого никто не говорил).
-        if audio.size:
-            win = int(SR_ASR * 0.02)
-            n = audio.size // win
-            if n >= 4:
-                fr = audio[:n * win].reshape(n, win).astype(np.float64)
-                fr = np.sqrt(np.mean(np.square(fr), axis=1))
-                quiet = float(np.percentile(fr, 20))
-                loud = float(np.percentile(fr, 90))
-                if loud <= max(quiet * 2.0, 1e-7):
-                    self._asr_skip = "no_speech"
-                    return "", self.peer_lang
+        #
+        # Заодно это единственная телеметрия ВХОДЯЩЕГО канала: раньше он не
+        # логировал уровень вообще, и «плохо распознаёт» нельзя было отличить
+        # от «тихо захватилось» или «шум вместо речи».
+        win = int(SR_ASR * 0.02)
+        n = audio.size // win
+        quiet = loud = 0.0
+        raw_rms = (float(np.sqrt(np.mean(np.square(audio.astype(np.float64)))))
+                   if audio.size else 0.0)
+        raw_peak = float(np.abs(audio).max()) if audio.size else 0.0
+        clipped = (float(np.mean(np.abs(audio) >= 0.999))
+                   if audio.size else 0.0)
+        if n >= 4:
+            fr = audio[:n * win].reshape(n, win).astype(np.float64)
+            fr = np.sqrt(np.mean(np.square(fr), axis=1))
+            quiet = float(np.percentile(fr, 20))
+            loud = float(np.percentile(fr, 90))
+
+        def _db(value: float) -> float:
+            return 20.0 * float(np.log10(max(value, 1e-9)))
+
+        log(f"[asr:in] {audio.size / SR_ASR:.2f}с rms={_db(raw_rms):.1f}дБ "
+            f"пик={_db(raw_peak):.1f}дБ шум={_db(quiet):.1f}дБ "
+            f"громко={_db(loud):.1f}дБ клип={clipped:.3f} "
+            f"lang={self.peer_lang} partial={int(partial)}")
+        if n >= 4 and loud <= max(quiet * 2.0, 1e-7):
+            self._asr_skip = "no_speech"
+            return "", self.peer_lang
         peak = float(np.abs(audio).max()) if audio.size else 0.0
         if peak > 1e-4:
             audio = audio / peak * 0.7

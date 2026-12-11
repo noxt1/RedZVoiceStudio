@@ -9,6 +9,27 @@
 - Обязательный порядок: `README.md` → этот файл → `FEATURE_PARITY.md` →
   `ARCHITECTURE.md` → `ROADMAP.md`.
 
+### Streaming Engine / owner acceptance (2026-12-11)
+
+Ветка `feat/streaming-engine-owner-acceptance-2026-12-11` от `e5f5073`;
+`main` `9fc19e4` не тронут, push/merge не было. Отчёты:
+`REPORTS/OWNER_DIAGNOSTICS_2026-12-11.md`,
+`REPORTS/STREAMING_ENGINE_ARCHITECTURE_AUDIT_2026-12-11.md`,
+`REPORTS/STREAMING_ENGINE_PROTOTYPE_2026-12-11.md`.
+
+- Owner ZIP `20261211-150056` (последний по времени): входящий канал терял
+  фразы (9 пустых ASR, гейт выбрасывает loopback во время русской озвучки,
+  ложный `ru`), TTS общая и медленная (1,7–13 с), monitor underrun в хвосте,
+  микрофон тихий/непостоянный. Входящий ASR теперь логирует уровень.
+- Model Manager: `download_model.py` не поставлялся в бандле и путь строился
+  от `__file__`; исправлено allowlist + поиск раскладок + конкретная ошибка.
+- Прототип Streaming Engine на контрактах `auraloom_stream`: независимые
+  сессии двух направлений, маршрутные инварианты, буфер, отмена, телеметрия;
+  19 новых тестов, full suite 1503 OK / 1 skip, сравнение и soak выполнены.
+  Продуктовый движок не заменён: feature flag `AURALOOM_STREAMING_ENGINE`,
+  старый движок остаётся fallback. Реальные модели/железо/прослушивание -
+  `UNVERIFIED`.
+
 ### Stage 5.2 - R-03 и память TTS (2026-12-11)
 
 Ветка `fix/stage5-2-r03-memory-2026-12-11` от вершины Stage 5.1 `c443233`;

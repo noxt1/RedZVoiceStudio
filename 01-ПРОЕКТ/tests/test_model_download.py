@@ -22,6 +22,7 @@ import textwrap
 import threading
 import time
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "app")
@@ -31,6 +32,7 @@ for path in (APP, TOOLS):
         sys.path.insert(0, path)
 
 import live_translate  # noqa: E402
+import packaging_rules  # noqa: E402
 
 FAKE = textwrap.dedent('''
     import json, os, sys, time
@@ -242,3 +244,105 @@ class ClientEventRouting(unittest.TestCase):
         tr.poll()
         self.assertEqual([k for k, _d in events],
                          ["download", "catalog_refreshed", "tts_error"])
+
+
+class DownloadScriptResolution(unittest.TestCase):
+    """Owner finding: в собранной версии download_model.py не находился.
+
+    Реальный лог: `python.exe: can't open file
+    '..._MEI000047182\\tools\\download_model.py'`. Причина — путь строился
+    только от `__file__` внутри бандла, а скрипта в allowlist не было.
+    Эти тесты не требуют сети и не трогают рабочий кэш моделей.
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = self._tmp.name
+        self._old_script = os.environ.pop("AURALOOM_DOWNLOAD_SCRIPT", None)
+        self._old_file = live_translate.__file__
+        self._old_cwd = os.getcwd()
+
+    def tearDown(self):
+        live_translate.__file__ = self._old_file
+        os.chdir(self._old_cwd)
+        if self._old_script is not None:
+            os.environ["AURALOOM_DOWNLOAD_SCRIPT"] = self._old_script
+        else:
+            os.environ.pop("AURALOOM_DOWNLOAD_SCRIPT", None)
+        self._tmp.cleanup()
+
+    def test_allowlist_ships_the_downloader(self):
+        # Причина дефекта: файла не было в APP_TOOL_FILES, поэтому
+        # PyInstaller его не включал.
+        self.assertIn("download_model.py", packaging_rules.APP_TOOL_FILES)
+        self.assertNotIn("download_model.py",
+                         packaging_rules.app_tool_missing(ROOT))
+
+    def test_script_found_next_to_live_translate(self):
+        script = live_translate._download_script()
+        self.assertTrue(script.endswith("download_model.py"))
+        self.assertTrue(os.path.isfile(script))
+
+    def test_script_falls_back_to_meipass_tools(self):
+        bundle = os.path.join(self.root, "bundle")
+        inside = os.path.join(self.root, "no_tools_here")
+        os.makedirs(os.path.join(bundle, "tools"))
+        os.makedirs(inside)
+        target = os.path.join(bundle, "tools", "download_model.py")
+        with open(target, "w", encoding="utf-8") as fh:
+            fh.write("# bundled downloader\n")
+        live_translate.__file__ = os.path.join(inside, "live_translate.py")
+        with mock.patch.object(sys, "_MEIPASS", bundle, create=True):
+            self.assertEqual(live_translate._download_script(), target)
+
+    def test_missing_script_reports_specific_error_and_never_spawns(self):
+        live_translate.__file__ = os.path.join(self.root, "tools",
+                                              "live_translate.py")
+        os.chdir(self.root)
+        events: list[dict] = []
+        old_emit = live_translate.emit
+        live_translate.emit = events.append
+        engine = live_translate.Engine()
+        try:
+            with mock.patch.object(sys, "_MEIPASS", "", create=True), \
+                    mock.patch.object(sys, "executable",
+                                      os.path.join(self.root, "python.exe")), \
+                    mock.patch.object(live_translate.subprocess, "Popen",
+                                      side_effect=AssertionError(
+                                          "загрузчик не должен запускаться")):
+                ok = engine.download_repos(["fake/model"], "fake/model")
+        finally:
+            live_translate.emit = old_emit
+        self.assertFalse(ok)
+        errors = [e for e in events
+                  if e.get("event") == "download" and e.get("state") == "ERROR"]
+        self.assertTrue(errors)
+        message = errors[-1]["message"]
+        self.assertIn("download_model.py", message)
+        self.assertIn("tools", message)
+        self.assertIn("AURALOOM_DOWNLOAD_SCRIPT", message)
+
+
+class DownloadCachePaths(DownloadCase):
+    """Каталог кэша с пробелами/Unicode и повтор после обрыва."""
+
+    def test_cache_dir_with_spaces_and_unicode(self):
+        cache = os.path.join(self.root, "кэш моделей HF", "hub")
+        os.environ["HF_HUB_CACHE"] = cache
+        ok = self.engine.download_repos(["fake/model"], "fake/model")
+        self.assertTrue(ok)
+        self.assertIn("READY", self.states())
+        self.assertTrue(os.path.isdir(
+            os.path.join(cache, "models--fake--model", "blobs")))
+
+    def test_retry_after_error_runs_the_downloader_again(self):
+        os.environ["FAKE_DOWNLOAD_MODE"] = "error"
+        self.assertFalse(
+            self.engine.download_repos(["fake/model"], "fake/model"))
+        self.assertNotIn("READY", self.states())
+        os.environ["FAKE_DOWNLOAD_MODE"] = "ok"
+        self.events.clear()
+        self.assertTrue(
+            self.engine.download_repos(["fake/model"], "fake/model"))
+        self.assertIn("CONNECTING", self.states())
+        self.assertIn("READY", self.states())

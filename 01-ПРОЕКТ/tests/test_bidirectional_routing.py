@@ -11,6 +11,7 @@ import os
 import sys
 import threading
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -22,6 +23,7 @@ for _p in (ROOT, os.path.join(ROOT, "tools"),
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+import live_engine as le  # noqa: E402
 import live_translate as lt  # noqa: E402
 from live_engine import LiveEngine  # noqa: E402
 
@@ -166,6 +168,29 @@ class RoutingTests(unittest.TestCase):
         self.eng._incoming_request_id = "in-1"
         self.eng._emit_incoming_audio(np.ones(100, dtype=np.float32))
         self.assertEqual(len(bridge.monitor), 1)
+        self.assertEqual(bridge.cable, [])
+
+    def test_incoming_monitor_output_is_tagged_incoming(self) -> None:
+        """Диагностика не должна выдавать входящую озвучку за исходящую.
+
+        Владельческий ZIP содержал AUDIO_OUTPUT с dir=outgoing для
+        входящих op_id: это не доказывало утечку в кабель, но делало
+        разбор маршрута неверным.
+        """
+        bridge = _Bridge()
+        self.eng.bridge = bridge
+        calls = []
+
+        class _Diag:
+            def record_stage(self, stage, status, **fields):
+                calls.append((stage, status, fields))
+
+        with mock.patch.object(le.app_diag, "get", return_value=_Diag()):
+            self.eng._incoming_request_id = "in-1"
+            self.eng._emit_incoming_audio(np.ones(100, dtype=np.float32))
+        self.assertTrue(calls)
+        self.assertEqual(calls[-1][0], "AUDIO_OUTPUT")
+        self.assertEqual(calls[-1][2].get("dir"), "incoming")
         self.assertEqual(bridge.cable, [])
 
     def test_incoming_finish_keeps_outgoing_suppression(self) -> None:
