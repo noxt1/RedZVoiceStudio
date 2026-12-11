@@ -30,7 +30,6 @@ from . import UTILITY_NAME, UTILITY_VERSION
 from .pack import Pack, load_pack
 
 SCHEMA_VERSION = 1
-PAIRS_COUNT = 12
 CRITERIA = ("naturalness", "pronunciation", "intonation", "artifacts", "intelligibility")
 CRITERIA_LABELS_RU = {
     "naturalness": "Естественность",
@@ -39,25 +38,41 @@ CRITERIA_LABELS_RU = {
     "artifacts": "Без обрывов и артефактов",
     "intelligibility": "Разборчивость",
 }
-WINNERS = ("A", "B", "tie", "both_unacceptable")
+WINNERS = ("A", "B", "tie", "cannot", "both_unacceptable")
 WINNER_LABELS_RU = {
     "A": "Вариант A лучше",
     "B": "Вариант B лучше",
     "tie": "Примерно одинаково",
+    "cannot": "Не могу оценить",
     "both_unacceptable": "Оба варианта неприемлемы",
 }
 CONFIDENCES = ("low", "medium", "high")
 CONFIDENCE_LABELS_RU = {"low": "низкая", "medium": "средняя", "high": "высокая"}
 MODE_LABELS = {"prefix": "Prefix", "baseline": "Baseline"}
+PAIR_INVALID_REASONS = ("phrases_differ", "other")
+PAIR_INVALID_LABELS_RU = {
+    "phrases_differ": "Фразы различаются",
+    "other": "Другая причина",
+}
 
 SESSION_FILE = "session.json"
 SESSION_BACKUP = "session.json.bak"
 LOCK_FILE = "session.lock"
 BLIND_CSV = "blind_results.csv"
+BLIND_JSON = "blind_results.json"
 DECODED_CSV = "decoded_results.csv"
+DECODED_JSON = "decoded_results.json"
 REPORT_MD = "HUMAN_LISTENING_REPORT.md"
 
-_SESSION_ARTIFACTS = (SESSION_FILE, SESSION_BACKUP, BLIND_CSV, DECODED_CSV, REPORT_MD)
+_SESSION_ARTIFACTS = (
+    SESSION_FILE,
+    SESSION_BACKUP,
+    BLIND_CSV,
+    BLIND_JSON,
+    DECODED_CSV,
+    DECODED_JSON,
+    REPORT_MD,
+)
 
 
 class SessionError(Exception):
@@ -105,6 +120,11 @@ def _atomic_write_text(path: str, text: str, encoding: str = "utf-8") -> None:
             os.unlink(tmp)
 
 
+def _flag(value: bool) -> str:
+    """Stable machine-readable boolean for CSV exports."""
+    return "true" if value else "false"
+
+
 def _default_variant_scores() -> dict:
     return {criterion: None for criterion in CRITERIA}
 
@@ -116,6 +136,8 @@ def _default_pair_scores() -> dict:
         "winner": None,
         "confidence": None,
         "comment": "",
+        "pair_valid": True,
+        "pair_invalid_reason": "",
         "completed_at": None,
     }
 
@@ -148,8 +170,16 @@ class Session:
         return os.path.join(self.results_dir, BLIND_CSV)
 
     @property
+    def blind_json_path(self) -> str:
+        return os.path.join(self.results_dir, BLIND_JSON)
+
+    @property
     def decoded_csv_path(self) -> str:
         return os.path.join(self.results_dir, DECODED_CSV)
+
+    @property
+    def decoded_json_path(self) -> str:
+        return os.path.join(self.results_dir, DECODED_JSON)
 
     @property
     def report_path(self) -> str:
@@ -248,7 +278,7 @@ class Session:
                 "manifest_sha256": pack.manifest_sha256,
                 "pack_dir": pack.pack_dir,
                 "key_file": pack.key_path,
-                "pairs_count": PAIRS_COUNT,
+                "pairs_count": len(pack.pairs),
             },
             "randomization": {
                 "algorithm": "python-random-mt19937-v1",
@@ -329,8 +359,10 @@ class Session:
         order = randomization.get("pair_order") or []
         if sorted(order) != sorted(p.pack_pair for p in pack.pairs):
             raise SessionError("Порядок пар в файле сессии не соответствует пакету.")
-        if len(pairs) != PAIRS_COUNT:
-            raise SessionError("Файл сессии не содержит все 12 пар.")
+        if len(pairs) != len(pack.pairs):
+            raise SessionError(
+                f"Файл сессии не содержит все {len(pack.pairs)} пар."
+            )
         known_files = set(pack.wav_paths)
         for entry in pairs.values():
             if entry.get("file_A") not in known_files or entry.get("file_B") not in known_files:
@@ -349,6 +381,8 @@ class Session:
             entry.setdefault("winner", None)
             entry.setdefault("confidence", None)
             entry.setdefault("comment", "")
+            entry.setdefault("pair_valid", True)
+            entry.setdefault("pair_invalid_reason", "")
             entry.setdefault("completed_at", None)
             if entry["winner"] in WINNERS and not entry["completed_at"]:
                 entry["completed_at"] = _now_iso()
@@ -356,7 +390,7 @@ class Session:
         completed = sum(1 for e in scores.values() if e.get("winner") in WINNERS)
         progress["completed_pairs"] = completed
         index = int(progress.get("current_index") or 0)
-        progress["current_index"] = max(0, min(index, PAIRS_COUNT - 1))
+        progress["current_index"] = max(0, min(index, len(self.pack.pairs) - 1))
         self.data.setdefault("ui", {}).setdefault("volume", 80)
 
     # ------------------------------------------------------------------- save
@@ -413,7 +447,9 @@ class Session:
         return self.pair_ids_in_order()[self.current_index()]
 
     def set_current_index(self, index: int) -> None:
-        self.data["progress"]["current_index"] = max(0, min(int(index), PAIRS_COUNT - 1))
+        self.data["progress"]["current_index"] = max(
+            0, min(int(index), len(self.pack.pairs) - 1)
+        )
 
     def completed_pairs(self) -> int:
         return sum(
@@ -421,7 +457,7 @@ class Session:
         )
 
     def all_pairs_completed(self) -> bool:
-        return self.completed_pairs() == PAIRS_COUNT
+        return self.completed_pairs() == len(self.pack.pairs)
 
     def provided_ratings(self) -> int:
         count = 0
@@ -445,12 +481,23 @@ class Session:
         if winner is not None and winner not in WINNERS:
             raise ValueError("unknown winner")
         entry = self.data["scores"][pair_id]
-        if winner is not None and entry.get("winner") is None:
+        if winner is not None and winner != entry.get("winner"):
             entry["completed_at"] = _now_iso()
         if winner is None:
             entry["completed_at"] = None
         entry["winner"] = winner
         self.data["progress"]["completed_pairs"] = self.completed_pairs()
+
+    def set_pair_valid(self, pair_id: str, valid: bool, reason: str = "") -> None:
+        """Mark a pair as invalid (for example, the two phrases differ)."""
+        if reason and reason not in PAIR_INVALID_REASONS:
+            raise ValueError("unknown pair-invalid reason")
+        entry = self.data["scores"][pair_id]
+        entry["pair_valid"] = bool(valid)
+        entry["pair_invalid_reason"] = "" if valid else (reason or "phrases_differ")
+
+    def pair_valid(self, pair_id: str) -> bool:
+        return bool(self.data["scores"][pair_id].get("pair_valid", True))
 
     def set_confidence(self, pair_id: str, confidence: str | None) -> None:
         if confidence is not None and confidence not in CONFIDENCES:
@@ -467,19 +514,42 @@ class Session:
         return int(self.data["ui"].get("volume", 80))
 
     # -------------------------------------------------------------- blind CSV
+    BLIND_FIELDS = (
+        "session_id",
+        "pair_number",
+        "pair_id",
+        "variant_A_id",
+        "variant_B_id",
+        "pair_completed",
+        "winner",
+        "is_tie",
+        "is_cannot",
+        "pair_valid",
+        "pair_invalid_reason",
+        "confidence",
+        "comment",
+        "completed_at",
+    )
+
     def _blind_rows(self) -> list[dict]:
+        """Blind rows for every pair (partial answers included, no origin)."""
         rows = []
-        for pair_id in self.pair_ids_in_order():
+        for number, pair_id in enumerate(self.pair_ids_in_order(), 1):
             entry = self.data["scores"][pair_id]
-            if entry.get("winner") not in WINNERS:
-                continue
             mapping = self.pair_entry(pair_id)
+            winner = entry.get("winner")
             row = {
                 "session_id": self.session_id,
+                "pair_number": number,
                 "pair_id": pair_id,
                 "variant_A_id": mapping["variant_A_id"],
                 "variant_B_id": mapping["variant_B_id"],
-                "winner": entry["winner"],
+                "pair_completed": _flag(winner in WINNERS),
+                "winner": winner or "",
+                "is_tie": _flag(winner == "tie"),
+                "is_cannot": _flag(winner == "cannot"),
+                "pair_valid": _flag(entry.get("pair_valid", True)),
+                "pair_invalid_reason": entry.get("pair_invalid_reason") or "",
                 "confidence": entry.get("confidence") or "",
                 "comment": entry.get("comment") or "",
                 "completed_at": entry.get("completed_at") or "",
@@ -491,16 +561,61 @@ class Session:
             rows.append(row)
         return rows
 
+    def blind_payload(self) -> dict:
+        """Machine-readable blind export: no modes, file ids or source labels."""
+        pairs = []
+        for row in self._blind_rows():
+            scores = {
+                variant: {
+                    criterion: (
+                        None
+                        if row[f"{criterion}_{variant}"] == ""
+                        else row[f"{criterion}_{variant}"]
+                    )
+                    for criterion in CRITERIA
+                }
+                for variant in ("A", "B")
+            }
+            pairs.append(
+                {
+                    "pair_number": row["pair_number"],
+                    "pair_id": row["pair_id"],
+                    "variant_A_id": row["variant_A_id"],
+                    "variant_B_id": row["variant_B_id"],
+                    "completed": row["pair_completed"] == "true",
+                    "winner": row["winner"],
+                    "is_tie": row["is_tie"] == "true",
+                    "is_cannot": row["is_cannot"] == "true",
+                    "pair_valid": row["pair_valid"] == "true",
+                    "pair_invalid_reason": row["pair_invalid_reason"],
+                    "confidence": row["confidence"],
+                    "comment": row["comment"],
+                    "completed_at": row["completed_at"],
+                    "scores": scores,
+                }
+            )
+        return {
+            "schema": SCHEMA_VERSION,
+            "test_id": self.session_id,
+            "utility": {"name": UTILITY_NAME, "version": UTILITY_VERSION},
+            "pack_id": self.pack.pack_id,
+            "manifest_sha256": self.pack.manifest_sha256,
+            "status": self.status,
+            "created_at": self.data.get("created_at"),
+            "updated_at": self.data.get("updated_at"),
+            "exported_at": _now_iso(),
+            "pairs_total": len(pairs),
+            "pairs_completed": self.completed_pairs(),
+            "completion": (
+                "complete" if self.all_pairs_completed() else "in_progress"
+            ),
+            "pairs": pairs,
+        }
+
     def write_blind_results(self) -> None:
-        fieldnames = [
-            "session_id",
-            "pair_id",
-            "variant_A_id",
-            "variant_B_id",
-        ]
+        fieldnames = list(self.BLIND_FIELDS)
         for variant in ("A", "B"):
             fieldnames.extend(f"{c}_{variant}" for c in CRITERIA)
-        fieldnames.extend(["winner", "confidence", "comment", "completed_at"])
         import io
 
         buffer = io.StringIO(newline="")
@@ -508,6 +623,10 @@ class Session:
         writer.writeheader()
         writer.writerows(self._blind_rows())
         _atomic_write_text(self.blind_csv_path, buffer.getvalue(), encoding="utf-8-sig")
+        _atomic_write_text(
+            self.blind_json_path,
+            json.dumps(self.blind_payload(), ensure_ascii=False, indent=2) + "\n",
+        )
 
     # ------------------------------------------------------------- finish/save
     def finish_and_save(self) -> None:
@@ -519,32 +638,39 @@ class Session:
         self.save()
 
     def reveal(self, confirmed: bool, generated_at: str | None = None) -> dict:
-        """Decode and write decoded_results.csv + the report.
+        """Decode and write decoded_results.csv/.json + the report.
 
-        Refused unless all 12 pairs are completed, the reveal was explicitly
+        Refused unless every pair is completed, the reveal was explicitly
         confirmed and the key is unchanged since validation.
         """
+        total = len(self.pack.pairs)
         if not confirmed:
             raise RevealError("Показ ключа не подтверждён.")
         if not self.all_pairs_completed():
             raise RevealError(
-                "Показ ключа возможен только после завершения всех 12 пар."
+                f"Показ ключа возможен только после завершения всех {total} пар."
             )
         if not self.pack.key_unchanged():
             raise RevealError(
                 "Файл ключа изменился после проверки. Расшифровка отменена."
             )
-        if os.path.exists(self.decoded_csv_path) or os.path.exists(self.report_path):
+        if (
+            os.path.exists(self.decoded_csv_path)
+            or os.path.exists(self.decoded_json_path)
+            or os.path.exists(self.report_path)
+        ):
             raise RevealError(
                 "Результаты расшифровки уже существуют и не будут перезаписаны."
             )
+        # Every answer is on disk before the key is used.
+        self.save()
         from .report import build_report, decode_rows
 
+        generated_at = generated_at or _now_iso()
         decoded = decode_rows(self.pack, self)
-        report = build_report(
-            self.pack, self, decoded, generated_at or _now_iso()
-        )
+        report = build_report(self.pack, self, decoded, generated_at)
         self._write_decoded_csv(decoded)
+        self._write_decoded_json(decoded, generated_at)
         _atomic_write_text(self.report_path, report)
         self.data["status"] = "revealed"
         self.data["revealed_at"] = _now_iso()
@@ -553,19 +679,31 @@ class Session:
 
     def _write_decoded_csv(self, decoded: list[dict]) -> None:
         fieldnames = [
+            "pair_number",
             "pair_id",
-            "session_pair_number",
             "pack_pair",
+            "phrase_id",
+            "text",
             "file_A",
             "file_B",
             "slot_A",
             "slot_B",
             "mode_A",
             "mode_B",
+            "mode_A_label",
+            "mode_B_label",
+            "pair_valid",
+            "pair_invalid_reason",
+            "winner",
+            "is_tie",
+            "is_cannot",
+            "user_preference",
+            "confidence",
+            "comment",
+            "completed_at",
         ]
         for variant in ("A", "B"):
             fieldnames.extend(f"{c}_{variant}" for c in CRITERIA)
-        fieldnames.extend(["winner", "user_preference", "confidence", "comment", "completed_at"])
         import io
 
         buffer = io.StringIO(newline="")
@@ -573,6 +711,44 @@ class Session:
         writer.writeheader()
         writer.writerows(decoded)
         _atomic_write_text(self.decoded_csv_path, buffer.getvalue(), encoding="utf-8-sig")
+
+    @staticmethod
+    def _json_pair(row: dict) -> dict:
+        """Convert CSV-style flag strings to JSON booleans."""
+        pair = dict(row)
+        for key in ("pair_valid", "is_tie", "is_cannot"):
+            pair[key] = row[key] == "true"
+        return pair
+
+    def _write_decoded_json(self, decoded: list[dict], generated_at: str) -> None:
+        document = {
+            "schema": SCHEMA_VERSION,
+            "test_id": self.session_id,
+            "pack_id": self.pack.pack_id,
+            "manifest_sha256": self.pack.manifest_sha256,
+            "generated_at": generated_at,
+            "status": "completed",
+            "pairs_total": len(decoded),
+            "pairs_completed": self.completed_pairs(),
+            "hidden_mapping": [
+                {
+                    "pair_number": row["pair_number"],
+                    "pair_id": row["pair_id"],
+                    "file_A": row["file_A"],
+                    "file_B": row["file_B"],
+                    "slot_A": row["slot_A"],
+                    "slot_B": row["slot_B"],
+                    "mode_A": row["mode_A"],
+                    "mode_B": row["mode_B"],
+                }
+                for row in decoded
+            ],
+            "pairs": [self._json_pair(row) for row in decoded],
+        }
+        _atomic_write_text(
+            self.decoded_json_path,
+            json.dumps(document, ensure_ascii=False, indent=2) + "\n",
+        )
 
     # ------------------------------------------------------------ new session
     def archive_artifacts(self) -> str | None:

@@ -31,9 +31,6 @@ DEFAULT_MANIFEST = os.path.join(DEFAULT_BASE_DIR, "listening_pack_sha256.txt")
 DEFAULT_KEY = os.path.join(DEFAULT_BASE_DIR, "listening_key.csv")
 DEFAULT_RESULTS_DIR = os.path.join(DEFAULT_BASE_DIR, "listening_results")
 
-PAIRS_COUNT = 12
-WAV_COUNT = PAIRS_COUNT * 2
-MODES = ("prefix", "baseline")
 PAIR_HEADER = ("pair", "file_X", "file_Y")
 KEY_HEADER = ("pair", "file_id", "slot", "mode", "phrase_id", "text")
 _FILE_ID_RE = re.compile(r"^[0-9a-f]{8}$")
@@ -122,6 +119,11 @@ class Pack:
         except OSError:
             return False
 
+    @property
+    def modes(self) -> list[str]:
+        """Distinct source labels found in the key (developer-side only)."""
+        return sorted({row["mode"] for row in self._key_rows})
+
     def mode_for(self, pack_pair: int, file_id: str) -> str:
         """Return the mode of a file. Only for the post-confirmation reveal."""
         for row in self._key_rows:
@@ -176,11 +178,8 @@ def _read_pairs(path: str) -> list[dict]:
             rows = list(reader)
     except OSError as exc:
         raise PackError("Не удалось прочитать список пар пакета.", str(exc)) from exc
-    if len(rows) != PAIRS_COUNT:
-        raise PackError(
-            "В пакете неверное число пар.",
-            f"ожидалось {PAIRS_COUNT}, найдено {len(rows)}",
-        )
+    if not rows:
+        raise PackError("В пакете нет пар.", os.path.basename(path))
     seen_pairs: set[int] = set()
     seen_files: set[str] = set()
     for row in rows:
@@ -201,8 +200,8 @@ def _read_pairs(path: str) -> list[dict]:
                 )
             seen_files.add(file_id)
             row[column] = file_id
-    if seen_pairs != set(range(1, PAIRS_COUNT + 1)):
-        raise PackError("Пары пакета должны быть пронумерованы 1..12.")
+    if seen_pairs != set(range(1, len(rows) + 1)):
+        raise PackError("Пары пакета должны быть пронумерованы 1..N без пропусков.")
     return rows
 
 
@@ -218,9 +217,11 @@ def _read_key(path: str, pairs: list[dict]) -> list[dict]:
             rows = list(reader)
     except OSError as exc:
         raise PackError("Не удалось прочитать файл ключа.", str(exc)) from exc
-    if len(rows) != WAV_COUNT:
+    expected_rows = len(pairs) * 2
+    if len(rows) != expected_rows:
         raise PackError(
-            "Файл ключа неполный.", f"ожидалось {WAV_COUNT} строк, найдено {len(rows)}"
+            "Файл ключа неполный.",
+            f"ожидалось {expected_rows} строк, найдено {len(rows)}",
         )
     by_pair: dict[int, dict[str, dict]] = {}
     for row in rows:
@@ -229,12 +230,12 @@ def _read_key(path: str, pairs: list[dict]) -> list[dict]:
         except (TypeError, ValueError) as exc:
             raise PackError("Файл ключа повреждён.", "номер пары") from exc
         slot = row["slot"]
-        mode = row["mode"]
-        if slot not in ("X", "Y") or mode not in MODES:
+        mode = (row["mode"] or "").strip()
+        if slot not in ("X", "Y") or not mode:
             raise PackError("Файл ключа повреждён.", f"пара {pair}")
         by_pair.setdefault(pair, {})[slot] = row
-    if set(by_pair) != set(range(1, PAIRS_COUNT + 1)):
-        raise PackError("Файл ключа не содержит все пары 1..12.")
+    if set(by_pair) != set(range(1, len(pairs) + 1)):
+        raise PackError("Файл ключа не содержит все пары 1..N.")
     pair_rows = {int(r["pair"]): r for r in pairs}
     for pair, slots in by_pair.items():
         if set(slots) != {"X", "Y"}:
@@ -245,10 +246,10 @@ def _read_key(path: str, pairs: list[dict]) -> list[dict]:
                 raise PackError(
                     "Ключ не совпадает со списком пар пакета.", f"пара {pair} {slot}"
                 )
-        modes = sorted(slots[s]["mode"] for s in ("X", "Y"))
-        if modes != sorted(MODES):
+        modes = [slots[s]["mode"] for s in ("X", "Y")]
+        if len(set(modes)) != 2:
             raise PackError(
-                "В каждой паре должно быть по одному варианту Prefix и Baseline.",
+                "В каждой паре должно быть по одному варианту каждой системы.",
                 f"пара {pair}",
             )
         if not slots["X"]["phrase_id"] or slots["X"]["phrase_id"] != slots["Y"]["phrase_id"]:
@@ -262,7 +263,7 @@ def load_pack(
     pack_dir: str = DEFAULT_PACK_DIR,
     manifest_path: str | None = None,
     key_path: str | None = None,
-    expected_manifest_sha256: str | None = EXPECTED_MANIFEST_SHA256,
+    expected_manifest_sha256: str | None = None,
 ) -> Pack:
     """Validate the complete pack and key; return an in-memory description.
 
@@ -287,13 +288,15 @@ def load_pack(
     if not os.path.isfile(pairs_file):
         raise PackError("В пакете нет файла pairs.csv.", pairs_file)
 
+    pairs = _read_pairs(pairs_file)
+    expected_wavs = len(pairs) * 2
     wav_names = sorted(
         n for n in os.listdir(pack_dir) if n.lower().endswith(".wav")
     )
-    if len(wav_names) != WAV_COUNT:
+    if len(wav_names) != expected_wavs:
         raise PackError(
             "В пакете неверное число WAV-файлов.",
-            f"ожидалось {WAV_COUNT}, найдено {len(wav_names)}",
+            f"ожидалось {expected_wavs}, найдено {len(wav_names)}",
         )
 
     manifest_sha = sha256_file(manifest_path)
@@ -317,7 +320,6 @@ def load_pack(
                 "Аудиофайл пакета изменён (контрольная сумма не совпадает).", name
             )
 
-    pairs = _read_pairs(pairs_file)
     wav_paths: dict[str, str] = {}
     for row in pairs:
         for column in ("file_X", "file_Y"):
@@ -345,7 +347,7 @@ def load_pack(
         for row in pairs
     ]
 
-    pack_id = f"stage3-1-t7-{manifest_sha[:12]}"
+    pack_id = f"blind-pack-{manifest_sha[:12]}"
     return Pack(
         pack_dir=pack_dir,
         manifest_path=manifest_path,

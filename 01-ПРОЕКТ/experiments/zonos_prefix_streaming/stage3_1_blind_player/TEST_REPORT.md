@@ -68,3 +68,35 @@ cmd /c launch_player.bat --check
   используют явный `processEvents()`-цикл; сам плеер не зависал.
 - Оценки и отчёт: проверены на синтетических данных теста; реальных оценок
   пользователя пока нет.
+
+## 2026-12-11 - версия 2.0.0 (переиспользуемый инструмент, JSON-экспорт)
+
+Изменения: произвольное число пар и произвольные имена режимов; выбор
+«не могу оценить»; отдельная отметка «фразы различаются / пара
+недействительна»; JSON-экспорт `blind_results.json` / `decoded_results.json`
+(с `hidden_mapping` только после показа ключа); сохранение сразу после каждой
+оценки; `pair_number` и флаги в CSV/JSON.
+
+Проверено в этот день (при активном memory-attribution прогоне, без запуска
+плеера, GPU и реальных моделей):
+
+```bat
+python -m compileall -q blindplayer blind_player.py tests
+python -m unittest -v test_blind_player.TestPackValidation TestGenericPack
+    TestRandomization TestPersistence TestFlowAndReport TestGui
+    test_blind_player.TestCli.test_check_mode
+cmd /c launch_player.bat --check
+```
+
+- `compileall` - OK.
+- **36 тестов - OK** (2,4 с), в том числе новые: произвольный пакет на 2 пары
+  с режимами `engine_a`/`engine_b`, `cannot` + недействительная пара в JSON/CSV,
+  JSON-экспорт после сохранения и после показа ключа, сохранение после каждой
+  оценки, отсутствие утечек в blind JSON.
+- `launch_player.bat --check` - код возврата 0; пакет 12 пар/24 WAV, ключ
+  скрыт.
+
+Не запускалось в этот день (остаётся на после hourly-прогона):
+`TestPlayer` (реальное воспроизведение), `TestCli.test_launcher_check`,
+`TestCli.test_scaling_and_clean_exit`, живой GUI-осмотр и ручное
+прослушивание. Статус этих пунктов - `UNVERIFIED`, не PASS и не FAIL.

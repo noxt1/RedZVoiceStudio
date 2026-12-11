@@ -44,17 +44,18 @@ from .pack import (
     DEFAULT_MANIFEST,
     DEFAULT_PACK_DIR,
     DEFAULT_RESULTS_DIR,
-    EXPECTED_MANIFEST_SHA256,
     Pack,
     PackError,
     load_pack,
 )
 from .player import AudioController
 from .session import (
+    BLIND_CSV,
+    BLIND_JSON,
     CRITERIA,
     CRITERIA_LABELS_RU,
     DECODED_CSV,
-    PAIRS_COUNT,
+    DECODED_JSON,
     REPORT_MD,
     Session,
     SessionError,
@@ -69,7 +70,7 @@ class PlayerOptions:
     manifest: str | None = DEFAULT_MANIFEST
     key: str | None = DEFAULT_KEY
     results_dir: str = DEFAULT_RESULTS_DIR
-    expected_manifest_sha256: str | None = EXPECTED_MANIFEST_SHA256
+    expected_manifest_sha256: str | None = None
     seed: int | None = None  # tests only
 
 
@@ -127,7 +128,7 @@ class StartPage(QWidget):
         layout.addWidget(_title_label("Слепое прослушивание Auraloom"))
         layout.addWidget(
             _hint_label(
-                "Сравнение двух вариантов озвучки. Вы услышите 12 пар записей с "
+                "Сравнение двух вариантов озвучки. Вы услышите пары записей с "
                 "одинаковым текстом. Оценивайте каждый вариант отдельно, затем "
                 "выберите общий итог. Названия вариантов скрыты до завершения."
             )
@@ -182,6 +183,7 @@ class ListenPage(QWidget):
         self.pack = pack
         self.session = session
         self.audio = audio
+        self._pairs_count = len(pack.pairs)
         self._pair_id: str | None = None
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
@@ -200,10 +202,10 @@ class ListenPage(QWidget):
     def _build(self) -> None:
         self._test_title = _title_label("Тест: сравнение двух вариантов озвучки")
         self._phrase = _hint_label("")
-        self._pair_label = QLabel("Пара 1 из 12")
+        self._pair_label = QLabel(f"Пара 1 из {self._pairs_count}")
         self._pair_label.setStyleSheet("font-weight: 600;")
         self._progress = QProgressBar()
-        self._progress.setRange(0, PAIRS_COUNT)
+        self._progress.setRange(0, self._pairs_count)
         self._progress.setTextVisible(True)
         self._progress.setFormat("%v из %m пар завершено")
         self._progress.setMinimumWidth(260)
@@ -299,6 +301,7 @@ class ListenPage(QWidget):
             ("A", "Вариант A лучше"),
             ("B", "Вариант B лучше"),
             ("tie", "Примерно одинаково"),
+            ("cannot", "Не могу оценить (записи не сравнимы)"),
             ("both_unacceptable", "Оба варианта неприемлемы"),
         ):
             button = QRadioButton(text)
@@ -308,6 +311,20 @@ class ListenPage(QWidget):
             button.toggled.connect(
                 lambda checked, v=value: self._on_winner(v) if checked else None
             )
+
+        self._validity = QGroupBox("Действительность пары")
+        validity_layout = QVBoxLayout(self._validity)
+        self._pair_invalid = QCheckBox(
+            "Фразы различаются / пара недействительна (сравнивать нельзя)"
+        )
+        self._pair_invalid.toggled.connect(self._on_pair_invalid)
+        validity_layout.addWidget(self._pair_invalid)
+        validity_layout.addWidget(
+            _hint_label(
+                "Отметьте, если в паре разные фразы или записи нельзя сравнивать. "
+                "Пара останется в результатах с пометкой «недействительна»."
+            )
+        )
 
         self._confidence = QComboBox()
         self._confidence.addItem("не указывать", None)
@@ -352,6 +369,7 @@ class ListenPage(QWidget):
         layout.addWidget(self._error)
         layout.addWidget(scores)
         layout.addWidget(self._overall)
+        layout.addWidget(self._validity)
         layout.addLayout(confidence_row)
         layout.addWidget(QLabel("Комментарий:"))
         layout.addWidget(self._comment)
@@ -379,11 +397,11 @@ class ListenPage(QWidget):
         pack_pair = self.pack.pair_by_id(int(mapping["pack_pair"]))
         entry = self.session.pair_scores(self._pair_id)
 
-        self._pair_label.setText(f"Пара {index + 1} из 12")
+        self._pair_label.setText(f"Пара {index + 1} из {self._pairs_count}")
         self._progress.setValue(self.session.completed_pairs())
         self._phrase.setText(f"Фраза: {pack_pair.text}")
         self._prev.setEnabled(index > 0)
-        last = index == PAIRS_COUNT - 1
+        last = index == self._pairs_count - 1
         if last and self.session.all_pairs_completed():
             self._next.setText("Завершить прослушивание →")
         else:
@@ -405,6 +423,10 @@ class ListenPage(QWidget):
             button.setChecked(value == winner)
             button.blockSignals(False)
         self._winner_group.setExclusive(True)
+
+        self._pair_invalid.blockSignals(True)
+        self._pair_invalid.setChecked(not entry.get("pair_valid", True))
+        self._pair_invalid.blockSignals(False)
 
         self._confidence.blockSignals(True)
         self._confidence.setCurrentIndex(max(0, self._confidence.findData(entry.get("confidence"))))
@@ -428,23 +450,29 @@ class ListenPage(QWidget):
         )
         self._progress.setValue(self.session.completed_pairs())
 
+    def _flush_pending(self) -> None:
+        if self._save_timer.isActive():
+            self._save_now()
+
     def _on_prev(self) -> None:
+        self._flush_pending()
         index = self.session.current_index()
         if index > 0:
             self.load_index(index - 1)
 
     def _on_next(self) -> None:
+        self._flush_pending()
         if self.session.pair_scores(self._pair_id).get("winner") is None:
             return
         index = self.session.current_index()
-        if index < PAIRS_COUNT - 1:
+        if index < self._pairs_count - 1:
             self.load_index(index + 1)
         elif self.session.all_pairs_completed():
             self.audio.clear()
             self.all_pairs_done.emit()
         else:
             # Restored session with a gap: go to the first unfinished pair.
-            for candidate in range(PAIRS_COUNT):
+            for candidate in range(self._pairs_count):
                 pair_id = self.session.pair_ids_in_order()[candidate]
                 if self.session.pair_scores(pair_id).get("winner") is None:
                     self.load_index(candidate)
@@ -453,7 +481,7 @@ class ListenPage(QWidget):
     # ---------------------------------------------------------------- scoring
     def _on_score(self, variant: str, criterion: str, combo: QComboBox) -> None:
         self.session.set_score(self._pair_id, variant, criterion, combo.currentData())
-        self._save_soon()
+        self._save_now()
 
     def _on_winner(self, value: str) -> None:
         self.session.set_winner(self._pair_id, value)
@@ -462,7 +490,11 @@ class ListenPage(QWidget):
 
     def _on_confidence(self) -> None:
         self.session.set_confidence(self._pair_id, self._confidence.currentData())
-        self._save_soon()
+        self._save_now()
+
+    def _on_pair_invalid(self, checked: bool) -> None:
+        self.session.set_pair_valid(self._pair_id, not checked, "phrases_differ")
+        self._save_now()
 
     def _on_comment(self) -> None:
         self.session.set_comment(self._pair_id, self._comment.toPlainText())
@@ -596,9 +628,10 @@ class RevealDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.addWidget(
             _hint_label(
-                "Ключ сопоставит варианты A/B с системами Prefix и Baseline "
-                "и сформирует расшифровку оценок. До подтверждения ключ не "
-                "показывается и decoded_results.csv не создаётся."
+                "Ключ сопоставит варианты A/B с исходными системами и "
+                "сформирует расшифровку оценок. До подтверждения ключ не "
+                "показывается, а decoded_results.csv / decoded_results.json "
+                "не создаются."
             )
         )
         layout.addWidget(self._checkbox)
@@ -614,8 +647,9 @@ class FinishPage(QWidget):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
+        self._pairs_count = 0
         self._title = _title_label(
-            "Все 12 пар прослушаны. Вы готовы завершить слепое тестирование?"
+            "Все пары прослушаны. Вы готовы завершить слепое тестирование?"
         )
         self._summary = _hint_label("")
         self._status = QLabel("")
@@ -654,6 +688,13 @@ class FinishPage(QWidget):
         bottom.addWidget(self._close)
         layout.addLayout(bottom)
 
+    def set_pairs_count(self, count: int) -> None:
+        self._pairs_count = int(count)
+        self._title.setText(
+            f"Все {self._pairs_count} пар прослушаны. "
+            "Вы готовы завершить слепое тестирование?"
+        )
+
     def set_summary(self, summary: str) -> None:
         self._summary.setText(summary)
 
@@ -661,7 +702,8 @@ class FinishPage(QWidget):
         self._save.setEnabled(False)
         self._save.setText("Слепые результаты сохранены")
         self._status.setText(
-            "Слепые результаты сохранены в blind_results.csv. Ключ пока не показан."
+            f"Слепые результаты сохранены в {BLIND_CSV} и {BLIND_JSON}. "
+            "Ключ пока не показан."
         )
         self._reveal.setText("Показать ключ и сформировать расшифровку")
         self._reveal.setEnabled(True)
@@ -673,8 +715,8 @@ class FinishPage(QWidget):
         self._reveal.setVisible(False)
         self._title.setText("Слепое тестирование завершено")
         self._status.setText(
-            "Ключ показан. Расшифровка сохранена в decoded_results.csv, отчёт - в "
-            f"{REPORT_MD}."
+            f"Ключ показан. Расшифровка сохранена в {DECODED_CSV} и "
+            f"{DECODED_JSON}, отчёт - в {REPORT_MD}."
         )
         self._table.setPlainText(text)
         self._table.setVisible(True)
@@ -744,9 +786,10 @@ class MainWindow(QMainWindow):
                 exc.user_message + (f"\n{exc.detail}" if exc.detail else ""),
             )
             return
+        total = len(self.pack.pairs)
         status = (
-            "Пакет проверен: 12 пар, 24 записи. Манифест и ключ совпадают."
-            " Ключ скрыт."
+            f"Пакет проверен: {total} пар, {total * 2} записи. "
+            "Манифест и ключ совпадают. Ключ скрыт."
         )
         if self.session is None:
             self.start_page.set_state("ready", status)
@@ -756,12 +799,12 @@ class MainWindow(QMainWindow):
             self.start_page.set_state(
                 "revealed",
                 "Тестирование завершено, ключ показан.",
-                f"Результаты: {DECODED_CSV}, отчёт: {REPORT_MD}.",
+                f"Результаты: {DECODED_CSV} / {DECODED_JSON}, отчёт: {REPORT_MD}.",
             )
         elif session.status == "completed" or session.all_pairs_completed():
             self.start_page.set_state(
                 "completed",
-                "Все 12 пар прослушаны.",
+                f"Все {total} пар прослушаны.",
                 "Можно сохранить слепые результаты или показать ключ.",
             )
         else:
@@ -770,7 +813,8 @@ class MainWindow(QMainWindow):
             self.start_page.set_state(
                 "resume",
                 "Найдено незавершённое тестирование.",
-                f"Текущая пара: {index} из 12, завершено пар: {completed} из 12.",
+                f"Текущая пара: {index} из {total}, завершено пар: "
+                f"{completed} из {total}.",
             )
 
     def choose_pack_folder(self) -> None:
@@ -784,6 +828,7 @@ class MainWindow(QMainWindow):
         self.options.manifest = os.path.join(parent, "listening_pack_sha256.txt")
         self.options.key = os.path.join(parent, "listening_key.csv")
         self.options.results_dir = os.path.join(parent, "listening_results")
+        self.options.expected_manifest_sha256 = None
         self._inspect()
 
     # ---------------------------------------------------------------- session
@@ -831,10 +876,13 @@ class MainWindow(QMainWindow):
         if self.session is None:
             return
         self.audio.clear()
+        total = len(self.pack.pairs) if self.pack else 0
         completed = self.session.completed_pairs()
         ratings = self.session.provided_ratings()
+        self.finish_page.set_pairs_count(total)
         self.finish_page.set_summary(
-            f"Общих решений: {completed} из 12. Заполнено оценок: {ratings} из 120."
+            f"Общих решений: {completed} из {total}. "
+            f"Заполнено оценок: {ratings} из {total * 2 * 5}."
         )
         if self.session.status in ("completed", "revealed"):
             self.finish_page.set_saved()
@@ -857,8 +905,11 @@ class MainWindow(QMainWindow):
         if self.session is None:
             return
         if not self.session.all_pairs_completed():
+            total = len(self.pack.pairs) if self.pack else 0
             QMessageBox.warning(
-                self, "Плеер", "Показ ключа возможен только после завершения всех 12 пар."
+                self,
+                "Плеер",
+                f"Показ ключа возможен только после завершения всех {total} пар.",
             )
             return
         dialog = RevealDialog(self)
@@ -873,7 +924,8 @@ class MainWindow(QMainWindow):
         QMessageBox.information(
             self,
             "Готово",
-            f"Расшифровка сохранена в {DECODED_CSV}, отчёт - в {REPORT_MD}.",
+            f"Расшифровка сохранена в {DECODED_CSV} и {DECODED_JSON}, "
+            f"отчёт - в {REPORT_MD}.",
         )
 
     def _reveal_text(self, decoded: list[dict] | None = None) -> str:
@@ -883,23 +935,29 @@ class MainWindow(QMainWindow):
             from .report import decode_rows
 
             decoded = decode_rows(self.pack, self.session)
-        counts = {"Prefix": 0, "Baseline": 0, "Ничья": 0, "Оба неприемлемы": 0}
+        counts: dict[str, int] = {}
+        invalid = 0
         lines = ["Пара | A | B | Ваш итог", "-----|---|----|--------"]
         for row in decoded:
             pref = row["user_preference"] or "-"
-            if pref in counts:
-                counts[pref] += 1
+            counts[pref] = counts.get(pref, 0) + 1
+            if row["pair_valid"] != "true":
+                invalid += 1
             lines.append(
-                f"{row['session_pair_number']:>2} | {row['mode_A']} | "
-                f"{row['mode_B']} | {pref}"
+                f"{row['pair_number']:>2} | {row['mode_A_label']} | "
+                f"{row['mode_B_label']} | {pref}"
             )
+        preference_text = ", ".join(
+            f"{label} - {count}" for label, count in counts.items()
+        )
         lines += [
             "",
-            f"Предпочтения: Prefix - {counts['Prefix']}, Baseline - {counts['Baseline']}, "
-            f"ничья - {counts['Ничья']}, оба неприемлемы - {counts['Оба неприемлемы']}.",
+            f"Предпочтения: {preference_text}.",
+            f"Недействительных пар: {invalid}.",
             "",
             "Помните: это субъективное предпочтение, а не объективная метрика; "
-            "12 пар - предварительная оценка, а не статистическое доказательство.",
+            f"{len(decoded)} пар - предварительная оценка, а не статистическое "
+            "доказательство.",
         ]
         return "\n".join(lines)
 

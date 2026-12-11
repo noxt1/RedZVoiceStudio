@@ -29,7 +29,10 @@ from blindplayer.pack import (
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="blind_player",
-        description="Слепой плеер для прослушивания 12 пар записей Auraloom Stage 3.1.",
+        description=(
+            "Слепой плеер для A/B-прослушивания пар записей TTS "
+            "(любой пакет pairs.csv + key.csv)."
+        ),
     )
     parser.add_argument("--pack", help="папка пакета записей (по умолчанию B:\\...\\listening_pack)")
     parser.add_argument("--manifest", help="файл SHA-256 манифеста пакета")
@@ -50,6 +53,9 @@ def build_parser() -> argparse.ArgumentParser:
 def _paths(args: argparse.Namespace) -> dict:
     pack_dir = args.pack or os.environ.get("AURALOOM_BLIND_PACK") or DEFAULT_PACK_DIR
     base = os.path.dirname(os.path.abspath(pack_dir))
+    expected = args.expected_manifest_sha256
+    if expected is None and os.path.abspath(pack_dir) == os.path.abspath(DEFAULT_PACK_DIR):
+        expected = EXPECTED_MANIFEST_SHA256
     return {
         "pack_dir": pack_dir,
         "manifest": args.manifest
@@ -61,7 +67,7 @@ def _paths(args: argparse.Namespace) -> dict:
         "results_dir": args.results_dir
         or os.environ.get("AURALOOM_BLIND_RESULTS")
         or os.path.join(base, "listening_results"),
-        "expected": args.expected_manifest_sha256 or EXPECTED_MANIFEST_SHA256,
+        "expected": expected,
     }
 
 

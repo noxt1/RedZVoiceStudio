@@ -38,9 +38,11 @@ from blindplayer.pack import (  # noqa: E402
 )
 from blindplayer.session import (  # noqa: E402
     BLIND_CSV,
+    BLIND_JSON,
     CONFIDENCES,
     CRITERIA,
     DECODED_CSV,
+    DECODED_JSON,
     REPORT_MD,
     SESSION_FILE,
     Session,
@@ -104,7 +106,8 @@ class TestPackValidation(PackIntegrityMixin, unittest.TestCase):
         self.assertEqual(len(pack.pairs), 12)
         self.assertEqual(len(pack.wav_paths), 24)
         self.assertEqual(pack.manifest_sha256, EXPECTED_MANIFEST_SHA256)
-        self.assertTrue(pack.pack_id.startswith("stage3-1-t7-"))
+        self.assertTrue(pack.pack_id.startswith("blind-pack-"))
+        self.assertEqual(pack.modes, ["baseline", "prefix"])
         wavs = [n for n in os.listdir(PACK_DIR) if n.lower().endswith(".wav")]
         self.assertEqual(len(wavs), 24)
         with open(os.path.join(PACK_DIR, "pairs.csv"), newline="", encoding="utf-8-sig") as fh:
@@ -165,6 +168,99 @@ class TestPackValidation(PackIntegrityMixin, unittest.TestCase):
                 fh.write(text.replace("LISTEN_README.txt", "LISTEN_README.tx_", 1))
             with self.assertRaises(PackError):
                 load_pack(pack_dir, manifest, key)
+
+
+def _sha256(path: str) -> str:
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+def _write_silent_wav(path: str, seconds: float = 0.2) -> None:
+    with wave.open(path, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(16000)
+        wav.writeframes(b"\x00\x00" * int(16000 * seconds))
+
+
+def build_generic_pack(root: str, pair_count: int = 2) -> tuple[str, str, str]:
+    """Synthetic pack with an arbitrary pair count and arbitrary mode names."""
+    pack_dir = os.path.join(root, "listening_pack")
+    os.makedirs(pack_dir)
+    file_ids = [f"{i:08x}" for i in range(1, pair_count * 2 + 1)]
+    pair_rows, key_rows = [], []
+    for index in range(pair_count):
+        pair = index + 1
+        file_x, file_y = file_ids[2 * index], file_ids[2 * index + 1]
+        pair_rows.append({"pair": pair, "file_X": file_x, "file_Y": file_y})
+        for slot, file_id in (("X", file_x), ("Y", file_y)):
+            mode = "engine_a" if (index + (slot == "Y")) % 2 == 0 else "engine_b"
+            key_rows.append(
+                {
+                    "pair": pair,
+                    "file_id": file_id,
+                    "slot": slot,
+                    "mode": mode,
+                    "phrase_id": f"p{pair}",
+                    "text": f"Фраза {pair}",
+                }
+            )
+            _write_silent_wav(os.path.join(pack_dir, f"{file_id}.wav"))
+    with open(os.path.join(pack_dir, "pairs.csv"), "w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=["pair", "file_X", "file_Y"])
+        writer.writeheader()
+        writer.writerows(pair_rows)
+    key = os.path.join(root, "listening_key.csv")
+    with open(key, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(
+            fh, fieldnames=["pair", "file_id", "slot", "mode", "phrase_id", "text"]
+        )
+        writer.writeheader()
+        writer.writerows(key_rows)
+    manifest = os.path.join(root, "listening_pack_sha256.txt")
+    with open(manifest, "w", encoding="utf-8") as fh:
+        for name in sorted(os.listdir(pack_dir)):
+            fh.write(f"{_sha256(os.path.join(pack_dir, name))}  {name}\n")
+    return pack_dir, manifest, key
+
+
+class TestGenericPack(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = self._tmp.name
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_two_pair_pack_with_arbitrary_modes(self) -> None:
+        pack_dir, manifest, key = build_generic_pack(self.tmp, pair_count=2)
+        pack = load_pack(pack_dir, manifest, key)
+        self.assertEqual(len(pack.pairs), 2)
+        self.assertEqual(len(pack.wav_paths), 4)
+        self.assertEqual(pack.modes, ["engine_a", "engine_b"])
+
+        results = os.path.join(self.tmp, "results")
+        session = Session.create(pack, results, seed=5)
+        self.assertEqual(len(session.pair_ids_in_order()), 2)
+        for pair_id in session.pair_ids_in_order():
+            session.set_winner(pair_id, "A")
+        session.finish_and_save()
+        session.reveal(confirmed=True)
+        with open(session.decoded_json_path, encoding="utf-8") as fh:
+            decoded = json.load(fh)
+        self.assertEqual(len(decoded["hidden_mapping"]), 2)
+        with open(session.report_path, encoding="utf-8") as fh:
+            report = fh.read()
+        self.assertIn("engine_a", report)
+        self.assertIn("engine_b", report)
+
+    def test_pair_count_mismatch_detected(self) -> None:
+        pack_dir, manifest, key = build_generic_pack(self.tmp, pair_count=3)
+        wav = sorted(n for n in os.listdir(pack_dir) if n.endswith(".wav"))[0]
+        with open(os.path.join(pack_dir, wav), "ab") as fh:
+            fh.write(b"\x00")
+        with self.assertRaises(PackError):
+            load_pack(pack_dir, manifest, key)
 
 
 class TestRandomization(unittest.TestCase):
@@ -305,6 +401,7 @@ class TestPersistence(unittest.TestCase):
         archived = os.listdir(os.path.join(self.results, archives[0]))
         self.assertIn(SESSION_FILE, archived)
         self.assertIn(BLIND_CSV, archived)
+        self.assertIn(BLIND_JSON, archived)
 
 
 class TestFlowAndReport(unittest.TestCase):
@@ -343,6 +440,7 @@ class TestFlowAndReport(unittest.TestCase):
         with self.assertRaises(RevealError):
             session.reveal(confirmed=True)
         self.assertFalse(os.path.exists(session.decoded_csv_path))
+        self.assertFalse(os.path.exists(session.decoded_json_path))
         self.assertFalse(os.path.exists(session.report_path))
         for pair_id in session.pair_ids_in_order():
             session.set_winner(pair_id, "A")
@@ -350,18 +448,22 @@ class TestFlowAndReport(unittest.TestCase):
         with self.assertRaises(RevealError):
             session.reveal(confirmed=False)
         self.assertFalse(os.path.exists(session.decoded_csv_path))
+        self.assertFalse(os.path.exists(session.decoded_json_path))
 
     def test_finish_save_then_reveal(self) -> None:
         session = Session.create(self.pack, self.results, seed=93)
         self._fill(session, ["A", "B", "tie", "both_unacceptable"])
         session.finish_and_save()
         self.assertTrue(os.path.exists(session.blind_csv_path))
+        self.assertTrue(os.path.exists(session.blind_json_path))
         self.assertFalse(os.path.exists(session.decoded_csv_path))
+        self.assertFalse(os.path.exists(session.decoded_json_path))
         self.assertFalse(os.path.exists(session.report_path))
 
         result = session.reveal(confirmed=True)
         self.assertEqual(len(result["decoded"]), 12)
         self.assertTrue(os.path.exists(session.decoded_csv_path))
+        self.assertTrue(os.path.exists(session.decoded_json_path))
         self.assertTrue(os.path.exists(session.report_path))
         self.assertEqual(session.status, "revealed")
 
@@ -374,11 +476,15 @@ class TestFlowAndReport(unittest.TestCase):
         by_pair = {row["pair_id"]: row for row in blind}
         for row in decoded:
             blind_row = by_pair[row["pair_id"]]
+            labels = {"prefix": "Prefix", "baseline": "Baseline"}
             self.assertEqual(row["file_A"], session.pair_entry(row["pair_id"])["file_A"])
-            self.assertEqual(row["mode_A"], {"prefix": "Prefix", "baseline": "Baseline"}[self.pack.mode_for(int(row["pack_pair"]), row["file_A"])])
-            self.assertEqual(row["mode_B"], {"prefix": "Prefix", "baseline": "Baseline"}[self.pack.mode_for(int(row["pack_pair"]), row["file_B"])])
+            self.assertEqual(row["mode_A"], self.pack.mode_for(int(row["pack_pair"]), row["file_A"]))
+            self.assertEqual(row["mode_B"], self.pack.mode_for(int(row["pack_pair"]), row["file_B"]))
+            self.assertEqual(row["mode_A_label"], labels[row["mode_A"]])
+            self.assertEqual(row["mode_B_label"], labels[row["mode_B"]])
             self.assertNotEqual(row["mode_A"], row["mode_B"])
             self.assertEqual(blind_row["winner"], row["winner"])
+            self.assertEqual(blind_row["pair_number"], row["pair_number"])
 
     def test_blind_csv_has_no_origin_information(self) -> None:
         session = Session.create(self.pack, self.results, seed=94)
@@ -395,11 +501,80 @@ class TestFlowAndReport(unittest.TestCase):
         header = text.splitlines()[0]
         self.assertEqual(
             header,
-            "session_id,pair_id,variant_A_id,variant_B_id,"
+            "session_id,pair_number,pair_id,variant_A_id,variant_B_id,"
+            "pair_completed,winner,is_tie,is_cannot,pair_valid,pair_invalid_reason,"
+            "confidence,comment,completed_at,"
             "naturalness_A,pronunciation_A,intonation_A,artifacts_A,intelligibility_A,"
-            "naturalness_B,pronunciation_B,intonation_B,artifacts_B,intelligibility_B,"
-            "winner,confidence,comment,completed_at",
+            "naturalness_B,pronunciation_B,intonation_B,artifacts_B,intelligibility_B",
         )
+        with open(session.blind_json_path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+        json_text = json.dumps(payload, ensure_ascii=False).lower()
+        for token in FORBIDDEN:
+            self.assertNotIn(token, json_text)
+        for file_id in self.pack.wav_paths:
+            self.assertNotIn(file_id, json_text)
+        self.assertEqual(payload["test_id"], session.session_id)
+        self.assertEqual(payload["pairs_total"], 12)
+        self.assertEqual(payload["pairs_completed"], 12)
+        self.assertEqual(payload["completion"], "complete")
+        self.assertTrue(all("pair_number" in row for row in payload["pairs"]))
+
+    def test_cannot_and_pair_validity_persist_and_export(self) -> None:
+        session = Session.create(self.pack, self.results, seed=110)
+        pair_id = session.current_pair_id()
+        session.set_winner(pair_id, "cannot")
+        session.set_pair_valid(pair_id, False, "phrases_differ")
+        session.set_comment(pair_id, "разные фразы")
+        session.save()
+
+        restored = Session.load(self.pack, self.results)
+        entry = restored.pair_scores(pair_id)
+        self.assertEqual(entry["winner"], "cannot")
+        self.assertFalse(entry["pair_valid"])
+        self.assertEqual(entry["pair_invalid_reason"], "phrases_differ")
+
+        with open(restored.blind_json_path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+        row = next(r for r in payload["pairs"] if r["pair_id"] == pair_id)
+        self.assertTrue(row["is_cannot"])
+        self.assertFalse(row["is_tie"])
+        self.assertFalse(row["pair_valid"])
+        self.assertTrue(row["completed"])
+        self.assertEqual(row["comment"], "разные фразы")
+        self.assertEqual(payload["pairs_completed"], 1)
+
+        with open(restored.blind_csv_path, newline="", encoding="utf-8-sig") as fh:
+            csv_row = next(r for r in csv.DictReader(fh) if r["pair_id"] == pair_id)
+        self.assertEqual(csv_row["is_cannot"], "true")
+        self.assertEqual(csv_row["pair_valid"], "false")
+        self.assertEqual(csv_row["pair_invalid_reason"], "phrases_differ")
+
+    def test_json_exports_after_save_and_reveal(self) -> None:
+        session = Session.create(self.pack, self.results, seed=111)
+        pair_id = session.current_pair_id()
+        session.set_winner(pair_id, "A")
+        session.save()
+        self.assertTrue(os.path.exists(session.blind_json_path))
+        self.assertFalse(os.path.exists(session.decoded_json_path))
+        self._fill(session, ["A", "B"])
+        session.finish_and_save()
+        session.reveal(confirmed=True)
+        self.assertTrue(os.path.exists(session.decoded_json_path))
+        with open(session.decoded_json_path, encoding="utf-8") as fh:
+            decoded = json.load(fh)
+        self.assertEqual(decoded["test_id"], session.session_id)
+        self.assertEqual(len(decoded["hidden_mapping"]), 12)
+        self.assertEqual(
+            {row["mode_A"] for row in decoded["hidden_mapping"]}
+            | {row["mode_B"] for row in decoded["hidden_mapping"]},
+            {"prefix", "baseline"},
+        )
+        for row in decoded["hidden_mapping"]:
+            self.assertIn(row["file_A"], self.pack.wav_paths)
+            self.assertIn(row["file_B"], self.pack.wav_paths)
+            self.assertNotEqual(row["mode_A"], row["mode_B"])
+        self.assertIsInstance(decoded["pairs"][0]["pair_valid"], bool)
 
     def test_session_json_contains_no_mode_names(self) -> None:
         session = Session.create(self.pack, self.results, seed=95)
@@ -682,6 +857,7 @@ class TestGui(unittest.TestCase):
                     ui.RevealDialog.exec = lambda self: QDialog.DialogCode.Accepted
                     window.finish_and_reveal()
                     self.assertTrue(os.path.exists(os.path.join(tmp, DECODED_CSV)))
+                    self.assertTrue(os.path.exists(os.path.join(tmp, DECODED_JSON)))
                     self.assertTrue(os.path.exists(os.path.join(tmp, REPORT_MD)))
                     self.assertIn("Prefix", window.finish_page._table.toPlainText())
                     self.assertEqual(warnings, [])
@@ -720,6 +896,35 @@ class TestGui(unittest.TestCase):
             self.assertEqual(entry["A"]["naturalness"], 4)
             self.assertEqual(entry["winner"], "B")
             self.assertEqual(entry["comment"], "проверка сохранения")
+            audio.shutdown()
+
+    def test_every_rating_is_saved_immediately(self) -> None:
+        from blindplayer.player import AudioController
+        from blindplayer.ui import ListenPage
+
+        with tempfile.TemporaryDirectory() as tmp:
+            session = Session.create(self.pack, tmp, seed=103)
+            audio = AudioController()
+            page = ListenPage(self.pack, session, audio)
+            page.load_index(0)
+            pair_id = session.current_pair_id()
+
+            combo = page._score_boxes["A"]["naturalness"]
+            combo.setCurrentIndex(combo.findData(3))
+            restored = Session.load(self.pack, tmp)
+            self.assertEqual(restored.pair_scores(pair_id)["A"]["naturalness"], 3)
+
+            page._pair_invalid.setChecked(True)
+            restored = Session.load(self.pack, tmp)
+            self.assertFalse(restored.pair_scores(pair_id)["pair_valid"])
+            self.assertEqual(
+                restored.pair_scores(pair_id)["pair_invalid_reason"], "phrases_differ"
+            )
+
+            page._winner_buttons["cannot"].setChecked(True)
+            restored = Session.load(self.pack, tmp)
+            self.assertEqual(restored.pair_scores(pair_id)["winner"], "cannot")
+            self.assertEqual(restored.completed_pairs(), 1)
             audio.shutdown()
 
 
