@@ -11,6 +11,38 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-11 (Stage 5.2: R-03 - причина найдена и исправлена; утечка памяти TTS)
+
+- **R-03** (native `0xC0000005` в Qt6Core 6.12): причина доказана полным
+  minidump (cdb, `CONTEXT` падающего потока) и аудитом GC. Диспетчер доставлял
+  `QTimerEvent` (30 мс, `timerId=0x2400000e`) в уже освобождённый `QTimer`.
+  Generation-1 сборка мусора в рабочем потоке «emitter» собрала
+  Python-owned `AppState`, у которого после `shutdown()` оставался живым
+  `_ptt_timer` (30 мс): `shutdown()` останавливал poll/status/vram, но не PTT
+  и не mic. При уничтожении QObject в чужом потоке Qt не снимает таймер с
+  диспетчера главного потока, и следующее `WM_TIMER` приходит в освобождённый
+  объект.
+- Исправление: `AppState.shutdown()` останавливает `_ptt_timer` и
+  `_mic_timer`; тесты, создающие `AppState` (`test_tts_selection`,
+  `test_hotkeys_pref`, `test_component_update_env`, `test_ui_engine_policy`),
+  регистрируют `shutdown()` через `addCleanup`.
+- Регрессия: `tests/test_stage5_2_r03_timers.py` (падает без исправления:
+  `QTimers still active after shutdown(): [(30, 2)]`).
+- Обычный (без guarded runner, автоматический GC включён) полный набор:
+  **5/5 прогонов OK, 1 skip**, 1433 теста, ~70-73 с; каждый лог сохранён
+  отдельно (`B:\Auraloom-Stage5.2-2026-12-11\r03_plain_run_post_fix_0N.log`).
+- **Память TTS**: утечка VRAM доказана. `functools.cache` на
+  `MECTFbankSpeakerEmbedding._get_resampler` (ключ - `self`) держал каждую
+  speaker-encoder модель с CUDA-весами навсегда: +43,6 МБ allocated за цикл,
+  ~1255 тензоров за цикл (20 циклов: allocated 63,1 -> 891,6 МБ, reserved
+  488 -> 1726 МБ). После `cache_clear()` остаётся 1 тензор / 0 МБ.
+  `tools/tts_memory.py::release_speaker_encoder_caches()` вызывается из
+  `TtsBackend._free()`; файл добавлен в `APP_TOOL_FILES`.
+- После исправления (100 циклов): allocated **18,2 МБ**, reserved **388 МБ**,
+  VRAM процесса **721,5 МБ** - плато, роста от цикла к циклу нет; RSS после
+  первого цикла не растёт (финал ниже первого), после выхода процесса VRAM
+  возвращается драйверу.
+
 ## 2026-12-11 (Stage 5: полный конвейер и физическая аудио-валидация)
 
 - Ветка `integration/stage5-full-pipeline-validation-2026-12-11` от
