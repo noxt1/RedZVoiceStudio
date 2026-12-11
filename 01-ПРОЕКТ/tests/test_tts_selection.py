@@ -43,6 +43,7 @@ class LiveEngineCase(unittest.TestCase):
             self.skipTest(f"нет PySide6: {exc}")
         self.module = live_engine
         self.live = live_engine.LiveEngine()
+        self.addCleanup(self.live.shutdown)
 
     def test_selection_without_engine_updates_immediately(self):
         changed = []

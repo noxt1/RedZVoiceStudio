@@ -38,6 +38,7 @@ class PackProgressCase(unittest.TestCase):
         except Exception as exc:  # noqa: BLE001
             self.skipTest(f"нет PySide6: {exc}")
         self.live = live_engine.LiveEngine()
+        self.addCleanup(self.live.shutdown)
         self.fake = FakeTranslator()
         self.live._translator = self.fake
 

@@ -273,6 +273,7 @@ class AppPipelineTests(unittest.TestCase):
         from live_engine import LiveEngine
 
         self.live = LiveEngine()
+        self.addCleanup(self.live.shutdown)
 
     def test_mode_event_updates_engine(self):
         self.live._on_event("mode", {"mode": "fast", "asr_model": "x",

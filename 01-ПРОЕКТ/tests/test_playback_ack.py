@@ -597,6 +597,7 @@ class GuiDrain(unittest.TestCase):
             self.skipTest(f"нет PySide6: {exc}")
         self.le = live_engine
         self.engine = live_engine.LiveEngine()
+        self.addCleanup(self.engine.shutdown)
         self.sent: list[dict] = []
 
         class FakeTranslator:

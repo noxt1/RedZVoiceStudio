@@ -283,6 +283,10 @@ class LiveEngine(QObject):
         self._incoming_volume = 1.0
         self._incoming_active = False
         self._incoming_seq = 0
+        # Сколько входящих фраз принято движком и ещё не завершено:
+        # incoming_done приходит на каждую, а блокировка захвата и
+        # watchdog должны сниматься только после последней (NA-02).
+        self._incoming_pending = 0
         # R-06: очередь ограничена длительностью/элементами/возрастом.
         # Политика TTS: при переполнении продюсер ждёт (вне аудио-колбэка),
         # а при неудаче операция завершается явной ошибкой.
@@ -464,7 +468,10 @@ class LiveEngine(QObject):
         self._duck_timer = QTimer(self)
         self._duck_timer.setInterval(60)
         self._duck_timer.timeout.connect(self._update_duck)
-        self._duck_timer.start()
+        # R-03: таймер запускается только на время работы движка
+        # (start()) и останавливается в stop()/shutdown(). Постоянно
+        # активный таймер у брошенного тестом LiveEngine продолжал
+        # генерировать QTimerEvent в уже освобождённые QObject.
         # Последнее применённое состояние заглушки: в диагностику пишем
         # только переходы, а не 16 строк в секунду.
         self._duck_state = None
@@ -1186,6 +1193,7 @@ class LiveEngine(QObject):
             self._set_state("ERROR", self._translator.error or "движок не запустился")
             return False
         self._poll_timer.start()
+        self._duck_timer.start()
         self.logLine.emit("движок запускается…" if load
                           else "движок управления моделями запущен")
         return True
@@ -1202,8 +1210,15 @@ class LiveEngine(QObject):
         self._duck(False)
         self._poll_timer.stop()
         self._level_timer.stop()
+        # R-03: ни один QTimer движка не переживает остановку.
+        self._duck_timer.stop()
+        self._watchdog.stop()
         if self._translator is not None:
-            self._translator.stop()
+            # Тестовые/частичные двойники могут не иметь stop(): остановка
+            # не должна падать из-за этого (остальное уже остановлено).
+            stop = getattr(self._translator, "stop", None)
+            if stop is not None:
+                stop()
         self._clear_play()
         self._clear_incoming()
         self._peer_buf = []
@@ -1219,6 +1234,19 @@ class LiveEngine(QObject):
         self._watchdog.stop()
         self._stop_incoming_drain()
         self._stop_segment_worker()
+        # R-03: собрать циклы QObject-графа ДЕТЕРМИНИРОВАННО, в безопасной
+        # точке. Если отдать это циклическому GC Python, он может
+        # уничтожить QObject прямо во время доставки событий Qt, и
+        # processEvents() обратится к освобождённому объекту (0xC0000005).
+        try:
+            from PySide6.QtCore import QCoreApplication, QEvent
+            app = QCoreApplication.instance()
+            if app is not None:
+                app.sendPostedEvents(None, QEvent.DeferredDelete)
+        except Exception:
+            pass
+        import gc
+        gc.collect()
 
     def _stop_incoming_drain(self) -> None:
         """Остановить drain-поток входящего воспроизведения и дождаться его."""
@@ -3050,14 +3078,17 @@ class LiveEngine(QObject):
         self._incoming_seq += 1
         seq = self._incoming_seq
         self._set_incoming_active(True)
+        self._incoming_pending += 1
         try:
             ok = tr.incoming_speak(text, seq, lang=self._incoming_lang,
                                    op_id=op_id)
         except Exception as exc:
+            self._incoming_pending = max(0, self._incoming_pending - 1)
             self.errorMessage.emit(f"входящая озвучка не запустилась: {exc}")
             self._set_incoming_active(False)
             return
         if not ok:
+            self._incoming_pending = max(0, self._incoming_pending - 1)
             self._set_incoming_active(False)
             return
         self._note_incoming_created(f"in-{seq}", op_id)
@@ -3090,6 +3121,18 @@ class LiveEngine(QObject):
         self._watchdog.stop()
         self._set_incoming_active(False)
         self._suppress_capture(False)
+
+    def _incoming_done(self, seq: int, cancelled: bool = False,
+                       reason: str = "engine_cancelled") -> None:
+        """Одна входящая фраза завершена; снимаем блокировку после последней."""
+        self._incoming_pending = max(0, self._incoming_pending - 1)
+        if cancelled:
+            self._reject_playback_request(f"in-{int(seq)}", reason)
+        if self._incoming_pending > 0:
+            # Следующая фраза ещё в очереди движка: не снимаем захват.
+            self._watchdog.start()
+            return
+        self._incoming_finished()
 
     def _emit_incoming_audio(self, pcm: np.ndarray,
                              request_id: str = "") -> None:
@@ -3443,6 +3486,15 @@ class LiveEngine(QObject):
     def _clear_incoming(self) -> None:
         # всё, что уже в пути к наушникам от прошлых реплик, — не играем
         self._incoming_floor = self._incoming_seq + 1
+        self._incoming_pending = 0
+        # Сказать движку то же самое: иначе он продолжит синтез входящих,
+        # которые GUI уже никогда не сыграет (NA-03).
+        tr = self._translator
+        if tr is not None and getattr(tr, "ready", False):
+            try:
+                tr.cancel_incoming("incoming_clear")
+            except Exception:
+                pass
         # Отмена освобождает продюсера, ждущего места (backpressure), и
         # запрещает новые ожидания до следующего жизненного цикла.
         self._incoming_cancel.set()
@@ -3752,12 +3804,37 @@ class LiveEngine(QObject):
                 pass
         elif kind == "incoming_done":
             try:
-                request_id = f"in-{int(data.get('seq', 0))}"
+                seq = int(data.get("seq", 0))
             except Exception:
-                request_id = "in-0"
-            self._finish_playback_request(request_id)
-            self._incoming_finished()
+                seq = 0
+            cancelled = bool(data.get("cancelled"))
+            if not cancelled:
+                self._finish_playback_request(f"in-{seq}")
+            self._incoming_done(seq, cancelled=cancelled)
             self._pump_queue()
+        elif kind == "incoming_queued":
+            # Движок подтвердил постановку в очередь (NA-02).
+            self.logLine.emit(
+                f"входящая озвучка #{data.get('seq')} в очереди "
+                f"({data.get('queue_depth')})")
+        elif kind == "busy":
+            # Явный отказ движка: команда не выполнена и подтверждения не
+            # будет. Раньше событие молча терялось, а входящая оставалась
+            # «активной» до 30-секундного watchdog (NA-02).
+            cmd = str(data.get("cmd") or "")
+            reason = str(data.get("reason") or "")
+            self.logLine.emit(f"движок занят: {cmd or 'команда'} "
+                              f"не принята ({reason})")
+            if cmd in ("translate", "speak"):
+                self._set_busy(False)
+            elif cmd == "incoming_speak":
+                try:
+                    seq = int(data.get("seq", self._incoming_seq))
+                except Exception:
+                    seq = self._incoming_seq
+                self._incoming_done(seq, cancelled=True,
+                                    reason="engine_busy")
+                self._pump_queue()
         elif kind == "models":
             self._apply_models(data)
             self.logLine.emit(f"модели: распознавание — {self._asr_model}")

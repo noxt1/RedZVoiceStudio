@@ -43,6 +43,7 @@ class CaptureDiagnosticsTests(unittest.TestCase):
         self._patch = mock.patch.object(app_diag, "get", lambda: self.diag)
         self._patch.start()
         self.live = live_engine.LiveEngine()
+        self.addCleanup(self.live.shutdown)
         self.live._outgoing_on = True
         self.live._mic_idx = 0
         self.live._translator = SimpleNamespace(

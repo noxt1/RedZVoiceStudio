@@ -30,6 +30,7 @@ class CallbackOffloadCase(unittest.TestCase):
         except Exception as exc:  # noqa: BLE001
             self.skipTest(f"нет PySide6: {exc}")
         self.engine = LiveEngine()
+        self.addCleanup(self.engine.shutdown)
         self.engine._cont_on = False
         self.engine._hold_on = True
 

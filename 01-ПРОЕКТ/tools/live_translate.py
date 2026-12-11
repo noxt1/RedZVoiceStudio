@@ -85,8 +85,12 @@ except Exception:  # noqa: BLE001
 try:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import synth_scheduler
-except Exception:  # noqa: BLE001
-    synth_scheduler = None
+except ImportError as _sched_exc:  # NA-01: no silent inline fallback
+    raise ImportError(
+        "synth_scheduler.py обязателен: M3-планировщик синтеза не найден "
+        "рядом с live_translate.py. Inline-синтез как fallback удалён "
+        "(D-31); проверьте упаковочный allowlist APP_TOOL_FILES"
+    ) from _sched_exc
 
 
 def _diag_run_id() -> str:
@@ -1100,21 +1104,43 @@ def log(msg: str) -> None:
             pass
 
 
+class TtsCancelled(synth_scheduler.SynthesisCancelled):
+    """Ожидание защёлки TTS прервано отменой.
+
+    Наследует SynthesisCancelled планировщика, поэтому все существующие
+    обработчики отмены (воркер M3, исходящий синтез) распознают её как
+    отмену, а не как ошибку. Контракт: защёлка при этом НЕ захвачена,
+    release() делать нельзя.
+    """
+
+
 class _TtsHold:
-    """Захват защёлки XTTS на время блока (для `with`)."""
+    """Захват защёлки XTTS на время блока (для `with`).
+
+    Владение явное: `__exit__` отпускает защёлку только если её захватил
+    именно этот hold. Иначе отмена в `acquire` приводила бы к release()
+    чужого захвата (NA-04).
+    """
 
     def __init__(self, gate: "_TtsGate", priority: int,
                  cancel=None) -> None:
         self._gate = gate
         self._priority = priority
         self._cancel = cancel
+        self._owned = False
 
     def __enter__(self) -> "_TtsHold":
+        # Контракт acquire: либо исключение (защёлка не захвачена), либо
+        # владение. Опираться на возвращённое значение нельзя - обёртки
+        # вокруг acquire могут его не пробросить.
         self._gate.acquire(self._priority, cancel=self._cancel)
+        self._owned = True
         return self
 
     def __exit__(self, *exc) -> bool:
-        self._gate.release()
+        if self._owned:
+            self._owned = False
+            self._gate.release()
         return False
 
 
@@ -1152,34 +1178,41 @@ class _TtsGate:
     def __init__(self) -> None:
         self._cond = threading.Condition()
         self._busy = False
+        # Поток-владелец защёлки: release() без владения запрещён (NA-04).
+        self._owner: int | None = None
         self._waiting = [0, 0]
         # Сколько последний acquire ждал — по потоку, для строки таймингов.
         self._tls = threading.local()
 
-    def acquire(self, priority: int = PRIO_OUT, cancel=None) -> None:
-        """Захватить защёлку. ``cancel`` (CancelToken|Event) прерывает ожидание.
+    def acquire(self, priority: int = PRIO_OUT, cancel=None) -> bool:
+        """Захватить защёлку. Возвращает True; при отмене бросает TtsCancelled.
+
+        Контракт владения: успешный вызов всегда означает, что вызывающий
+        поток владеет защёлкой и обязан вызвать release(). При отмене
+        (``cancel`` уже выставлен) защёлка НЕ захватывается и release()
+        делать нельзя.
 
         Таймаут ожидания нужен только для проверки отмены: notify_all
         будит немедленно, поэтому обычная задержка не растёт.
         """
         t0 = time.perf_counter()
         with self._cond:
+            # Отмена ДО захвата: защёлка свободна, но брать её нельзя.
+            if cancel is not None and cancel.is_set():
+                raise TtsCancelled("tts_gate_wait")
             self._waiting[priority] += 1
             try:
                 while self._busy or any(self._waiting[p]
                                         for p in range(priority)):
                     if cancel is not None and cancel.is_set():
-                        if (synth_scheduler is not None
-                                and hasattr(synth_scheduler,
-                                            "SynthesisCancelled")):
-                            raise synth_scheduler.SynthesisCancelled(
-                                "tts_gate_wait")
-                        return
+                        raise TtsCancelled("tts_gate_wait")
                     self._cond.wait(0.05)
                 self._busy = True
+                self._owner = threading.get_ident()
             finally:
                 self._waiting[priority] -= 1
         self._tls.wait_ms = int((time.perf_counter() - t0) * 1000)
+        return True
 
     @property
     def wait_ms(self) -> int:
@@ -1187,7 +1220,12 @@ class _TtsGate:
         return int(getattr(self._tls, "wait_ms", 0))
 
     def release(self) -> None:
+        """Отпустить защёлку. Только владелец; иначе RuntimeError."""
+        me = threading.get_ident()
         with self._cond:
+            if not self._busy or self._owner != me:
+                raise RuntimeError("TtsGate.release без владения")
+            self._owner = None
             self._busy = False
             self._cond.notify_all()
 
@@ -1294,6 +1332,10 @@ class Engine:
         self._incoming_jobs: list[tuple] = []
         self._incoming_ops: dict[int, str] = {}
         self._incoming_cur_op = ""
+        # seq фразы, которая СЕЙЧАС синтезируется (None между фразами).
+        # Единственный корректный источник для stop-отмены: раньше код
+        # обращался к несуществующему _incoming_seq (NA-03).
+        self._incoming_active_seq: int | None = None
         self._incoming_jobs_lock = threading.Lock()
         self._incoming_worker_on = False
         # Язык чужой речи: "auto" (определяем сами) или es/en/it/ru
@@ -3417,8 +3459,8 @@ class Engine:
         try:
             self._process_outgoing_inner(pcm, sr, floor, seq, capture)
         except Exception as exc:  # noqa: BLE001
-            if (synth_scheduler is not None
-                    and isinstance(exc, synth_scheduler.SynthesisCancelled)):
+            if (isinstance(exc, (TtsCancelled,
+                                 synth_scheduler.SynthesisCancelled))):
                 # Отмена - не ошибка движка: не шлём operation_error.
                 log("[engine] исходящий синтез отменён")
                 emit({"event": "done", "seq": seq, "cancelled": True})
@@ -3463,6 +3505,39 @@ class Engine:
             # Реестр отмен ограничен: старые seq уже не могут прийти.
             for old in [s for s in self._incoming_cancel if s < seq - 64]:
                 self._incoming_cancel.discard(old)
+
+    def cancel_incoming(self, seqs=None, all_pending: bool = False) -> list[int]:
+        """Отменить входящую озвучку по точным seq (NA-03).
+
+        Возвращает список реально отменённых seq. Отменяет текущую
+        синтезируемую фразу (если её seq попал в запрос) и удаляет
+        ожидающие фразы из `_incoming_jobs`, чтобы воркер не тратил на них
+        время. Отмена адресуется ТОЛЬКО по seq: устаревший id не может
+        задеть новое задание с другим seq.
+        """
+        targets = {int(s) for s in (seqs or ())}
+        cancelled: list[int] = []
+        with self._incoming_jobs_lock:
+            if all_pending:
+                targets.update(int(job[1]) for job in self._incoming_jobs)
+                if self._incoming_active_seq is not None:
+                    targets.add(int(self._incoming_active_seq))
+            if not targets:
+                return []
+            self._incoming_cancel.update(targets)
+            keep: list[tuple] = []
+            for job in self._incoming_jobs:
+                job_seq = int(job[1])
+                if job_seq in targets:
+                    cancelled.append(job_seq)
+                    self._incoming_ops.pop(job_seq, None)
+                else:
+                    keep.append(job)
+            self._incoming_jobs[:] = keep
+        for job_seq in cancelled:
+            emit({"event": "incoming_done", "seq": job_seq, "ms": 0,
+                  "cancelled": True})
+        return cancelled
 
     def _incoming_cancelled(self, seq: int) -> bool:
         with self._incoming_jobs_lock:
@@ -4686,8 +4761,8 @@ class Engine:
                         first_ms = int((time.time() - t0) * 1000)
                     self._emit_chunk(part, seq)
         except Exception as exc:
-            if (synth_scheduler is not None
-                    and isinstance(exc, synth_scheduler.SynthesisCancelled)):
+            if isinstance(exc, (TtsCancelled,
+                                synth_scheduler.SynthesisCancelled)):
                 raise
             log(f"[engine] синтез не удался: {type(exc).__name__}: {exc}")
             fields = (diag.error_fields(exc) if diag is not None else {})
@@ -4704,7 +4779,7 @@ class Engine:
     def speak_incoming(self, text: str, seq: int = 0,
                        voice_profile: str | None = None,
                        lang: str | None = None,
-                       op_id: str = "") -> None:
+                       op_id: str = "") -> bool:
         """Синтезировать входящий перевод на языке incoming_lang.
 
         Выдаёт чанки через incoming_chunk события — GUI направляет их
@@ -4733,15 +4808,23 @@ class Engine:
                     text = prev_text + " " + text.strip()
                     seq = prev_seq
                     voice_profile = prev_prof or voice_profile
+                    # Склеенная фраза живёт под новым seq: запись старого
+                    # не должна остаться навсегда.
+                    self._incoming_ops.pop(int(prev_seq), None)
                 else:
                     self._incoming_jobs.insert(0, (prev_text, prev_seq,
                                                    prev_prof, prev_lang))
             self._incoming_ops[int(seq)] = str(op_id or "")
             self._incoming_jobs.append((text, seq, voice_profile, lang))
-            if self._incoming_worker_on:
-                return
-            self._incoming_worker_on = True
-        threading.Thread(target=self._incoming_worker, daemon=True).start()
+            depth = len(self._incoming_jobs)
+            start_worker = not self._incoming_worker_on
+            if start_worker:
+                self._incoming_worker_on = True
+        # Правдивый ответ GUI: фраза ПРИНЯТА в очередь, а не потеряна.
+        emit({"event": "incoming_queued", "seq": int(seq),
+              "queue_depth": depth})
+        if start_worker:
+            threading.Thread(target=self._incoming_worker, daemon=True).start()
         return True
 
     def _incoming_worker(self) -> None:
@@ -4752,9 +4835,17 @@ class Engine:
                     self._incoming_worker_on = False
                     return
                 text, seq, voice_profile, lang = self._incoming_jobs.pop(0)
-                op_id = self._incoming_ops.pop(int(seq), "")
+                seq = int(seq)
+                # Единственный источник identity для stop-отмены (NA-03).
+                self._incoming_active_seq = seq
+                op_id = self._incoming_ops.pop(seq, "")
             try:
                 self._incoming_cur_op = op_id
+                if self._incoming_cancelled(seq):
+                    log(f"[engine] входящая озвучка #{seq} отменена до старта")
+                    emit({"event": "incoming_done", "seq": seq, "ms": 0,
+                          "cancelled": True})
+                    continue
                 # Engine не потокобезопасен: ждём общий замок, но отмена
                 # освобождает и это ожидание (M3).
                 acquired = False
@@ -4775,6 +4866,15 @@ class Engine:
             except Exception as exc:  # noqa: BLE001
                 log(f"[engine] входящая озвучка: {type(exc).__name__}: {exc}")
                 emit({"event": "incoming_done", "seq": seq, "ms": 0})
+            finally:
+                with self._incoming_jobs_lock:
+                    if self._incoming_active_seq == seq:
+                        self._incoming_active_seq = None
+                    # Завершённый seq больше не отменяем: иначе набор рос бы
+                    # и устаревший id мог задеть будущую фразу.
+                    self._incoming_cancel.discard(seq)
+                    if self._incoming_cur_op == op_id:
+                        self._incoming_cur_op = ""
 
     def _synthesize_incoming(self, text: str, seq: int,
                              voice_profile: str | None = None,
@@ -4818,6 +4918,7 @@ class Engine:
         self._diag("TTS_SYNTHESIS", "RUNNING", op_id=op_id,
                    dir="incoming", engine=self.tts_engine,
                    chars=len(text))
+        cancelled = False
         try:
             import torch
             # ВАРИАТИВНЫЙ seed: с фиксированным 1234 каждая фраза звучала
@@ -4834,11 +4935,13 @@ class Engine:
                 for part in self._tts_stream(spoken, lang, params):
                     if self._incoming_cancelled(seq):
                         self.cancelled += 1
+                        cancelled = True
                         log("[engine] входящий синтез отменён по запросу")
                         break
                     if gen != self.gen:
                         # язык/режим сменились — старый перевод не озвучиваем
                         self.cancelled += 1
+                        cancelled = True
                         log("[engine] входящий синтез устарел — оборван")
                         break
                     if first_ms is None:
@@ -4849,6 +4952,13 @@ class Engine:
                               "dropped": self.dropped,
                               "cancelled": self.cancelled})
                     self._emit_incoming_chunk(part, seq)
+        except TtsCancelled:
+            # Отмена во время ожидания защёлки: защёлка НЕ захвачена,
+            # release не делается (NA-04), это не ошибка синтеза.
+            cancelled = True
+            log("[engine] входящий синтез отменён в ожидании TTS")
+            self._diag("TTS_SYNTHESIS", "SKIPPED", op_id=op_id,
+                       dir="incoming", reason_code="cancelled")
         except Exception as exc:  # noqa: BLE001
             fields = (diag.error_fields(exc) if diag is not None else {})
             log(f"[engine] синтез входящего не удался: "
@@ -4856,8 +4966,10 @@ class Engine:
             self._diag("TTS_SYNTHESIS", "FAILED", op_id=op_id,
                        dir="incoming", reason_code="tts_error", **fields)
         else:
-            self._diag("TTS_SYNTHESIS", "SUCCESS", op_id=op_id,
+            self._diag("TTS_SYNTHESIS",
+                       "SKIPPED" if cancelled else "SUCCESS", op_id=op_id,
                        dir="incoming",
+                       reason_code="cancelled" if cancelled else "",
                        duration_ms=int((time.time() - t0) * 1000))
         tts_ms = int((time.time() - t0) * 1000)
         total_ms = tts_ms
@@ -4869,7 +4981,10 @@ class Engine:
                          asr_ms=info.get("asr_ms"), mt_ms=info.get("mt_ms"),
                          gate_ms=self.lock.wait_ms, first_ms=first_ms,
                          tts_ms=tts_ms, total_ms=total_ms)
-        emit({"event": "incoming_done", "seq": seq, "ms": tts_ms})
+        done = {"event": "incoming_done", "seq": seq, "ms": tts_ms}
+        if cancelled:
+            done["cancelled"] = True
+        emit(done)
 
 
 def main() -> None:
@@ -4985,9 +5100,10 @@ def main() -> None:
     # Управляющие команды: не трогают Engine и никогда не ждут синтез.
     _CONTROL_CMDS = {"ping", "ack", "cancel", "stop", "shutdown", "health",
                      "status", "quit"}
-    # Транспорт звука собеседника: состояние защищено своими очередями,
-    # TTS-модель не трогается - не блокируем его за синтезом.
-    _NO_LOCK_CMDS = _CONTROL_CMDS | {"peer"}
+    # Транспорт звука собеседника и постановка входящей озвучки в очередь:
+    # состояние защищено своими очередями/замками, TTS-модель здесь не
+    # трогается - не блокируем их за исходящим синтезом (NA-02).
+    _NO_LOCK_CMDS = _CONTROL_CMDS | {"peer", "incoming_speak"}
     _ASYNC_CMDS = ({"translate", "speak"} if scheduler is not None else set())
 
     for line in sys.stdin:
@@ -5030,9 +5146,12 @@ def main() -> None:
                 job = scheduler.submit(str(cmd), msg, _cmd_id,
                                        arrival_ts=time.monotonic())
                 if job is None:
-                    emit({"event": "busy", "cmd": str(cmd), "id": _cmd_id,
-                          "reason": "synthesis_queue_full",
-                          "ts": time.time()})
+                    busy = {"event": "busy", "cmd": str(cmd), "id": _cmd_id,
+                            "reason": "synthesis_queue_full",
+                            "ts": time.time()}
+                    if msg.get("seq") is not None:
+                        busy["seq"] = msg.get("seq")
+                    emit(busy)
                 else:
                     deferred = True
                     emit({"event": "cmd_accepted", "cmd": str(cmd),
@@ -5041,24 +5160,38 @@ def main() -> None:
                           "ts": time.time()})
                 continue
             if cmd == "cancel":
-                ids = scheduler.cancel(
-                    job_id=msg.get("job_id"), seq=msg.get("seq"),
-                    op_id=msg.get("op_id"), all_jobs=bool(msg.get("all")),
-                    reason=str(msg.get("reason") or "cancel"))
-                if msg.get("seq") is not None:
+                if msg.get("incoming"):
+                    # Только входящая озвучка: исходящие задания не трогаем.
+                    ids = engine.cancel_incoming(all_pending=True)
+                else:
+                    ids = scheduler.cancel(
+                        job_id=msg.get("job_id"), seq=msg.get("seq"),
+                        op_id=msg.get("op_id"), all_jobs=bool(msg.get("all")),
+                        reason=str(msg.get("reason") or "cancel"))
                     try:
-                        engine.note_incoming_cancel(int(msg["seq"]))
-                    except Exception:
-                        pass
+                        if msg.get("seq") is not None:
+                            # Точная отмена по seq: только эта входящая фраза.
+                            engine.cancel_incoming(seqs=[int(msg["seq"])])
+                        elif msg.get("all"):
+                            engine.cancel_incoming(all_pending=True)
+                    except Exception as exc:  # noqa: BLE001
+                        # Отмена исходящих уже выполнена; сбой отмены
+                        # входящих не должен съедать cancel_receipt, но и
+                        # молчать о нём нельзя.
+                        log(f"[engine] отмена входящей: "
+                            f"{type(exc).__name__}: {exc}")
                 emit({"event": "cancel_receipt", "id": _cmd_id,
                       "targets": ids, "ts": time.time()})
                 continue
             if cmd == "stop":
                 ids = scheduler.stop_all("stop")
+                # Все ожидающие и текущая входящая фраза: реальный источник
+                # identity - _incoming_jobs/_incoming_active_seq (NA-03).
                 try:
-                    engine.note_incoming_cancel(engine._incoming_seq)
-                except Exception:
-                    pass
+                    engine.cancel_incoming(all_pending=True)
+                except Exception as exc:  # noqa: BLE001
+                    log(f"[engine] stop: отмена входящей: "
+                        f"{type(exc).__name__}: {exc}")
                 emit({"event": "stop_receipt", "id": _cmd_id,
                       "targets": ids, "ts": time.time()})
                 continue
@@ -5081,9 +5214,12 @@ def main() -> None:
                 guarded = engine_lock.acquire(timeout=ENGINE_GUARD_TIMEOUT)
                 if not guarded:
                     # Перегрузка: явный busy, команда не выполняется молча.
-                    emit({"event": "busy", "cmd": str(cmd), "id": _cmd_id,
-                          "reason": "engine_serialized",
-                          "ts": time.time()})
+                    busy = {"event": "busy", "cmd": str(cmd), "id": _cmd_id,
+                            "reason": "engine_serialized",
+                            "ts": time.time()}
+                    if msg.get("seq") is not None:
+                        busy["seq"] = msg.get("seq")
+                    emit(busy)
                     continue
             if cmd == "ping":
                 emit({"event": "pong", "id": _cmd_id, "ts": time.time(),

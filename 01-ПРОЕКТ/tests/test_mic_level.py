@@ -81,6 +81,7 @@ def run_engine(audio: np.ndarray, sr: int = 44100) -> list[np.ndarray]:
     engine._flush_segment()
     # Обработка сегментов вынесена из аудио-колбэка в воркер.
     engine._seg_queue.join()
+    engine.shutdown()
     return captured
 
 
@@ -171,6 +172,7 @@ class LevelGateTest(unittest.TestCase):
         """
         for seconds in (1.0, 2.0, 4.0):
             engine = LiveEngine()
+            self.addCleanup(engine.shutdown)
             engine._hold_on = True
             captured: list[int] = []
             engine._queue_translate = (

@@ -65,6 +65,10 @@ APP_TOOL_FILES = (
     "packaging_rules.py",
     "prosody.py",
     "release_policy.py",
+    # M3-планировщик синтеза: live_translate импортирует его жёстко
+    # (NA-01). Без файла движок обязан падать при старте, а не уходить
+    # в inline-синтез, который блокирует IPC-план управления (D-31).
+    "synth_scheduler.py",
     "tts_backends.py",
     "update_journal.py",
     "voice_lang.py",

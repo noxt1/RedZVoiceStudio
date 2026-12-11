@@ -342,6 +342,15 @@ class LiveTranslator:
             elif kind == "incoming_done":
                 # завершение синтеза входящего перевода
                 self.on_event("incoming_done", msg)
+            elif kind == "incoming_queued":
+                # движок принял входящую фразу в очередь (NA-02)
+                self.on_event("incoming_queued", msg)
+            elif kind == "busy":
+                # явный отказ движка: команда не выполнена, подтверждения
+                # не будет. Раньше событие молча терялось (NA-02).
+                if msg.get("cmd") in ("translate", "speak"):
+                    self.busy = False
+                self.on_event("busy", msg)
             elif kind == "lang":
                 self.on_event("lang", msg)
             elif kind == "package":
@@ -554,6 +563,21 @@ class LiveTranslator:
             if op_id:
                 msg["op_id"] = str(op_id)
             self._send(msg)
+            return True
+        except Exception:
+            return False
+
+    def cancel_incoming(self, reason: str = "incoming_clear") -> bool:
+        """Отменить ожидающую/текущую входящую озвучку, не трогая исходящую.
+
+        Движок адресует отмену по точным seq внутри себя; новых заданий
+        это не затрагивает (NA-03).
+        """
+        if not self.ready:
+            return False
+        try:
+            self._send({"cmd": "cancel", "incoming": True,
+                        "reason": str(reason)})
             return True
         except Exception:
             return False

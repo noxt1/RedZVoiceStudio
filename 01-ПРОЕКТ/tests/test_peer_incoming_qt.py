@@ -103,6 +103,8 @@ class PeerSegmentationTests(unittest.TestCase):
         from live_engine import LiveEngine
 
         self.live = LiveEngine()
+        # R-03: детерминированное завершение, а не GC в чужом тесте.
+        self.addCleanup(self.live.shutdown)
         self.sent = []
         translator = mock.Mock()
         translator.ready = True
@@ -163,6 +165,8 @@ class IncomingRoutingTests(unittest.TestCase):
         from live_engine import LiveEngine
 
         self.live = LiveEngine()
+        # R-03: детерминированное завершение, а не GC в чужом тесте.
+        self.addCleanup(self.live.shutdown)
 
     def test_incoming_not_into_cable_queue(self):
         pushed = []
@@ -215,6 +219,8 @@ class DirectionControlTests(unittest.TestCase):
         from live_engine import LiveEngine
 
         self.live = LiveEngine()
+        # R-03: детерминированное завершение, а не GC в чужом тесте.
+        self.addCleanup(self.live.shutdown)
 
     def test_outgoing_off_blocks_ptt(self):
         errors = []

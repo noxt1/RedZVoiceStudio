@@ -38,6 +38,7 @@ def monologue(sec: float) -> np.ndarray:
 class MonologueSegmentationTests(unittest.TestCase):
     def _segments(self, sec: float = 60.0) -> list[float]:
         eng = LiveEngine()
+        self.addCleanup(eng.shutdown)
         eng._cont_on = True
         # фон комнаты уже измерен, иначе первый сегмент отбросится
         eng._rms_history.extend([ABS_SPEECH * 0.2] * 120)

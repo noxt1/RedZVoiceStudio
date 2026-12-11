@@ -150,6 +150,7 @@ class PttRateTests(unittest.TestCase):
             self.skipTest(f"нет PySide6: {exc}")
         self.module = live_engine
         self.live = live_engine.LiveEngine()
+        self.addCleanup(self.live.shutdown)
         self.live._mic_idx = 3
         FakeStream.attempts = []
         FakeStream.supported = {48000}

@@ -140,6 +140,7 @@ class ManagementCommandTests(unittest.TestCase):
             self.skipTest(f"нет PySide6: {exc}")
         self.module = live_engine
         self.live = live_engine.LiveEngine()
+        self.addCleanup(self.live.shutdown)
         self.sent = []
         self.started = []
         live = self.live

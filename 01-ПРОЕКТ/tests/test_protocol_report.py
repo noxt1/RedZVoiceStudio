@@ -84,6 +84,7 @@ class GuiEventTests(unittest.TestCase):
         from live_engine import LiveEngine
 
         self.live = LiveEngine()
+        self.addCleanup(self.live.shutdown)
         self.errors: list[str] = []
         self.logs: list[str] = []
         self.live.errorMessage.connect(self.errors.append)

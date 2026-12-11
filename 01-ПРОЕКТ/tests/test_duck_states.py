@@ -62,6 +62,7 @@ class DuckCase(unittest.TestCase):
         self._old = os.environ.get("LOCALAPPDATA")
         os.environ["LOCALAPPDATA"] = self._tmp.name
         self.live = live_engine.LiveEngine()
+        self.addCleanup(self.live.shutdown)
         self.bridge = FakeBridge()
         self.live.bridge = self.bridge
 

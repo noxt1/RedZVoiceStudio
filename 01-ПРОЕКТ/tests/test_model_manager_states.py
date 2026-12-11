@@ -168,6 +168,7 @@ class GuiStates(unittest.TestCase):
         except Exception as exc:  # noqa: BLE001
             self.skipTest(f"нет PySide6: {exc}")
         self.live = live_engine.LiveEngine()
+        self.addCleanup(self.live.shutdown)
         self.sent = []
         sent = self.sent
 
@@ -233,6 +234,7 @@ class EngineStatusRegressionTests(unittest.TestCase):
             self.skipTest(f"нет PySide6: {exc}")
         self.live_engine = live_engine
         self.live = live_engine.LiveEngine()
+        self.addCleanup(self.live.shutdown)
         self.sent: list[dict] = []
 
         class FakeTranslator:

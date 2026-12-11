@@ -149,6 +149,7 @@ class PeerJoinWindowTests(unittest.TestCase):
         from live_engine import LiveEngine
 
         self.live = LiveEngine()
+        self.addCleanup(self.live.shutdown)
         self.sent: list[bool] = []          # флаги last отправленных кусков
         translator = mock.Mock()
         translator.ready = True
@@ -233,6 +234,7 @@ class IncomingAudioTests(unittest.TestCase):
         from live_engine import LiveEngine
 
         self.live = LiveEngine()
+        self.addCleanup(self.live.shutdown)
         self.played: list[int] = []
         self.live._emit_incoming_audio = lambda pcm: self.played.append(len(pcm))
 
