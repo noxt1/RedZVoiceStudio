@@ -156,6 +156,17 @@ def _wait(predicate, timeout: float = 5.0) -> bool:
 
 
 class SessionIsolation(unittest.TestCase):
+    def test_streaming_engine_flag_is_opt_in(self):
+        # The product default stays the old engine; the new one is reachable
+        # only through the environment flag of a test/experiment process.
+        self.assertFalse(runtime.streaming_engine_enabled({}))
+        self.assertTrue(runtime.streaming_engine_enabled(
+            {"AURALOOM_STREAMING_ENGINE": "1"}))
+        self.assertTrue(runtime.streaming_engine_enabled(
+            {"AURALOOM_STREAMING_ENGINE": "true"}))
+        self.assertFalse(runtime.streaming_engine_enabled(
+            {"AURALOOM_STREAMING_ENGINE": "0"}))
+
     def test_two_sessions_have_independent_identity_and_queues(self):
         engine = _engine()
         out = engine.sessions[runtime.Direction.OUTGOING]
@@ -377,6 +388,53 @@ class BufferInvariants(unittest.TestCase):
         # Items bound is not the only bound: time cap (2 s) wins.
         self.assertLessEqual(buf.snapshot()["pending_frames"], 2 * SR)
 
+    def test_per_request_pending_is_decremented_once_per_taken_frame(self):
+        # Regression: read() used to decrement the request remainder twice,
+        # so a request looked finished after half its audio played.
+        buf = runtime.MemoryPcmBuffer(Sink.CABLE, None, SR)
+        buf.push(self._chunk(1000), "a")
+        out = np.zeros(1000, dtype=np.float32)
+        self.assertEqual(buf.read(400, out).frames, 400)
+        self.assertEqual(buf._pending_rid["a"], 600)
+        self.assertEqual(buf.read(200, out).frames, 200)
+        self.assertEqual(buf._pending_rid["a"], 400)
+
+    def test_per_request_state_is_bounded_over_many_requests(self):
+        buf = runtime.MemoryPcmBuffer(Sink.CABLE, None, SR)
+        out = np.zeros(100, dtype=np.float32)
+        for index in range(5000):
+            rid = f"r{index}"
+            self.assertTrue(buf.push(self._chunk(100), rid).accepted)
+            self.assertEqual(buf.read(100, out).frames, 100)
+            buf.end_of_request(rid)
+        snap = buf.snapshot()
+        self.assertLessEqual(snap["tracked_requests"], buf.max_retired)
+        self.assertEqual(snap["played_frames"], 500000)
+        # The most recent retired id is rejected, not resurrected.
+        self.assertIs(buf.push(self._chunk(10), "r4999").reason,
+                      buffer_mod.PushReason.STALE)
+
+    def test_accounting_balances_after_cancel_and_clear(self):
+        buf = runtime.MemoryPcmBuffer(Sink.CABLE, None, SR)
+        buf.push(self._chunk(1000), "a")
+        buf.push(self._chunk(500), "b")
+        out = np.zeros(1000, dtype=np.float32)
+        buf.read(300, out)
+        self.assertEqual(buf.cancel_request("a"), 700)
+        snap = buf.snapshot()
+        self.assertEqual(snap["discarded_frames"], 700)
+        self.assertEqual(
+            snap["played_frames"] + snap["pending_frames"]
+            + snap["dropped_frames"] + snap["discarded_frames"],
+            snap["pushed_frames"])
+        self.assertEqual(buf.clear("b"), 500)
+        snap = buf.snapshot()
+        self.assertEqual(snap["discarded_frames"], 1200)
+        self.assertEqual(
+            snap["played_frames"] + snap["pending_frames"]
+            + snap["dropped_frames"] + snap["discarded_frames"],
+            snap["pushed_frames"])
+
 
 class TelemetryAndErrors(unittest.TestCase):
     def test_metrics_are_privacy_bounded(self):
@@ -387,6 +445,22 @@ class TelemetryAndErrors(unittest.TestCase):
         self.assertEqual(snap["finished"], 1)
         self.assertEqual(snap["privacy_violations"], 0)
         self.assertEqual(snap["records"][-1]["outcome"], "done")
+
+    def test_metrics_mark_each_stage_once_for_multi_chunk_tts(self):
+        # Regression: T5 was marked for every chunk, inflating violations;
+        # T2/T3 were placed around MT instead of the TTS generation.
+        engine = _engine(_adapters(tts=FakeTts(chunks=4)))
+        engine.submit(runtime.Direction.OUTGOING, _pcm(), SR)
+        engine.process_one(runtime.Direction.OUTGOING)
+        record = engine.metrics.recent(seconds=3600)[0]
+        self.assertEqual(record.violations, 0)
+        marks = record.marks
+        for stage in (0, 1, 2, 3, 4, 5, 8):
+            self.assertIn(stage, marks)
+        self.assertLessEqual(marks[2], marks[3])
+        self.assertLessEqual(marks[3], marks[4])
+        self.assertLessEqual(marks[4], marks[5])
+        self.assertEqual(record.outcome, "done")
 
     def test_one_direction_error_does_not_kill_the_other(self):
         asr = FakeAsr()

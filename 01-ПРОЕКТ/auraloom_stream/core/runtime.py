@@ -96,6 +96,12 @@ class MemoryPcmBuffer:
         self._live: set[str] = set()
         self._dropped_frames = 0
         self._dropped_items = 0
+        self._discarded_frames = 0
+        # Bounded memory: per-request maps are retired after the request is
+        # fully played/cancelled. Ids are never reused by the product, so a
+        # bounded LRU of retired ids is enough to reject late chunks.
+        self._retired: "OrderedDict[str, None]" = OrderedDict()
+        self.max_retired = 512
         self._underruns = 0
         self._starved = 0
         self._callbacks = 0
@@ -110,10 +116,12 @@ class MemoryPcmBuffer:
         rid = str(request_id)
         waited = 0.0
         with self._cond:
+            self._prune_locked()
             if self._closed:
                 return PushOutcome(False, PushReason.CLOSED)
             offset = self._pushed.get(rid, 0)
-            if rid in self._cancelled or offset < self._floor.get(rid, 0):
+            if (rid in self._cancelled or rid in self._retired
+                    or offset < self._floor.get(rid, 0)):
                 return PushOutcome(False, PushReason.STALE)
             cap = capacity_frames(self.limits, self.sample_rate)
             if frames > cap:
@@ -161,12 +169,30 @@ class MemoryPcmBuffer:
             dropped.append((entry.request_id, frames))
         return dropped
 
+    def _remember_retired_locked(self, rid: str) -> None:
+        """Mark a request as finished; its maps are dropped by the LRU bound."""
+        if rid not in self._retired:
+            self._retired[rid] = None
+
+    def _prune_locked(self) -> None:
+        """Keep per-request state bounded (ids are never reused in product)."""
+        while len(self._retired) > self.max_retired:
+            old, _ = self._retired.popitem(last=False)
+            for table in (self._pushed, self._played, self._pending_rid,
+                          self._floor):
+                table.pop(old, None)
+            self._ended.discard(old)
+            self._cancelled.discard(old)
+            self._live.discard(old)
+
     def end_of_request(self, request_id: str) -> None:
         rid = str(request_id)
         with self._cond:
             self._ended.add(rid)
             if self._pending_rid.get(rid, 0) <= 0:
                 self._live.discard(rid)
+                self._remember_retired_locked(rid)
+            self._prune_locked()
             self._cond.notify_all()
 
     # ---------- consumer (device callback) ----------
@@ -187,8 +213,6 @@ class MemoryPcmBuffer:
                     self._played.get(entry.request_id, 0) + n)
                 self._pending_rid[entry.request_id] = max(
                     0, self._pending_rid.get(entry.request_id, 0) - n)
-                self._pending_rid[entry.request_id] = max(
-                    0, self._pending_rid.get(entry.request_id, 0) - n)
                 took += n
                 if n == int(entry.pcm.size):
                     self._entries.popleft()
@@ -199,6 +223,7 @@ class MemoryPcmBuffer:
                 if (self._pending_rid.get(entry.request_id, 0) == 0
                         and entry.request_id in self._ended):
                     self._live.discard(entry.request_id)
+                    self._remember_retired_locked(entry.request_id)
             if took < frames:
                 out[took:frames] = 0.0
             self._pending -= took
@@ -234,7 +259,10 @@ class MemoryPcmBuffer:
             self._entries = kept
             self._pending -= removed
             self._pending_rid[rid] = 0
+            self._discarded_frames += removed
             self._live.discard(rid)
+            self._remember_retired_locked(rid)
+            self._prune_locked()
             self._cond.notify_all()
             return removed
 
@@ -255,6 +283,10 @@ class MemoryPcmBuffer:
                     kept.append(entry)
             self._entries = kept
             self._pending -= removed
+            self._discarded_frames += removed
+            if rid is not None and self._pending_rid.get(rid, 0) == 0:
+                self._remember_retired_locked(rid)
+            self._prune_locked()
             self._cond.notify_all()
             return removed
 
@@ -306,6 +338,9 @@ class MemoryPcmBuffer:
                 "played_frames": self._played_total,
                 "played_ms": int(round(frames_to_ms(self._played_total,
                                                     self.sample_rate))),
+                "pushed_frames": sum(self._pushed.values()),
+                "discarded_frames": self._discarded_frames,
+                "tracked_requests": len(self._pushed),
                 "underruns": self._underruns,
                 "starved_frames": self._starved,
                 "dropped_frames": self._dropped_frames,
@@ -661,13 +696,11 @@ class StreamingEngineCore:
                 outcome, reason = "cancelled", "own_voice"
                 return
             context = session.context()
-            self.metrics.mark(request_id, Stage.T2)
             t1 = self._clock()
             translation = adapters.mt.translate(
                 asr.text, asr.lang or session.source_lang,
                 session.target_lang, context, token)
             session.stats.mt_ms_last = int((self._clock() - t1) * 1000)
-            self.metrics.mark(request_id, Stage.T3)
             if token.is_set():
                 raise RequestCancelled(token.reason or CancelReason.STOPPED)
             if not (translation or "").strip():
@@ -676,7 +709,9 @@ class StreamingEngineCore:
                 return
             session.remember(asr.text)
             t2 = self._clock()
+            self.metrics.mark(request_id, Stage.T2)
             first = True
+            pushed = False
             for chunk in adapters.tts.stream(translation,
                                             session.target_lang,
                                             EMPTY_PARAMS, token):
@@ -684,12 +719,17 @@ class StreamingEngineCore:
                     raise RequestCancelled(token.reason
                                            or CancelReason.STOPPED)
                 if first:
+                    # First audio frame and first decoded fragment are the
+                    # same event for a chunk-producing adapter.
+                    self.metrics.mark(request_id, Stage.T3)
                     self.metrics.mark(request_id, Stage.T4)
                     first = False
-                self._play(session, request_id, chunk, token)
+                if self._play(session, request_id, chunk, token):
+                    if not pushed:
+                        self.metrics.mark(request_id, Stage.T5)
+                        pushed = True
                 session.stats.tts_chunks += 1
                 session.stats.audio_frames += int(chunk.frames)
-                self.metrics.mark(request_id, Stage.T5)
             session.stats.tts_ms_last = int((self._clock() - t2) * 1000)
             for sink in self.config.sinks_for(session.direction):
                 self.playback.end_of_request(sink, request_id)
@@ -714,16 +754,19 @@ class StreamingEngineCore:
             self.metrics.end(request_id, outcome, reason)
 
     def _play(self, session: StreamSession, request_id: str,
-              chunk: AudioChunk, token) -> None:
+              chunk: AudioChunk, token) -> bool:
+        accepted = False
         for sink in self.config.sinks_for(session.direction):
             self.assert_route(session.direction, sink)
             outcome = self.playback.push(sink, chunk, request_id,
                                          policy=OverflowPolicy.TTS,
                                          wait_sec=0.5, token=token)
             if outcome.accepted:
+                accepted = True
                 self.playback.player(sink).start()
             elif outcome.reason is PushReason.BACKPRESSURE_TIMEOUT:
                 session.stats.errors += 1
+        return accepted
 
     # ---------- cancellation ----------
     def cancel(self, direction: Direction,
