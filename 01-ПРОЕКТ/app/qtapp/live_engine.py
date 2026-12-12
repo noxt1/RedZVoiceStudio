@@ -177,6 +177,8 @@ class LiveEngine(QObject):
     ttsChanged = Signal()                    # выбранный TTS-движок
     ttsStateChanged = Signal()               # TTS: STOPPED/LOADING/WARMING/READY/ERROR
     ttsError = Signal(str)                   # ошибка TTS: не ошибка движка
+    warning = Signal(str)                    # ошибка команды: движок жив
+    hardwareProfileChanged = Signal()        # профили производительности
     peerLangInfoChanged = Signal()           # определённый язык собеседника
     modeChanged = Signal()                   # режим fast/balanced/quality/manual
     peerPartialChanged = Signal()            # промежуточное распознавание
@@ -369,6 +371,17 @@ class LiveEngine(QObject):
         self._tts_mode = "full"
         self._tts_modes: list[str] = ["full"]
         self._mt_info: list[dict] = []
+        self._mt_active_lang = ""
+        # Профили производительности: каталог приходит из движка
+        # (auraloom_stream.profiles), а «активно» - только после применения.
+        self._hw_profiles: list[dict] = []
+        self._hw_machine: dict = {}
+        self._hw_available: list[str] = []
+        self._hw_selected = "auto"
+        self._hw_active = ""
+        self._hw_resolved = ""
+        self._hw_steps: list[dict] = []
+        self._hw_error = ""
         # Мастер первого запуска: что скачать, когда движок поднимется.
         # Моделей на диске ещё нет, поэтому команду нельзя отправить до boot.
         self._setup_pending: tuple[str, str] | None = None
@@ -441,6 +454,7 @@ class LiveEngine(QObject):
         # Один ограниченный автоперезапуск движка после неожиданного выхода:
         # без него GUI навсегда оставался в ERROR с TTS «SELECTED».
         self._recover_attempts = 0
+        self._last_engine_error = ""
         # Ping/pong доказывает отзывчивость ИМЕННО основного IPC-цикла.
         self._ping_seq = 0
         self._ping_sent_ts = 0.0
@@ -1045,6 +1059,64 @@ class LiveEngine(QObject):
         """Реализованные режимы; prefix появляется только по факту."""
         return list(self._tts_modes)
 
+    # -- профили производительности ------------------------------------
+    @Property("QVariantList", notify=hardwareProfileChanged)
+    def hardwareProfileItems(self):
+        """Реальный каталог auraloom_stream.profiles (не выдуманный список)."""
+        return [{"label": str(p.get("title") or p.get("profile_id")),
+                 "value": str(p.get("profile_id"))}
+                for p in self._hw_profiles if isinstance(p, dict)]
+
+    @Property(str, notify=hardwareProfileChanged)
+    def hardwareProfile(self) -> str:
+        """Выбранный профиль ("" - пользователь ещё не выбирал)."""
+        return self._hw_selected
+
+    @Property(str, notify=hardwareProfileChanged)
+    def hardwareProfileActive(self) -> str:
+        """Профиль, который движок реально применил."""
+        return self._hw_active
+
+    @Property(str, notify=hardwareProfileChanged)
+    def hardwareProfileSummary(self) -> str:
+        if self._hw_error:
+            return "профили недоступны: " + self._hw_error
+        if not self._hw_profiles:
+            return "профили: нет данных от движка"
+        parts = ["Активно: " + (self._hw_active or "не применён")]
+        if self._hw_resolved:
+            parts.append("разрешается в: " + self._hw_resolved)
+        vram = self._hw_machine.get("vram_mb")
+        gpu = str(self._hw_machine.get("gpu_name") or "")
+        if vram:
+            parts.append(f"{gpu or 'GPU'} {int(vram) // 1024} GB")
+        if self._hw_selected and self._hw_selected != self._hw_active:
+            parts.append("выбрано: " + self._hw_selected)
+        failed = [s for s in self._hw_steps if s.get("status") != "PASS"]
+        if failed:
+            parts.append("не применено: " + "; ".join(
+                f"{s.get('name')}: {s.get('detail')}" for s in failed)[:180])
+        return " · ".join(parts)
+
+    @Slot(str)
+    def setHardwareProfile(self, profile_id: str) -> None:
+        """Применить профиль через движок; «активно» - только по факту."""
+        profile_id = (profile_id or "").strip().lower()
+        self._hw_selected = profile_id
+        self._hw_steps = []
+        self.hardwareProfileChanged.emit()
+        translator = self._translator
+        running = (translator is not None
+                   and bool(getattr(translator, "ready", False)))
+        if not profile_id:
+            return
+        if running:
+            self._send_cmd({"cmd": "set_profile", "id": profile_id})
+            self.logLine.emit("профиль: применяю " + profile_id + "…")
+        else:
+            self.logLine.emit(
+                "профиль: " + profile_id + " применится при запуске движка")
+
     @Slot(str)
     def setTtsMode(self, mode: str) -> None:
         mode = str(mode or "full").strip().lower()
@@ -1163,6 +1235,11 @@ class LiveEngine(QObject):
             text += "; нет модели: " + ", ".join(bad)
         return text
 
+    @Property(str, notify=modelsChanged)
+    def mtActivePair(self) -> str:
+        """Работающее направление перевода (MT), отдельно от выбранного."""
+        return ("ru->" + self._mt_active_lang) if self._mt_active_lang else ""
+
     # ==================================================================
     # ЖИЗНЕННЫЙ ЦИКЛ
     # ==================================================================
@@ -1176,6 +1253,9 @@ class LiveEngine(QObject):
             self.stateChanged.connect(state_obj.syncEngineState)
             self.errorMessage.connect(state_obj.syncEngineError)
             self.ttsError.connect(state_obj.syncTtsError)
+            if hasattr(state_obj, "statusMessage"):
+                self.warning.connect(
+                    lambda m: state_obj.statusMessage.emit(m, "warn"))
         except Exception:
             pass
         try:
@@ -1205,6 +1285,8 @@ class LiveEngine(QObject):
             self._tts_engine = lic.sanitize_engine(
                 str(getattr(state_obj, "ttsEngine", self._tts_engine)
                     or lic.DEFAULT_ENGINE))
+            self._hw_selected = str(
+                getattr(state_obj, "hardwareProfile", "") or "")
             # После перезапуска сохранённый выбор ещё не загружен.
             self._tts_active = ""
             if self._tts_state not in ("LOADING", "WARMING"):
@@ -4175,6 +4257,30 @@ class LiveEngine(QObject):
             self.ttsError.emit(
                 f"TTS {failed}: не удалось загрузить ({message})"
                 + (f"; восстановлен {restored}" if restored else ""))
+        elif kind == "hardware_profile":
+            self._hw_profiles = [p for p in (data.get("profiles") or [])
+                                 if isinstance(p, dict)]
+            self._hw_machine = dict(data.get("machine") or {})
+            self._hw_available = [str(x) for x in
+                                  (data.get("available") or [])]
+            self._hw_error = str(data.get("error") or "")
+            if data.get("selected") is not None:
+                self._hw_selected = str(data.get("selected") or "")
+            self._hw_active = str(data.get("active") or "")
+            resolved = data.get("resolved") or {}
+            self._hw_resolved = str(resolved.get("profile_id") or "")
+            if "steps" in data:
+                self._hw_steps = [s for s in (data.get("steps") or [])
+                                  if isinstance(s, dict)]
+                if data.get("ok"):
+                    self.logLine.emit(
+                        "профиль применён: " + (self._hw_active or "?"))
+                else:
+                    self.logLine.emit(
+                        "профиль не применён: " + "; ".join(
+                            f"{s.get('name')}={s.get('status')}"
+                            for s in self._hw_steps))
+            self.hardwareProfileChanged.emit()
         elif kind == "package":
             pair = str(data.get("pair", "") or "")
             state = str(data.get("state", "") or "")
@@ -4303,6 +4409,7 @@ class LiveEngine(QObject):
             name = str(data.get("name", "") or "")
             if name:
                 self._asr_model = name
+                self._asr_active = name
             self.modelsChanged.emit()
             self.logLine.emit(f"распознавание: {name or self._asr_model}")
         elif kind == "state":
@@ -4319,6 +4426,13 @@ class LiveEngine(QObject):
                 # он уже прошёл лицензионную проверку в setTtsEngine.
                 if self._tts_engine:
                     self.setTtsEngine(self._tts_engine)
+                # Профиль: список всегда, применение - только если
+                # пользователь его явно сохранил (иначе Auto перетёр бы
+                # сохранённый выбор TTS при каждом старте).
+                self._send_cmd({"cmd": "profiles"})
+                if self._hw_selected and self._hw_selected != self._hw_active:
+                    self._send_cmd({"cmd": "set_profile",
+                                    "id": self._hw_selected})
                 # Профиль мог быть выбран, пока движок грузился: argv
                 # процесса уже не поменять, поэтому после ready явно
                 # пересобираем эмбеддинг активного профиля.
@@ -4337,7 +4451,10 @@ class LiveEngine(QObject):
             self.requestCatalog()
             self.requestPacks()
         elif kind == "lang":
-            pass
+            code = str(data.get("code") or "")
+            if code:
+                self._mt_active_lang = code
+                self.modelsChanged.emit()
         elif kind == "log":
             text = str(data)
             # технические эхо-строки движка не показываем тостами
@@ -4350,7 +4467,16 @@ class LiveEngine(QObject):
                 error=str(data), traceback=str(data.get("traceback")
                                               if isinstance(data, dict)
                                               else ""))
-            self._set_state("ERROR", str(data))
+            message = str(data.get("message") if isinstance(data, dict)
+                          else data)
+            self._last_engine_error = message
+            # Ошибка НЕИЗВЕСТНОЙ КОМАНДЫ (расхождение версий GUI/движка) не
+            # значит, что движок остановился: процесс жив и работает.
+            # Ошибка загрузки моделей по-прежнему переводит движок в ERROR.
+            if isinstance(data, dict) and data.get("scope") == "command":
+                self.warning.emit(message)
+            else:
+                self._set_state("ERROR", message)
             # Панель моделей не должна хранить устаревший «работает».
             try:
                 self.requestCatalog()

@@ -384,7 +384,8 @@ class LiveTranslator:
                           "peer_lang_detected", "incoming_lang",
                           "unloaded", "mode", "peer_partial", "metrics",
                           "stats", "reference", "tts_state", "tts_ready",
-                          "tts_error", "tts_switch_failed"):
+                          "tts_error", "tts_switch_failed",
+                          "hardware_profile"):
                 # управление моделями и языковые пакеты
                 self.on_event(kind, msg)
             elif kind == "src_lang":

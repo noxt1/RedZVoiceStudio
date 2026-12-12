@@ -728,6 +728,36 @@ Item {
             }
         }
 
+        // ---- Профили производительности (реальный каталог движка) ----
+        Card {
+            width: parent.width
+            Column {
+                width: parent.width
+                spacing: 8
+                Text { text: "Производительность"; color: Theme.textPrimary; font.family: Theme.fontFamilyText; font.pixelSize: 14; font.bold: true }
+                AppCombo {
+                    width: parent.width
+                    label: "ПРОФИЛЬ (AUTO / LIGHT / BALANCED / QUALITY / CUSTOM)"
+                    model: liveEngine.hardwareProfileItems
+                    currentIndex: {
+                        var m = liveEngine.hardwareProfileItems
+                        for (var i = 0; i < m.length; i++)
+                            if (m[i].value === liveEngine.hardwareProfile) return i
+                        return -1
+                    }
+                    currentText: {
+                        var m = liveEngine.hardwareProfileItems
+                        for (var i = 0; i < m.length; i++)
+                            if (m[i].value === liveEngine.hardwareProfile) return m[i].label
+                        return "Auto (не выбран)"
+                    }
+                    onActivated: (i) => appState.setHardwareProfile(
+                        liveEngine.hardwareProfileItems[i].value)
+                }
+                Text { text: liveEngine.hardwareProfileSummary; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 12; wrapMode: Text.WordWrap; width: parent.width }
+            }
+        }
+
         // ---- Component Lifecycle (independent software components) ----
         Card {
             width: parent.width

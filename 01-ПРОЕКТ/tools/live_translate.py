@@ -1336,6 +1336,10 @@ class Engine:
         # Один switch_tts за раз: два быстрых клика иначе грузили две модели
         # одновременно (CUDA OOM / перемешанное состояние).
         self._tts_switch_lock = threading.Lock()
+        # Профиль производительности: выбор и фактически применённый.
+        # Каталог/разрешение - auraloom_stream.profiles, не выдуманный список.
+        self.hardware_profile = ""
+        self.hardware_profile_active = ""
         self.gpt_latent = None
         self.spk_emb = None
         # Одна TTS-модель на оба направления; замок с приоритетом, чтобы
@@ -3396,6 +3400,120 @@ class Engine:
             log(f"[engine] не удалось восстановить {previous}: "
                 f"{type(exc).__name__}: {exc}")
             return False
+
+    # ---------- профили производительности ----------
+    # Соответствие профиля режиму движка: Light экономит, Quality проверяет,
+    # Custom = ручной выбор. Это реальные MODES движка, а не ярлыки.
+    _PROFILE_MODE = {"light": "fast", "balanced": "balanced",
+                     "quality": "quality", "custom": "manual"}
+
+    def hardware_profiles(self) -> dict:
+        """Каталог профилей, реальные характеристики машины и активный профиль."""
+        selected = str(getattr(self, "hardware_profile", "") or "")
+        active = str(getattr(self, "hardware_profile_active", "") or "")
+        base = {"selected": selected, "active": active}
+        try:
+            from auraloom_stream.profiles import (HardwareProfileCatalog,
+                                                  probe_machine)
+            import torch
+            machine = probe_machine(torch_module=torch)
+            catalog = HardwareProfileCatalog()
+            resolved = catalog.resolve(selected or "auto", machine)
+            return {**base,
+                    "profiles": catalog.snapshot(),
+                    "machine": machine.to_dict(),
+                    "available": catalog.available_on(machine),
+                    "resolved": resolved.to_dict()}
+        except Exception as exc:  # noqa: BLE001 - честно: профилей нет
+            return {**base, "profiles": [], "machine": {}, "available": [],
+                    "resolved": {},
+                    "error": f"{type(exc).__name__}: {exc}"}
+
+    def apply_hardware_profile(self, profile_id: str) -> dict:
+        """Применить профиль к реальным настройкам и подтвердить фактом.
+
+        Профиль не рисуется «активным» заранее: ASR, режим и TTS включаются
+        по шагам, и только полный успех записывает его как применённый.
+        """
+        profile_id = (profile_id or "auto").strip().lower()
+        self.hardware_profile = profile_id
+        info = self.hardware_profiles()
+        steps: list[dict] = []
+        ok = not info.get("error")
+        if info.get("error"):
+            steps.append({"name": "catalog", "status": "FAIL",
+                          "detail": info["error"]})
+        resolved = info.get("resolved") or {}
+        effective = str(resolved.get("profile_id") or profile_id)
+
+        # 1. TTS: провайдер и режим (тяжёлая смена - под своим замком).
+        tts_provider = str(resolved.get("tts_provider") or "")
+        tts_mode = str(resolved.get("tts_mode") or "")
+        if ok and tts_provider:
+            engine_id = {"tts.zonos3-mini": "zonos3-mini"}.get(tts_provider, "")
+            if not engine_id:
+                ok = False
+                steps.append({"name": "tts", "status": "FAIL",
+                              "detail": f"неизвестный провайдер {tts_provider}"})
+            else:
+                try:
+                    self.switch_tts(engine_id, tts_mode or None)
+                    steps.append({"name": "tts", "status": "PASS",
+                                  "detail": f"{engine_id} {tts_mode}".strip()})
+                except Exception as exc:  # noqa: BLE001
+                    ok = False
+                    steps.append({"name": "tts", "status": "FAIL",
+                                  "detail": f"{type(exc).__name__}: {exc}"})
+
+        # 2. Режим движка (fast/balanced/quality/manual).
+        mode_code = self._PROFILE_MODE.get(effective, "balanced")
+        if ok:
+            try:
+                with self.engine_lock:
+                    self.set_mode(mode_code)
+                steps.append({"name": "mode", "status": "PASS",
+                              "detail": mode_code})
+            except Exception as exc:  # noqa: BLE001
+                ok = False
+                steps.append({"name": "mode", "status": "FAIL",
+                              "detail": f"{type(exc).__name__}: {exc}"})
+
+        # 3. ASR: только реально установленная модель, иначе шаг честно падает.
+        asr_provider = str(resolved.get("asr_provider") or "")
+        if ok and asr_provider:
+            key = asr_provider.split(".")[-1]
+            wanted = ("small" if "small" in key
+                      else ("turbo" if "turbo" in key else "large"))
+            target = next((name for name in _asr_candidates()
+                           if wanted in name.lower()), "")
+            if not target:
+                ok = False
+                steps.append({"name": "asr", "status": "FAIL",
+                              "detail": f"модель для {asr_provider} не установлена "
+                                        "(страница «Модели»)"})
+            else:
+                try:
+                    with self.engine_lock:
+                        self.set_asr(target)
+                        self._bump_gen(f"профиль {profile_id}: ASR {target}")
+                    steps.append({"name": "asr", "status": "PASS",
+                                  "detail": target})
+                except Exception as exc:  # noqa: BLE001
+                    ok = False
+                    steps.append({"name": "asr", "status": "FAIL",
+                                  "detail": f"{type(exc).__name__}: {exc}"})
+
+        if ok:
+            self.hardware_profile_active = profile_id
+            log(f"[engine] профиль производительности применён: {profile_id} "
+                f"(-> {effective})")
+        else:
+            log(f"[engine] профиль {profile_id} не применён полностью: "
+                + "; ".join(f"{s['name']}={s['status']}" for s in steps))
+        result = self.hardware_profiles()
+        result.update({"ok": ok, "steps": steps, "requested": profile_id})
+        emit({"event": "hardware_profile", **result})
+        return result
 
     def _warmup_tts(self, backend=None) -> bool:
         """Прогреть движок и вернуть, получился ли тестовый синтез.
@@ -5725,6 +5843,28 @@ def main() -> None:
                                 and hasattr(engine.tts_backend, "stream_modes")
                                 else ["full"]),
                       "error": engine.tts_error})
+            elif cmd == "profiles":
+                # Read-only: каталог профилей, реальная машина, что активно.
+                emit({"event": "hardware_profile",
+                      **engine.hardware_profiles()})
+            elif cmd == "set_profile":
+                # Применение профиля может включать смену TTS (10-20 с):
+                # в отдельном потоке, cmd_done - по факту завершения.
+                _profile = str(msg.get("id") or "auto")
+                _cid = _cmd_id
+                _t0 = _cmd_t0
+
+                def _profile_worker(profile=_profile, cid=_cid, t0=_t0):
+                    try:
+                        engine.apply_hardware_profile(profile)
+                    finally:
+                        emit({"event": "cmd_done", "cmd": "set_profile",
+                              "id": cid, "ts": time.time(),
+                              "duration_ms": int((time.time() - t0) * 1000),
+                              "run_id": _diag_run_id()})
+
+                threading.Thread(target=_profile_worker, daemon=True).start()
+                deferred = True
             elif cmd == "mode":
                 # режим Fast / Balanced / Quality / Manual
                 engine.set_mode(msg.get("code", "balanced"))
@@ -5773,7 +5913,8 @@ def main() -> None:
                 emit({"event": "unloaded",
                       "rss_mb": round(_rss_mb(), 1)})
             else:
-                emit({"event": "error", "message": f"неизвестная команда: {cmd}"})
+                emit({"event": "error", "scope": "command",
+                      "message": f"неизвестная команда: {cmd}"})
         except Exception as exc:  # noqa: BLE001
             import traceback
             emit({"event": "error", "message": f"{type(exc).__name__}: {exc}",

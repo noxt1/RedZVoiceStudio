@@ -253,6 +253,8 @@ class AppState(QObject):
         self._incoming_lang = str(cfg.get("incoming_lang", "ru") or "ru")
         # выбранная модель распознавания ('' — по умолчанию движка)
         self._asr_model = str(cfg.get("asr_model", "") or "")
+        # Профиль производительности: "" - пользователь ещё не выбирал.
+        self._hardware_profile = str(cfg.get("hardware_profile", "") or "")
         # TTS-движок сохраняется между запусками; сама модель не
         # загружается при старте — только вместе с кнопкой «Запустить».
         # Apache-2.0 — дефолт релиза. Сохранённый движок, запрещённый
@@ -1265,6 +1267,26 @@ class AppState(QObject):
         self._save_settings()
         self.settingsChanged.emit()
 
+    @Property(str, notify=settingsChanged)
+    def hardwareProfile(self) -> str:
+        """Сохранённый профиль производительности ("" - не выбран)."""
+        return self._hardware_profile
+
+    @Slot(str)
+    def setHardwareProfile(self, profile_id: str) -> None:
+        """Сохранить и применить профиль; Active покажет только движок."""
+        profile_id = (profile_id or "").strip().lower()
+        self._hardware_profile = profile_id
+        self._save_settings()
+        self.settingsChanged.emit()
+        eng = getattr(self, "_live_engine", None)
+        if eng is not None:
+            try:
+                eng.setHardwareProfile(profile_id)
+            except Exception as exc:
+                self.statusMessage.emit(
+                    f"профиль не применён: {exc}", "warn")
+
     @Slot(str)
     def setProfile(self, name: str) -> None:
         name = (name or "").strip()
@@ -2143,6 +2165,7 @@ class AppState(QObject):
                     "incoming_lang": self._incoming_lang,
                     "asr_model": self._asr_model,
                     "tts_engine": self._tts_engine,
+                    "hardware_profile": self._hardware_profile,
                     "setup_done": self._setup_done,
                 })
         except Exception:
