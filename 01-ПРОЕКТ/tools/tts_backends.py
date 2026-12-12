@@ -288,6 +288,11 @@ def engine_ids() -> list[str]:
 
 
 def hf_hub_dir() -> str:
+    try:
+        import model_paths
+        return model_paths.hf_hub_dir()
+    except Exception:  # noqa: BLE001
+        pass
     env = os.environ.get("HF_HUB_CACHE") or os.environ.get("HUGGINGFACE_HUB_CACHE")
     if env:
         return os.path.expanduser(env)

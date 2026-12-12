@@ -132,6 +132,8 @@ $RECYCLE.BIN/
 # Кэши Hugging Face, PyTorch и других загрузчиков моделей
 .cache/
 .huggingface/
+# Единый локальный store моделей (AURALOOM_MODEL_HOME): веса не в Git
+.local/
 torchserve/
 *.lock
 

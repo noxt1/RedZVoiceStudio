@@ -52,6 +52,11 @@ def _hub_dir(explicit: str) -> str:
     """Тот же кэш, что видят движок и реестр моделей."""
     if explicit:
         return os.path.expanduser(os.path.expandvars(explicit))
+    try:
+        import model_paths
+        return model_paths.hf_hub_dir()
+    except Exception:  # noqa: BLE001
+        pass
     for key in ("HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE"):
         value = os.environ.get(key)
         if value and value.strip():

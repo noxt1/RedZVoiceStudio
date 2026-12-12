@@ -145,6 +145,25 @@ def engine_python() -> str | None:
     return None
 
 
+def apply_model_env(env: dict | None = None) -> str:
+    """Прописать единый каталог моделей в окружение.
+
+    Резолвер один на весь проект — ``tools/model_paths.py``: он же
+    читает ``AURALOOM_MODEL_HOME``/``HF_HUB_CACHE``/``HF_HOME``. Здесь мы
+    только прокидываем его в дочерние процессы, иначе движок скачивал бы
+    модели в один кэш, а GUI искал их в другом.
+    """
+    target = os.environ if env is None else env
+    try:
+        tools = os.path.join(resource_dir(), "tools")
+        if tools not in sys.path:
+            sys.path.insert(0, tools)
+        import model_paths
+        return model_paths.apply_env(target)
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def engine_env(env: dict | None = None) -> dict:
     """Окружение для дочернего процесса двигателя.
 
@@ -153,6 +172,7 @@ def engine_env(env: dict | None = None) -> dict:
     PYTHONPATH. Для venv разработчика ничего не меняется.
     """
     env = dict(env if env is not None else os.environ)
+    apply_model_env(env)
     py = engine_python() or ""
     portable = os.path.join(engine_dir(), "python", "python.exe")
     if py and os.path.normcase(os.path.abspath(py)) == os.path.normcase(

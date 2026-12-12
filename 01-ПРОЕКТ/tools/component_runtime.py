@@ -279,6 +279,11 @@ def normalize_relpath(rel: str) -> str:
 # User data separation
 # ---------------------------------------------------------------------------
 def _hf_cache_dir() -> str:
+    try:
+        import model_paths
+        return model_paths.hf_hub_dir()
+    except Exception:  # noqa: BLE001
+        pass
     for key in ("HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE"):
         value = os.environ.get(key)
         if value:

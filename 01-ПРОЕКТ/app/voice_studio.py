@@ -2487,6 +2487,8 @@ def _warn_already_running() -> None:
 
 def main() -> None:
     global _CURRENT_STUDIO
+    # Один кэш моделей на всю установку (см. tools/model_paths.py).
+    sp.apply_model_env()
     # Диагностика крашей: любое необработанное исключение (в главном потоке
     # или в потоке) пишем в logs/gui_crash.log — иначе в EXE без консоли
     # причина падения теряется безвозвратно.

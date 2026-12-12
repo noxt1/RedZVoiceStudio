@@ -33,6 +33,11 @@ try:
 except Exception:  # noqa: BLE001
     policy = None
 
+try:
+    import model_paths
+except Exception:  # noqa: BLE001
+    model_paths = None
+
 # ---------------------------------------------------------------------------
 # Языки
 # ---------------------------------------------------------------------------
@@ -421,7 +426,12 @@ def hf_hub_dir() -> str:
     другая программа) задал `HF_HOME` либо `HUGGINGFACE_HUB_CACHE`,
     huggingface_hub складывал модели туда, а реестр искал их в
     `~/.cache/huggingface/hub` и считал неустановленными.
+
+    Теперь резолвер один на весь проект: `tools/model_paths.py` (в нём же
+    `AURALOOM_MODEL_HOME` и канонический store `.local\\models`).
     """
+    if model_paths is not None:
+        return model_paths.hf_hub_dir()
     for key in ("HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE"):
         value = os.environ.get(key)
         if value and value.strip():
@@ -590,6 +600,18 @@ def _main_revision(base: str) -> str:
             return fh.read().strip()
     except OSError:
         return ""
+
+
+def local_revision(name: str) -> str:
+    """Ревизия рабочего снапшота (`refs/main`) или пустая строка.
+
+    Model Manager показывает её рядом с путём: «установлено» без ревизии
+    скрывало бы, что на диске лежит другой снапшот, чем main.
+    """
+    if not name:
+        return ""
+    base = os.path.join(hf_hub_dir(), "models--" + name.replace("/", "--"))
+    return _main_revision(base)
 
 
 def snapshot_complete(folder: str) -> bool:

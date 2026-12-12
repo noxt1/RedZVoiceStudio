@@ -1720,6 +1720,7 @@ class Engine:
                 "streaming": spec["streaming"],
             })
         return {
+            "model_store": mreg.hf_hub_dir() if mreg else "",
             "asr": asr,
             "asr_current": self.asr_model,
             "asr_selected": self.asr_wanted or self.asr_model,
@@ -2065,6 +2066,12 @@ class Engine:
             row["installed"] = bool(mreg.installed(repo))
             row["disk_mb"] = mreg.disk_size_mb(repo) if row["installed"] else 0
             row["state"] = self._model_state(repo)
+            # Точный путь и ревизия: «установлено» без пути не позволяет
+            # проверить, что модель лежит в едином store, а не в копии.
+            row["store"] = mreg.hf_hub_dir()
+            row["path"] = (mreg.snapshot_dir(repo) or os.path.join(
+                mreg.hf_hub_dir(), "models--" + repo.replace("/", "--")))
+            row["revision"] = mreg.local_revision(repo)
             reason = ""
             if policy is not None and item.get("type") == "tts":
                 reason = policy.blocked_reason(
