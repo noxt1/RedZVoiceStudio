@@ -4,10 +4,10 @@
 Windows-приложения для игрока RP-сервера RedZ (RedM/FiveM): звуковая панель,
 живой перевод и Voice Studio.
 
-- Дата сверки: **2026-12-08**
-- Ветка документации: **`docs/project-audit-2026-12-08`** (от
-  `perf/latency-diagnosis-2026-12-07`)
-- HEAD на момент сверки: **`f006de6`**
+- Дата сверки: **2026-12-12**
+- Ветка документации: **`integration/stage6-engine-integration-2026-12-12`**
+  (от `asr-memory-attribution-2026-12-11` @ `a401459`)
+- HEAD на момент сверки: коммиты Stage 6 этой ветки (код `62694d7`)
 - Версия приложения: **`2026.12.10-rc5.13`** (`01-ПРОЕКТ/app/branding.py`)
 - Единственный стратегический план — [ROADMAP.md](ROADMAP.md); текущее
   состояние — [PROJECT_STATUS.md](PROJECT_STATUS.md).
@@ -24,14 +24,14 @@ Auraloom решает три задачи:
 3. **Voice Studio** — запись образца голоса, reference, профили, клонирование,
    проверки качества, озвучка текстов.
 
-## Текущий статус (2026-12-08)
+## Текущий статус (2026-12-12)
 
 | Параметр | Значение |
 |---|---|
-| Исходная ветка / HEAD | `perf/latency-diagnosis-2026-12-07` / `f006de6` (документационная ветка `docs/project-audit-2026-12-08` создана от этого HEAD) |
-| `main` = `origin/main` | `9fc19e4` (2026-11-14); HEAD **236 впереди, 0 позади** |
-| Тесты | **933 OK, 1 skip** (`unittest discover`); `compileall` OK; QML offscreen — exit 0 |
-| Живой тракт на железе | **не проверен** (микрофон, VB-CABLE, игра, PTT) |
+| Исходная ветка / HEAD | `integration/stage6-engine-integration-2026-12-12` (от `a401459`; Stage 6 код `62694d7`) |
+| `main` = `origin/main` | `9fc19e4` (2026-11-14); **не изменялся, merge/push не было** |
+| Тесты | **1577 OK, 1 skip** (полный `unittest discover`, 92 с, 2026-12-12); streaming-набор 226 OK; QML offscreen — exit 0 |
+| Живой тракт на железе | **не проверен** (микрофон, VB-CABLE, игра, PTT); T7 `UNVERIFIED` |
 | Ручной GUI Setup | `UNVERIFIED`; кросс-версионное обновление `UNVERIFIED` |
 | Коммерческий выпуск | `BLOCKED`: лицензии, права на голос, XTTS-политика |
 
@@ -41,11 +41,10 @@ Auraloom решает три задачи:
 |---|---|
 | `origin` | `github.com/noxt1/RedZVoiceStudio` |
 | `main` = `origin/main` | `9fc19e4` (2026-11-14) |
-| HEAD | `f006de6`; **236 коммитов впереди, 0 позади** `main` |
-| Только локально (по A-аудиту 2026-12-08) | 51 коммит и 8 вершин веток |
+| HEAD | ветка `integration/stage6-engine-integration-2026-12-12`; `main` не тронут, push/merge не выполнялись |
 | PR #1 | открыт с 2026-11-16, CI падает (по A-аудиту) |
 | Теги | нет (проверено) |
-| Поставленный комплект | `B:\Auraloom-Delivery\Auraloom-Test-2026.12.10-rc5.13-8c72368.zip` — на **6 коммитов позади** HEAD; в нём нет `03925e4` (оптимизация задержки) |
+| Поставленный комплект | `B:\Auraloom-Delivery\Auraloom-Test-2026.12.10-rc5.13-8c72368.zip` — исторический; Stage 6 тестовый комплект — `B:\Auraloom-Stage6-Work\delivery\Auraloom-Stage6-Streaming-Integration-20261212-110941.zip` |
 
 ## Кратко об архитектуре
 

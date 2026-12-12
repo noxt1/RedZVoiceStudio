@@ -11,6 +11,31 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-12 (Stage 6: интеграция Streaming Engine и мультимодельный runtime)
+
+- Ветка `integration/stage6-engine-integration-2026-12-12` от `a401459`
+  (`asr-memory-attribution-2026-12-11`, содержит Stage 5.3 `e5f5073`,
+  Streaming Engine `479c944`, memory follow-up `be76ef6`, Listening Tool 2.0
+  `206a2e2`); `main` `9fc19e4` не тронут, merge/push не было.
+- Streaming Engine интегрирован в движок (`tools/streaming_host.py`) за
+  флагом `AURALOOM_STREAMING_ENGINE`: две независимые сессии
+  (outgoing/incoming), собственные очереди/отмена/телеметрия, маршрутизация в
+  существующие IPC-эмиттеры (GUI остаётся владельцем воспроизведения), fallback
+  на старый движок. `engine.streaming` 1.0.0 (API 1.0.0) обновляется и
+  откатывается независимо через существующий Component Lifecycle.
+- Провайдеры ASR/MT/TTS развязаны (`auraloom_stream/providers.py`), профили
+  Auto/Light/Balanced/Quality/Custom с источниками значений (`profiles.py`),
+  hot-swap с восстановлением предыдущего провайдера (`switching.py`).
+- Zonos: Full Synthesis (проверенный fallback) и Prefix Streaming (реальный
+  префиксный декод на HF-порте, `tools/zonos_prefix/`). GPU-прогон: full
+  first chunk 987/860 мс, prefix 643/547 мс; VRAM reserved 2720 МБ. T7
+  `UNVERIFIED`; Human Listening Gate остаётся `INCONCLUSIVE` (D-36).
+- Полный набор: **1577 OK, 1 skip** (92 с). 12 сценариев аддендума:
+  **12/12** на реальных механизмах (component/runtime/providers/model-cache).
+  Отчёт: `Documentation/REPORTS/STAGE6_ENGINE_INTEGRATION_2026-12-12.md`.
+- Тестовый комплект: `B:\Auraloom-Stage6-Work\delivery\Auraloom-Stage6-Streaming-Integration-20261212-110941.zip`,
+  SHA-256 `f08112d0…b7e2d06`.
+
 ## 2026-12-11 (Streaming Engine: атрибуция памяти 60-мин прогона)
 
 - Ветка `fix/streaming-memory-attribution-2026-12-11` от `be76ef6`
