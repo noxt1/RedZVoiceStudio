@@ -40,9 +40,9 @@ The next UI stage must not start before consolidation is closed.
 
 ## Disk
 
-- B: free after cleanup: ~153 GiB (was ~42 GiB at cleanup start).
-- C: free after cleanup: ~104 GiB (was ~99 GiB). The model store (33.5 GiB) lives on C: inside
-  the project, so it counts as used space there.
+- B: free after cleanup: **153.38 GiB** (was 41.61 GiB at cleanup start).
+- C: free after cleanup: **104.07 GiB** (was 98.74 GiB). The model store (33.54 GiB) lives on C:
+  inside the project, so it counts as used space there.
 - Backup reality: Git commits + the local tag protect against code mistakes, **not** against physical
   disk loss - there is no independent backup (owner policy, see `GIT_WORKFLOW.md` §6).
 

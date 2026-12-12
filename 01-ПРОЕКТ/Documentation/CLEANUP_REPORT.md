@@ -8,8 +8,8 @@ Every row below was executed only after its precondition; sizes are GiB (2^30).
 
 | Disk | Free before cleanup | Free after cleanup | Delta |
 |---|---|---|---|
-| B: | 41.61 | ~153.3 | **+111.7** |
-| C: | 98.74 | ~104.1 | **+5.4** |
+| B: | 41.61 | **153.38** | **+111.77** |
+| C: | 98.74 | **104.07** | **+5.33** |
 
 B: numbers include the 13 removed Git worktrees and all deleted build/research/model copies.
 C: gained from the old app copy in `02-АРХИВ`; the 33.5 GiB model store was moved C:→C: (no net change)
