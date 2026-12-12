@@ -90,3 +90,44 @@ journal starts with the 2026-12-12 publication cycle; it does not rewrite histor
 - **Published to GitHub:** no (no push in this task).
 - **Decisions added:** AD-15, AD-16.
 - **Next actions:** owner visual review; independent review; audio route; T7.
+
+## WL-2026-12-12-03 - UI acceptance preparation after the independent review
+
+- **Date:** 2026-12-12
+- **Goal:** prepare the UI for the owner's acceptance after the independent review
+  (`f8a64e0`): record O4/O5 evidence, move all 17 P2 remarks into `OPEN_ISSUES`,
+  fix readability and slider-persistence defects, extend motion coverage, capture
+  before/after frames and a frame-series recording, launch the real dev app, and
+  keep every check honest.
+- **Changes:**
+  - O4/O5 recorded as `FIXED IN CODE / OWNER VERIFICATION PENDING` (independent
+    probe 16/16 sliders, 0 nav/profile failures, author QML suite 24 OK).
+  - All 17 P2 remarks of the review recorded as `UI-P2-01…17` with priority and
+    closure criteria; none dropped or merged.
+  - Contrast: `textMuted` #737D9C → #7E89AB, `textFaint` #4A5472 → #7781A1; the
+    Model Store line is `textMuted` at 11 px instead of `textFaint` 9 px.
+  - Slider settings writes are coalesced (350 ms debounce + flush on release and
+    shutdown); no fsync per mouse step.
+  - Motion coverage extended beyond Hero: all seven tabs × Full/Balanced/Reduced/Off,
+    pixel-level ambient movement, live indicator; found and fixed the ambient drift
+    not restarting after a Full→Balanced→Full round trip.
+  - Render matrix script gained `--sizes` and `--all-modes`; a frame-series script
+    `tests/qml_motion_frames.py` produces strip PNGs + GIFs.
+- **Files:** `app/qtapp/qml/Auraloom/{Theme,AppSlider}.qml`,
+  `app/qtapp/qml/pages/{ModelsPage,HomePage,LivePage,VoicesPage,SettingsPage}.qml`,
+  `app/qtapp/qml/main.qml`, `app/qtapp/app_state.py`,
+  `tests/{test_qml_interactions,test_ui_motion_settings,test_ui_settings_persistence,ui_contrast_audit,qml_liquid_glass_shots,qml_motion_frames}.py`,
+  `Documentation/{OPEN_ISSUES,PROJECT_STATE,ROADMAP,TEST_RESULTS,DECISION_LOG,WORK_LOG}.md`,
+  `Documentation/UI_REFERENCE_2026-12-12/shots/acceptance-2026-12-12/`.
+- **Verified:** QML suite 30 OK; persistence 3 OK; contrast audit 37/37 PASS;
+  matrix 168/168 frames at 1366x768/1920x1080 × 100/125/150/200 % × Full/Reduced/Off;
+  qmllint 0 errors (819 pre-existing warnings); compileall PASS; full discover
+  1624 OK / 7 skipped; real entry-point launch stayed alive 8 s with an empty log.
+- **Not verified:** owner visual acceptance (O1-O3), owner check of O6, motion
+  *feel*, real screen readability, 200 % layout quality, real audio route (O7),
+  T7 human listening (O8). No real video recording - frame series only (no live
+  GUI capture tool without a build).
+- **Commit SHA:** this commit.
+- **Published to GitHub:** no.
+- **Decisions added:** AD-17, AD-18.
+- **Next actions:** owner acceptance of O1-O5 and O6 check; remaining P2 backlog.

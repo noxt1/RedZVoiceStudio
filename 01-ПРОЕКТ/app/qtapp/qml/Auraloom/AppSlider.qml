@@ -23,6 +23,9 @@ Item {
     property color accent: Theme.accent
 
     signal moved(real value)
+    /// Жест завершён (отпускание/отмена): потребитель может сразу
+    /// зафиксировать настройку на диске, не дожидаясь debounce.
+    signal committed()
 
     implicitWidth: 240
     implicitHeight: 30
@@ -167,8 +170,16 @@ Item {
                     root.dragPos = root.clamp01(mouse.x / track.width)
                     root.emitPosition(root.dragPos)
                 }
-                onReleased: root.dragPos = -1
-                onCanceled: root.dragPos = -1
+                onReleased: {
+                    if (root.dragPos >= 0)
+                        root.committed()
+                    root.dragPos = -1
+                }
+                onCanceled: {
+                    if (root.dragPos >= 0)
+                        root.committed()
+                    root.dragPos = -1
+                }
             }
         }
 

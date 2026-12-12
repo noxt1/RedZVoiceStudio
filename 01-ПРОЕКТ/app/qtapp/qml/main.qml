@@ -340,14 +340,27 @@ Window {
             // Медленный дрейф только в Full Motion: в остальных режимах
             // свечение статично и не тратит кадры.
             y: -300
-            NumberAnimation on y {
-                running: Motion.backgroundOn
+            // Явный start/stop по смене режима: биндинга `running` было мало -
+            // после Full -> Balanced -> Full анимация не перезапускалась
+            // (проверено сравнением кадров), и фон оставался замершим.
+            NumberAnimation {
+                id: ambientDrift
+                target: ambientOrb
+                property: "y"
                 loops: Animation.Infinite
                 from: -300
                 to: -270
                 duration: Motion.ambient(Motion.ambientDrift)
                 easing.type: Easing.InOutSine
             }
+            Connections {
+                target: Motion
+                function onBackgroundOnChanged() {
+                    if (Motion.backgroundOn) ambientDrift.restart()
+                    else ambientDrift.stop()
+                }
+            }
+            Component.onCompleted: if (Motion.backgroundOn) ambientDrift.start()
         }
 
         // O3: мягкий рассеянный свет вместо пучка тонких лучей, который

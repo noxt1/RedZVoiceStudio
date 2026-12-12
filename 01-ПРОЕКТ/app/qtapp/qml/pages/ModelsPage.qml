@@ -619,9 +619,11 @@ Item {
                                               + (modelData.revision
                                                  ? "  ·  ревизия " + String(modelData.revision)
                                                  : "")
-                                        color: Theme.textFaint
+                                        // 9 px textFaint был почти нечитаем: путь
+                                        // store и ревизия - реальная информация.
+                                        color: Theme.textMuted
                                         font.family: Theme.fontFamilyMono
-                                        font.pixelSize: 9
+                                        font.pixelSize: Theme.fontTiny
                                     }
 
                                     Text {

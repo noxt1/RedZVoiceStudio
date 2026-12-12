@@ -77,10 +77,15 @@ QtObject {
     // ------------------------------------------------------------------
     // Текст
     // ------------------------------------------------------------------
+    // Контраст на стекле проверен tools-скриптом tests/ui_contrast_audit.py:
+    // textMuted >= 5.0:1 и textFaint >= 4.5:1 на всех реальных поверхностях
+    // (раньше было 4.29 / 1.86 на control/input fill). Тёмная палитра не даёт
+    // держать два тусклых уровня далеко друг от друга и проходить AA - faint
+    // остаётся самым тусклым, иерархия держится размером и назначением.
     readonly property color textPrimary:   "#E8ECFA"
     readonly property color textSecondary: "#AAB2D0"
-    readonly property color textMuted:     "#737D9C"
-    readonly property color textFaint:     "#4A5472"
+    readonly property color textMuted:     "#7E89AB"
+    readonly property color textFaint:     "#7781A1"
     readonly property color textOnAccent:  "#05081A"
     readonly property color textInverse:   "#060A18"
 

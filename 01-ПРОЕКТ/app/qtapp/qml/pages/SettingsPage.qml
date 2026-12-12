@@ -444,6 +444,7 @@ Item {
                                     value: appState.motionSpeed
                                     suffix: "%"
                                     onMoved: (v) => appState.setMotionSpeed(Math.round(v))
+                                    onCommitted: appState.flushSettings()
                                 }
                             }
 
@@ -475,6 +476,7 @@ Item {
                                     value: appState.uiSoundVolume
                                     suffix: "%"
                                     onMoved: (v) => appState.setUiSoundVolume(Math.round(v))
+                                    onCommitted: appState.flushSettings()
                                 }
                                 AppButton {
                                     width: 84

@@ -710,6 +710,7 @@ Item {
                             value: appState.incomingVolume
                             decimals: 0; suffix: "%"
                             onMoved: (v) => appState.setIncomingVolume(Math.round(v))
+                            onCommitted: appState.flushSettings()
                         }
 
                         StatusPill {

@@ -369,6 +369,7 @@ Item {
                             value: appState.voiceVolume
                             suffix: "%"
                             onMoved: (v) => appState.setVoiceVolume(Math.round(v))
+                            onCommitted: appState.flushSettings()
                         }
 
                         AppSlider {

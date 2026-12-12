@@ -358,6 +358,19 @@ class SliderInteractionCase(unittest.TestCase):
                                    delta=3,
                                    msg=f"повторный жест {fraction} не сработал")
 
+    def test_release_commits_settings_once(self):
+        # Запись настроек отложена: жест не пишет на диск, а отпускание
+        # фиксирует значение одним committed().
+        calls = []
+        self.slider.committed.connect(lambda: calls.append(1))
+        self.h.press(self.area, 0.3)
+        self.h.drag_to(self.area, 0.7)
+        self.assertEqual(calls, [], "во время жеста коммит не нужен")
+        self.h.release(self.area, 0.7)
+        self.h.wait(20)
+        self.assertEqual(len(calls), 1,
+                         "отпускание должно зафиксировать настройку один раз")
+
     def test_disabled_slider_ignores_input(self):
         self.state.setIncomingVolume(50)
         self.h.wait(20)
@@ -638,6 +651,210 @@ class MotionCompositionCase(unittest.TestCase):
                                  f"{mode}: остались работающие анимации ({len(running)})")
         self.h.state.setMotionEnabled(True)
         self.h.state.setMotionMode("full")
+
+
+TABS = ["home", "live", "voices", "models", "settings", "history", "phrases"]
+
+
+def _collect_animations(root, window):
+    """Все QML-анимации окна, включая делегаты Repeater и Loader-страницы.
+
+    QObject-иерархия не совпадает с визуальной (Loader parenting), поэтому
+    обходим оба дерева. Объекты могут быть удалены между вызовами -
+    isValid/guard обязательны, иначе процесс падает.
+    """
+    from shiboken6 import isValid
+    from PySide6.QtCore import QObject
+
+    found = {}
+
+    def absorb(obj):
+        try:
+            if "Animation" in obj.metaObject().className():
+                found[repr(obj)] = obj
+        except RuntimeError:
+            pass
+
+    items = []
+    stack = [root]
+    while stack:
+        item = stack.pop()
+        if not isValid(item):
+            continue
+        items.append(item)
+        try:
+            stack.extend(c for c in item.childItems() if isValid(c))
+        except RuntimeError:
+            pass
+    for item in items + [window]:
+        if not isValid(item):
+            continue
+        try:
+            children = item.findChildren(QObject)
+        except RuntimeError:
+            continue
+        for child in children:
+            if isValid(child):
+                absorb(child)
+    return list(found.values())
+
+
+def _animation_prop(animation, name):
+    try:
+        return animation.property(name)
+    except RuntimeError:
+        return None
+
+
+class MotionCoverageCase(unittest.TestCase):
+    """Движение за пределами Hero: семь вкладок × Full/Balanced/Reduced/Off.
+
+    Проверяем то, что видно без человека:
+      • Off действительно гасит движение везде: ни у одной анимации на
+        вкладке нет ненулевой длительности;
+      • Balanced/Reduced останавливают фоновые (бесконечные) анимации;
+      • Full оставляет фоновую анимацию на каждой вкладке;
+      • живой индикатор реагирует на реальное состояние (LOADING), а не
+        крутится всегда.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from PySide6.QtGui import QGuiApplication  # noqa: F401
+        except Exception as exc:  # noqa: BLE001
+            raise unittest.SkipTest(f"нет PySide6: {exc}")
+        cls.qapp = _require_gui_app()
+
+    def setUp(self):
+        self.h = _shared_harness()
+        self.h.state.setMotionEnabled(True)
+        self.h.state.setMotionMode("full")
+        self.h.state.syncEngineState("STOPPED")
+
+    def tearDown(self):
+        self.h.state.setMotionEnabled(True)
+        self.h.state.setMotionMode("full")
+        self.h.state.syncEngineState("STOPPED")
+
+    def animations(self):
+        return _collect_animations(self.h.window.contentItem(), self.h.window)
+
+    def test_off_has_no_motion_on_any_tab(self):
+        self.h.state.setMotionEnabled(False)
+        for tab in TABS:
+            self.h.go(tab)
+            self.h.wait(650)
+            animations = self.animations()
+            self.assertTrue(animations, f"{tab}: анимации не найдены - тест пуст")
+            moving = [(a.metaObject().className(),
+                       _animation_prop(a, "duration"))
+                      for a in animations
+                      if (_animation_prop(a, "duration") or 0) > 0]
+            self.assertEqual(moving, [],
+                             f"{tab}: Off, но длительности не нулевые: "
+                             f"{moving[:10]}")
+
+    def test_reduced_modes_stop_background_on_any_tab(self):
+        for mode in ("balanced", "reduced"):
+            self.h.state.setMotionEnabled(True)
+            self.h.state.setMotionMode(mode)
+            for tab in TABS:
+                self.h.go(tab)
+                self.h.wait(650)
+                loops = [(a.metaObject().className(), _animation_prop(a, "loops"))
+                         for a in self.animations()
+                         if _animation_prop(a, "running")
+                         and _animation_prop(a, "loops") == -1]
+                self.assertEqual(loops, [],
+                                 f"{tab}/{mode}: фоновые анимации не остановлены: "
+                                 f"{loops}")
+
+    def _looping_running(self):
+        return [a for a in self.animations()
+                if _animation_prop(a, "running")
+                and _animation_prop(a, "loops") == -1]
+
+    def test_full_keeps_background_on_every_tab(self):
+        for tab in TABS:
+            self.h.go(tab)
+            self.h.wait(650)
+            # Первый кадр после перехода может попасть в паузу между
+            # циклами: ждём до 2 с, пока фоновая анимация реально идёт.
+            loops = []
+            for _ in range(20):
+                loops = self._looping_running()
+                if loops:
+                    break
+                self.h.wait(100)
+            self.assertTrue(loops, f"{tab}: Full, но фоновая анимация не идёт")
+
+    def _ambient_region(self):
+        image = self.h.window.grabWindow()
+        x = max(0, image.width() - 320)
+        return image.copy(x, 0, min(300, image.width() - x),
+                          min(260, image.height()))
+
+    @staticmethod
+    def _region_diff(a, b):
+        changed = 0
+        for y in range(0, a.height(), 4):
+            for x in range(0, a.width(), 4):
+                if a.pixel(x, y) != b.pixel(x, y):
+                    changed += 1
+        return changed
+
+    def test_ambient_really_moves_and_stops(self):
+        # Не только «объект анимации running», а реальные пиксели: после
+        # Full -> Balanced -> Full фон обязан снова двигаться.
+        self.h.go("home")
+        self.h.wait(700)
+        for mode, enabled, moving in (("full", True, True),
+                                      ("balanced", True, False),
+                                      ("reduced", True, False),
+                                      ("off", False, False)):
+            self.h.state.setMotionEnabled(enabled)
+            if mode != "off":
+                self.h.state.setMotionMode(mode)
+            self.h.wait(700)
+            first = self._ambient_region()
+            self.h.wait(700)
+            second = self._ambient_region()
+            changed = self._region_diff(first, second)
+            if moving:
+                self.assertGreater(
+                    changed, 0,
+                    f"{mode}: фоновая анимация не двигает пиксели")
+            else:
+                self.assertEqual(
+                    changed, 0, f"{mode}: фон продолжает двигаться")
+        # возврат в Full после раунда режимов (регрессия restart)
+        self.h.state.setMotionEnabled(True)
+        self.h.state.setMotionMode("full")
+        self.h.wait(700)
+        first = self._ambient_region()
+        self.h.wait(700)
+        second = self._ambient_region()
+        self.assertGreater(self._region_diff(first, second), 0,
+                           "Full после смены режимов не возобновил движение")
+
+    def test_live_indicator_reacts_to_real_state(self):
+        self.h.go("home")
+        self.h.wait(500)
+        stopped = len([a for a in self.animations()
+                       if _animation_prop(a, "running")])
+        self.h.state.syncEngineState("LOADING")
+        self.h.wait(400)
+        loading = len([a for a in self.animations()
+                       if _animation_prop(a, "running")])
+        self.assertGreater(loading, stopped,
+                           "LOADING должен добавлять живую индикацию")
+        self.h.state.syncEngineState("STOPPED")
+        self.h.wait(400)
+        settled = len([a for a in self.animations()
+                       if _animation_prop(a, "running")])
+        self.assertLessEqual(settled, stopped,
+                             "после STOPPED индикатор должен успокоиться")
 
 
 class ProfileStateCase(unittest.TestCase):

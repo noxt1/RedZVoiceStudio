@@ -204,6 +204,16 @@ class AppState(QObject):
         self._vram_timer.start()
         QTimer.singleShot(400, self._refresh_vram)
 
+        # Отложенная запись настроек для слайдеров: fsync на каждый шаг
+        # перетаскивания стоит ~1.1 мс и пишет файл 150 раз за жест.
+        # Значение фиксируется на отпускании (flushSettings) или после
+        # 350 мс покоя; shutdown() сбрасывает недописанное.
+        self._pending_save = False
+        self._save_timer = QTimer(self)
+        self._save_timer.setSingleShot(True)
+        self._save_timer.setInterval(350)
+        self._save_timer.timeout.connect(self._flush_pending_save)
+
         # --- пользовательские настройки (workspace/ui_settings.json) ---
         cfg = self._load_settings()
         # Миграция: раньше всё было выключено по умолчанию, и старый
@@ -905,7 +915,7 @@ class AppState(QObject):
         if value == self._motion_speed:
             return
         self._motion_speed = value
-        self._save_settings()
+        self._schedule_settings_save()
         self.motionSettingsChanged.emit()
 
     @Property(bool, notify=motionSettingsChanged)
@@ -944,7 +954,7 @@ class AppState(QObject):
         if value == self._ui_sound_volume:
             return
         self._ui_sound_volume = value
-        self._save_settings()
+        self._schedule_settings_save()
         self.soundSettingsChanged.emit()
 
     @Property(bool, notify=soundSettingsChanged)
@@ -1260,7 +1270,9 @@ class AppState(QObject):
         # Повторное нажатие на то же значение не должно перестраивать UI.
         if not changed:
             return
-        self._save_settings()
+        # Слайдер шлёт значение на каждый шаг перетаскивания: пишем на диск
+        # отложенно (отпускание/350 мс покоя), а не fsync на каждое движение.
+        self._schedule_settings_save()
         self.settingsChanged.emit()
 
     @Slot(bool)
@@ -1370,7 +1382,7 @@ class AppState(QObject):
                 pass
         if not changed:
             return
-        self._save_settings()
+        self._schedule_settings_save()
         self.settingsChanged.emit()
 
     @Slot(bool)
@@ -2331,7 +2343,35 @@ class AppState(QObject):
                 pass
             return {}
 
+    def _schedule_settings_save(self) -> None:
+        """Отложенная запись: жест слайдера не должен делать fsync на шаг.
+
+        Окончательное значение фиксируется на отпускании (QML зовёт
+        flushSettings), после 350 мс покоя или при shutdown. Любая другая
+        настройка, сохраняемая сразу, тоже сбрасывает ожидающее значение,
+        потому что пишет полный снимок состояния.
+        """
+        self._pending_save = True
+        self._save_timer.start()
+
+    def _flush_pending_save(self) -> None:
+        if not self._pending_save:
+            return
+        self._pending_save = False
+        self._save_timer.stop()
+        self._save_settings()
+
+    @Slot()
+    def flushSettings(self) -> None:
+        """Записать отложенные настройки слайдера немедленно."""
+        self._flush_pending_save()
+
     def _save_settings(self) -> None:
+        # Прямая запись уже содержит актуальные значения слайдеров:
+        # отложенная копия больше не нужна.
+        self._pending_save = False
+        if getattr(self, "_save_timer", None) is not None:
+            self._save_timer.stop()
         try:
             self._atomic_write_json(self._settings_file(), {
                     "hints": self._hints_on,
@@ -2610,6 +2650,11 @@ class AppState(QObject):
     # ==================================================================
     def shutdown(self) -> None:
         """Аккуратно остановить всё при закрытии окна."""
+        # Недописанное значение слайдера не теряется при выходе.
+        try:
+            self._flush_pending_save()
+        except Exception:
+            pass
         self._poll_timer.stop()
         self._ptt_timer.stop()
         self._status_timer.stop()

@@ -319,3 +319,30 @@ offscreen для QML; реальное аудио и железо не учас�
 
 Ограничения: визуальная приёмка владельца не заменяется этими числами (O1-O3); независимый
 ревью O9 не выполнен; реальный аудио-тракт O7 и T7 O8 не проверялись.
+
+## 13. UI acceptance preparation 2026-12-12
+
+После независимого ревью `f8a64e0`. Все прогоны на этой машине; QML - offscreen; реальное
+аудио/железо не участвовали; пользовательский workspace изолирован во временном каталоге.
+
+| ID | Что | Результат | Источник | Статус |
+|---|---|---|---|---|
+| U10 | QML interaction suite (`tests/test_qml_interactions.py`) | **30 OK**, 38,6 с (24 прежних + MotionCoverageCase 5 + release-commit 1) | `python -m unittest tests.test_qml_interactions -q` | `MEASURED` |
+| U11 | Запись настроек слайдера, A/B (`tests/test_ui_settings_persistence.py`) | старый путь: **151 запись** за жест 0→150; новый: **0 во время жеста + 1 на отпускании**; значение переживает перезапуск; повтор того же значения не пишет | прогон 2026-12-12 | `MEASURED` |
+| U12 | Контраст текста (`tests/ui_contrast_audit.py`, 37 пар) | **PASS**: `textMuted` min **5.05** (control) / 5.10 (input) / 5.29 (page glow) - было 4.29/4.32/4.50; `textFaint` min **4.54** - было 1.86-2.72; `textPrimary` 14.86-17.26; `textSecondary` 8.33-9.68 | `Theme.qml` | `DERIVED` |
+| U13 | Offscreen render matrix 1366x768 + 1920x1080 × 100/125/150/200 % × Full/Reduced/Off × 7 вкладок | **168/168 кадров PASS** (`--all-scales --all-modes --sizes ...`) | temp-каталог, 2026-12-12 | `MEASURED` |
+| U14 | Полный `unittest discover` в dev-интерпретаторе | **1623 теста, OK, 7 skip**, 88,7 с (QML-классы в общем процессе пропускаются - см. U1) | 2026-12-12 | `MEASURED` |
+| U15 | `qmllint` по всему QML-дереву | 54 файла, **0 errors**, **819 warnings** (unqualified, block-scope-var-declaration, id-shadows-member - все прежние категории) | 2026-12-12 | `MEASURED` |
+| U16 | `compileall app tools tests` | PASS (exit 0) | 2026-12-12 | `MEASURED` |
+| U17 | Реальный запуск `app/qtapp/main.py` из dev-окружения (без сборки), изолированный workspace, offscreen | процесс жив 8 с (event loop), лог пуст, QML-ошибок нет; остановлен по таймауту | 2026-12-12 | `MEASURED` (запуск; поведение - в U10) |
+| U18 | Запись движения: серия кадров вместо видео (`tests/qml_motion_frames.py`) | 3 сценария × (раскадровка PNG + GIF): переход раздела, перетаскивание слайдера, смена режимов | `Documentation/UI_REFERENCE_2026-12-12/shots/acceptance-2026-12-12/recording/` | `MEASURED` (серия кадров; видео не записывалось) |
+| U19 | Before/after кадры всех 7 вкладок 1600x900 Full | before из `shots/liquid-glass/scale-100`, after - новый прогон; попарные `compare_<tab>.png` | `Documentation/UI_REFERENCE_2026-12-12/shots/acceptance-2026-12-12/` | `MEASURED` (offscreen) |
+| U20 | Регрессия перезапуска фонового дрейфа после Full→Balanced→Full | до фикса: разница кадров **0** (фон замер); после: **97** (как на старте) | `main.qml` (explicit restart), сравнение пикселей | `MEASURED` |
+
+Ограничения: «нравится/не нравится» и читаемость на реальном экране проверяет владелец; motion
+*feel* и раскладка при 200 % остаются человеческими; реальные микрофон/кабель/игра не участвовали.
+
+### 13.1 Финальные числа прогона
+
+Финальный полный прогон (после всех правок): `WORK_LOG.md` WL-2026-12-12-03 и коммит этой
+подготовки; QML suite - 30 OK, full discover - 1623 OK/7 skip, матрица - 168/168.

@@ -8,6 +8,8 @@
 
 Запуск:
     python tests/qml_liquid_glass_shots.py --all-scales
+    python tests/qml_liquid_glass_shots.py --all-scales --all-modes \
+        --sizes 1366x768,1920x1080      # полная матрица приёмки
 Результат: Documentation/UI_REFERENCE_2026-12-12/shots/liquid-glass/
            scale-<n>/<ширина>x<высота>_<режим>_<вкладка>.png
 Код 1 — если хоть одна страница не открылась.
@@ -45,6 +47,8 @@ SIZES = [(1366, 768), (1600, 900), (1920, 1080)]
 TABS = ["home", "live", "voices", "models", "settings", "history", "phrases"]
 MODES = ["full", "reduced", "off"]
 SCALES = [100, 125, 150, 200]
+# --all-modes: снимать Reduced/Off и при масштабе != 100 % (полная матрица).
+ALL_MODES = False
 
 # Изоляция: свои настройки во временной папке, а не рабочие.
 _TMP = tempfile.mkdtemp(prefix="auraloom-qml-glass-")
@@ -193,9 +197,9 @@ def run_scale(scale: int) -> int:
     steps.append((1800, lambda: None))
     for size in SIZES:
         for mode in MODES:
-            # Reduced/Off при не-100 % масштабе не снимаем: движение уже
-            # выключено, а матрица размеров покрыта режимом full.
-            if scale != 100 and mode != "full":
+            # Reduced/Off при не-100 % масштабе снимаем только по флагу:
+            # по умолчанию матрица размеров покрыта режимом full.
+            if scale != 100 and mode != "full" and not ALL_MODES:
                 continue
             steps.append((350, lambda s=size, m=mode: apply(s, m)))
             for tab in TABS:
@@ -207,14 +211,22 @@ def run_scale(scale: int) -> int:
 
 
 def main() -> int:
-    global OUT_OVERRIDE
+    global OUT_OVERRIDE, ALL_MODES
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--scale", type=int, choices=SCALES)
     parser.add_argument("--all-scales", action="store_true")
+    parser.add_argument("--sizes", default="",
+                        help="список WxH через запятую (по умолчанию все три)")
+    parser.add_argument("--all-modes", action="store_true",
+                        help="снимать Full/Reduced/Off при каждом масштабе")
     parser.add_argument("--out", default="",
                         help="каталог для кадров (по умолчанию tracked shots)")
     args = parser.parse_args()
     OUT_OVERRIDE = args.out
+    ALL_MODES = args.all_modes
+    if args.sizes:
+        SIZES[:] = [tuple(int(v) for v in part.lower().split("x"))
+                    for part in args.sizes.split(",") if part.strip()]
 
     if args.all_scales:
         code = 0
@@ -224,6 +236,10 @@ def main() -> int:
                    "--scale", str(scale)]
             if args.out:
                 cmd += ["--out", args.out]
+            if args.sizes:
+                cmd += ["--sizes", args.sizes]
+            if args.all_modes:
+                cmd += ["--all-modes"]
             code |= subprocess.call(cmd)
         return code
     if args.scale is None:

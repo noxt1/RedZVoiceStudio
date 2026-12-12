@@ -106,6 +106,8 @@ class MotionSettingsCase(unittest.TestCase):
         self.state.setUiSounds(False)
         self.state.setUiSoundVolume(35)
         self.state.setUiSoundsMuted(True)
+        # Запись слайдеров отложена: фиксируем до чтения файла.
+        self.state.flushSettings()
         saved = self._settings()
         self.assertEqual(saved["motion_mode"], "balanced")
         self.assertEqual(saved["motion_speed"], 140)
