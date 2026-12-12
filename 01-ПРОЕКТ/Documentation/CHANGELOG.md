@@ -11,6 +11,41 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-12 (Stage 6.1: ONEDIR remediation — P0-1, P0-2, P1-3)
+
+- Ветка `fix/stage6-1-onedir-remediation-2026-12-12` от приёмочного HEAD
+  `4a15734`; `main` не тронут, merge/push не было. Параллельная ветка
+  UI-Motion (`B:\Auraloom-UI-Motion`, `ui/liquid-glass-motion-2026-12-12`)
+  не перезаписывалась: её незакоммиченные файлы только перечислены.
+- **P0-1** (Qwen -> Zonos): корень - пустая строка stdout движка (баннер
+  flash-attn при загрузке Qwen) совпадала с маркером EOF в
+  `LiveTranslator._read_loop`; GUI выбрасывал процесс, уходил в ERROR и
+  оставлял TTS в SELECTED, хотя движок продолжал heartbeat-ы. EOF теперь
+  `None`, потоки чтения захватывают свой процесс; добалены повтор выбора
+  (D-4), отделение ошибки TTS от состояния движка, правдивый
+  `ttsStatusText` (D-3), ограниченный автоперезапуск, сериализация
+  `switch_tts` и восстановление прежнего провайдера при сбое цели.
+- **P0-2**: GUI обновлял компонент во временном реестре `%TEMP%`. Теперь -
+  канонический `%LOCALAPPDATA%\Auraloom\components` (тот же, что читает
+  `stream_component_loader`), успех показывается только после проверки
+  записанного реестра, добавлен настоящий rollback и сводка состояния.
+- **P1-3**: реальные `profiles`/`set_profile` (каталог
+  `auraloom_stream.profiles` + `probe_machine`), GUI-селектор
+  Auto/Light/Balanced/Quality/Custom с Active только по факту применения;
+  ASR Selected/Active и активное MT-направление в интерфейсе.
+- Проверено на собранном ONEDIR: полный набор **1596 OK, 1 skip**; GUI -
+  Zonos<->Qwen шесть переключений подряд, Full/Prefix, профили, kill-
+  восстановление; реестр компонента 1.0.0 ACTIVE после перезапуска,
+  ручной откат до 0.9.0, повторное обновление, автоматический откат
+  плохого кандидата; файлы приложения не изменились (3201 файл).
+- Артефакт: `B:\Auraloom-Stage6.1-ONEDIR-Remediation-2026-12-12\`
+  (ONEDIR 24 898 файлов, aggregate SHA-256
+  `5bd23064f55c936d5a3ff5d7de196a79e609a612f4eb5823229d83fe67d30ea0`).
+  Предыдущий ONEDIR сохранён. Отчёт:
+  `Documentation/REPORTS/STAGE6_1_ACCEPTANCE_REMEDIATION_REPORT.md`.
+- Вердикт: **READY WITH CONDITIONS** (нет второго ASR для проверки
+  переключения, MOSS, физический аудиотракт и T7 - `UNVERIFIED`).
+
 ## 2026-12-12 (Stage 6: ONEDIR-приёмка — полная сборка и установленный GUI)
 
 - Ветка `verify/stage6-onedir-acceptance-2026-12-12` от проверенного HEAD
