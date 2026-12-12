@@ -92,6 +92,28 @@ except ImportError as _sched_exc:  # NA-01: no silent inline fallback
         "(D-31); проверьте упаковочный allowlist APP_TOOL_FILES"
     ) from _sched_exc
 
+# Stage 6: the Streaming Engine is a Component Lifecycle module. Resolve the
+# artifact the Component Lifecycle activated before importing it; the old
+# engine remains the fallback when the module or the flag is absent.
+_STREAM_COMPONENT: dict = {}
+streaming_host = None
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import stream_component_loader
+    _STREAM_COMPONENT = stream_component_loader.activate_stream_component()
+except Exception as _stream_exc:  # noqa: BLE001
+    _STREAM_COMPONENT = {"error": f"{type(_stream_exc).__name__}: {_stream_exc}"}
+try:
+    import streaming_host
+except Exception as _stream_exc:  # noqa: BLE001
+    streaming_host = None
+    _STREAM_COMPONENT["error"] = f"{type(_stream_exc).__name__}: {_stream_exc}"
+
+
+def _streaming_requested() -> bool:
+    value = str(os.environ.get("AURALOOM_STREAMING_ENGINE", "")).strip().lower()
+    return value in ("1", "true", "yes", "on")
+
 
 def _diag_run_id() -> str:
     """Идентификатор запуска движка: общий для всех его событий."""
@@ -1437,6 +1459,24 @@ class Engine:
         self._diag_local = threading.local()
         self._diag_chain_attempts: dict[str, list[dict]] = {}
         self._diag_env: dict = {}
+        # ---------- Stage 6: integrated Streaming Engine ----------
+        # Opt-in. If it cannot start, `self.streaming` stays None and every
+        # call site keeps the old engine (fallback is mandatory).
+        self.tts_stream_mode = str(
+            os.environ.get("AURALOOM_TTS_STREAM_MODE", "full")).strip().lower()
+        self.streaming = None
+        self._streaming_error = str(_STREAM_COMPONENT.get("error") or "")
+        if _streaming_requested() and streaming_host is not None:
+            try:
+                host = streaming_host.StreamingHost(self, emit, log)
+                if host.start():
+                    self.streaming = host
+                else:
+                    self._streaming_error = host.error
+            except Exception as exc:  # noqa: BLE001 - never break startup
+                self._streaming_error = f"{type(exc).__name__}: {exc}"
+                log(f"[stream] host init failed, old engine stays: "
+                    f"{self._streaming_error}")
 
     # ---------- диагностика ----------
     def _diag_ensure(self) -> None:
@@ -3051,14 +3091,52 @@ class Engine:
     def _load_tts(self, reference: str) -> None:
         """Загрузить выбранный TTS-движок через общий слой."""
         self._load_tts_backend(self.tts_engine, reference)
+        self._apply_tts_mode(self.tts_stream_mode)
+
+    def _apply_tts_mode(self, mode: str | None) -> str:
+        """Применить режим генерации, только если backend его реализует.
+
+        Возвращает фактический режим. Неизвестный/неподдержанный режим не
+        подменяется имитацией: остаётся прежний, причина пишется в tts_error.
+        """
+        if mode is None:
+            return self.tts_stream_mode
+        backend = self.tts_backend
+        available = (tuple(backend.stream_modes())
+                     if backend is not None
+                     and hasattr(backend, "stream_modes") else ("full",))
+        wanted = str(mode).strip().lower()
+        if wanted not in available:
+            message = (f"режим {wanted!r} не реализован для "
+                       f"{self.tts_engine}: доступно {', '.join(available)}")
+            log(f"[engine] {message}")
+            self.tts_error = message
+            return self.tts_stream_mode
+        try:
+            if backend is not None and hasattr(backend, "set_stream_mode"):
+                backend.set_stream_mode(wanted)
+        except Exception as exc:  # noqa: BLE001 - keep the working mode
+            message = f"режим {wanted!r} не включён: {type(exc).__name__}: {exc}"
+            log(f"[engine] {message}")
+            self.tts_error = message
+            return self.tts_stream_mode
+        self.tts_stream_mode = wanted
+        log(f"[engine] TTS режим: {wanted} (реализовано: {', '.join(available)})")
+        return wanted
 
     def _emit_tts_state(self, state: str, error: str = "") -> None:
         self.tts_state = state
         self.tts_error = error
         spec = tts_backends.engine_spec(self.tts_engine) \
             if tts_backends is not None else {"title": self.tts_engine}
+        backend = self.tts_backend
+        modes = (list(backend.stream_modes())
+                 if backend is not None and hasattr(backend, "stream_modes")
+                 else ["full"])
         emit({"event": "tts_state", "engine": self.tts_engine,
-              "title": spec["title"], "state": state, "error": error})
+              "title": spec["title"], "state": state, "error": error,
+              "mode": getattr(self, "tts_stream_mode", "full"),
+              "modes": modes})
 
     def _load_tts_backend(self, engine_id: str, reference: str,
                           seq: int | None = None) -> None:
@@ -3186,8 +3264,12 @@ class Engine:
             self.gpt_latent = None
             self.spk_emb = None
 
-    def switch_tts(self, engine_id: str) -> bool:
-        """Переключить TTS в один шаг: проверить, выгрузить, загрузить."""
+    def switch_tts(self, engine_id: str, mode: str | None = None) -> bool:
+        """Переключить TTS в один шаг: проверить, выгрузить, загрузить.
+
+        ``mode``: full | prefix. Prefix принимается только если backend
+        действительно его реализует; иначе режим не подменяется имитацией.
+        """
         engine_id = (engine_id or getattr(
             policy, "DEFAULT_ENGINE", "zonos3-mini")).strip()
         if tts_backends is None or engine_id not in tts_backends.ENGINE_IDS:
@@ -3222,6 +3304,7 @@ class Engine:
             return False
         if (engine_id == self.tts_engine and self.tts_backend is not None
                 and self.tts_backend.loaded):
+            self._apply_tts_mode(mode)
             self._emit_tts_state("READY")
             return True
         if not self.loaded:
@@ -3248,6 +3331,8 @@ class Engine:
         try:
             with self.lock:
                 self._load_tts_backend(engine_id, self.reference, seq=seq)
+            if seq == self._tts_seq:
+                self._apply_tts_mode(mode)
             return seq == self._tts_seq
         except Exception as exc:  # noqa: BLE001
             message = f"{type(exc).__name__}: {exc}"
@@ -4940,6 +5025,10 @@ class Engine:
         if not text.strip():
             emit({"event": "incoming_done", "seq": seq, "ms": 0})
             return True
+        host = getattr(self, "streaming", None)
+        if host is not None and host.submit_incoming(
+                text, seq, voice_profile, lang, op_id):
+            return True
         # Синтез в отдельном потоке (не блокирует IPC), но СТРОГО по
         # очереди: голос один. Раньше на каждую фразу стартовал свой
         # поток, фраза N+1 запускалась, пока N ещё звучала, и GUI
@@ -5146,6 +5235,9 @@ def main() -> None:
 
     cleanup_stale_download_temps()
     engine = Engine()
+    # Fallback is mandatory: an Engine double or an older engine may not have
+    # the integrated streaming host at all.
+    streaming = getattr(engine, "streaming", None)
     reference = ""
     for arg in sys.argv[1:]:
         if arg.startswith("--reference="):
@@ -5230,13 +5322,23 @@ def main() -> None:
         payload = job.payload
         if job.command == "translate":
             pcm = base64.b64decode(payload.get("pcm", ""))
+            seq = payload.get("seq", 0)
+            op_id = str(payload.get("op_id") or "") or None
+            if streaming is not None and streaming.submit_outgoing(
+                    pcm, int(payload.get("sr", SR_ASR)), seq, op_id):
+                return
             engine.process_outgoing(
                 pcm, int(payload.get("sr", SR_ASR)),
-                float(payload.get("floor", 0.0)), payload.get("seq", 0),
-                op_id=str(payload.get("op_id") or "") or None,
+                float(payload.get("floor", 0.0)), seq,
+                op_id=op_id,
                 capture=payload.get("capture") or {})
         elif job.command == "speak":
-            engine.speak(payload.get("text", ""), payload.get("seq", 0),
+            text = payload.get("text", "")
+            seq = payload.get("seq", 0)
+            if streaming is not None and streaming.submit_speak(
+                    text, seq, payload.get("lang")):
+                return
+            engine.speak(text, seq,
                          lang=payload.get("lang"))
 
     scheduler = None
@@ -5311,17 +5413,38 @@ def main() -> None:
                 if msg.get("incoming"):
                     # Только входящая озвучка: исходящие задания не трогаем.
                     ids = engine.cancel_incoming(all_pending=True)
+                    if streaming is not None:
+                        streaming.cancel_incoming(
+                            all_pending=True, reason="stopped")
                 else:
                     ids = scheduler.cancel(
                         job_id=msg.get("job_id"), seq=msg.get("seq"),
                         op_id=msg.get("op_id"), all_jobs=bool(msg.get("all")),
                         reason=str(msg.get("reason") or "cancel"))
+                    if streaming is not None:
+                        try:
+                            streaming.cancel_outgoing(
+                                seq=(None if msg.get("seq") is None
+                                     else int(msg["seq"])),
+                                op_id=msg.get("op_id"),
+                                all_pending=bool(msg.get("all")),
+                                reason=str(msg.get("reason") or "cancel"))
+                        except Exception as exc:  # noqa: BLE001
+                            log(f"[stream] cancel outgoing: {exc}")
                     try:
                         if msg.get("seq") is not None:
                             # Точная отмена по seq: только эта входящая фраза.
                             engine.cancel_incoming(seqs=[int(msg["seq"])])
+                            if streaming is not None:
+                                streaming.cancel_incoming(
+                                    seq=int(msg["seq"]),
+                                    reason=str(msg.get("reason") or "cancel"))
                         elif msg.get("all"):
                             engine.cancel_incoming(all_pending=True)
+                            if streaming is not None:
+                                streaming.cancel_incoming(
+                                    all_pending=True,
+                                    reason=str(msg.get("reason") or "cancel"))
                     except Exception as exc:  # noqa: BLE001
                         # Отмена исходящих уже выполнена; сбой отмены
                         # входящих не должен съедать cancel_receipt, но и
@@ -5333,6 +5456,11 @@ def main() -> None:
                 continue
             if cmd == "stop":
                 ids = scheduler.stop_all("stop")
+                if streaming is not None:
+                    streaming.cancel_outgoing(all_pending=True,
+                                                     reason="stopped")
+                    streaming.cancel_incoming(all_pending=True,
+                                                     reason="stopped")
                 # Все ожидающие и текущая входящая фраза: реальный источник
                 # identity - _incoming_jobs/_incoming_active_seq (NA-03).
                 try:
@@ -5349,9 +5477,15 @@ def main() -> None:
                       "targets": ids, "ts": time.time()})
                 break
             if cmd in ("health", "status"):
+                streaming_state = (
+                    streaming.snapshot() if streaming is not None
+                    else {"enabled": False,
+                          "error": getattr(engine, "_streaming_error", "")})
                 emit({"event": str(cmd), "id": _cmd_id, "ts": time.time(),
                       "scheduler": (scheduler.status()
                                     if scheduler is not None else None),
+                      "streaming": streaming_state,
+                      "stream_component": dict(_STREAM_COMPONENT),
                       "ack": {"accepted": ack_inbox.accepted,
                               "rejected": ack_inbox.rejected,
                               "duplicates": ack_inbox.duplicates,
@@ -5504,17 +5638,24 @@ def main() -> None:
             elif cmd == "set_tts":
                 # Переключение TTS в один клик: тяжёлое — в отдельном
                 # потоке, чтобы IPC не блокировался на 10–20 с.
-                threading.Thread(target=engine.switch_tts,
-                                 args=(msg.get(
-                                     "id",
-                                     getattr(policy, "DEFAULT_ENGINE",
-                                             "zonos3-mini")),),
-                                 daemon=True).start()
+                # mode: full | prefix (prefix only if the backend really has it).
+                threading.Thread(
+                    target=engine.switch_tts,
+                    args=(msg.get("id",
+                                  getattr(policy, "DEFAULT_ENGINE",
+                                          "zonos3-mini")),),
+                    kwargs={"mode": msg.get("mode")},
+                    daemon=True).start()
             elif cmd == "tts_status":
                 emit({"event": "tts_state", "engine": engine.tts_engine,
                       "title": tts_backends.engine_spec(
                           engine.tts_engine)["title"],
                       "state": engine.tts_state,
+                      "mode": getattr(engine, "tts_stream_mode", "full"),
+                      "modes": (list(engine.tts_backend.stream_modes())
+                                if engine.tts_backend is not None
+                                and hasattr(engine.tts_backend, "stream_modes")
+                                else ["full"]),
                       "error": engine.tts_error})
             elif cmd == "mode":
                 # режим Fast / Balanced / Quality / Manual
@@ -5582,6 +5723,11 @@ def main() -> None:
                       "run_id": _diag_run_id()})
     if scheduler is not None:
         scheduler.shutdown(2.0)
+    if getattr(engine, "streaming", None) is not None:
+        try:
+            streaming.stop()
+        except Exception as exc:  # noqa: BLE001 - shutdown must complete
+            log(f"[stream] stop failed: {type(exc).__name__}: {exc}")
     _heartbeat_stop.set()
     log("[engine] завершение")
 

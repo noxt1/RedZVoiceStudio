@@ -668,12 +668,31 @@ class TtsBackend:
         self.last_audio_seconds = 0.0
         # Причина провала прогрева/тестового синтеза (пусто — всё хорошо).
         self.warmup_error = ""
+        # Режим генерации, который backend РЕАЛЬНО реализует.
+        self.stream_mode = "full"
         self._loaded = False
 
     # -- состояние ---------------------------------------------------------
     @property
     def loaded(self) -> bool:
         return bool(self._loaded and self.model is not None)
+
+    def stream_modes(self) -> tuple[str, ...]:
+        """Реализованные режимы генерации: full и, если есть, prefix.
+
+        Никогда не объявляет режим, которого нет: prefix без настоящего
+        префиксного декодера не выдаётся.
+        """
+        return ("full",)
+
+    def set_stream_mode(self, mode: str) -> None:
+        wanted = str(mode or "full").strip().lower()
+        available = tuple(self.stream_modes())
+        if wanted not in available:
+            raise ValueError(
+                f"{self.title} не реализует режим {wanted!r}: доступно "
+                f"{', '.join(available)}")
+        self.stream_mode = wanted
 
     def supports(self, lang: str) -> bool:
         return (lang or "") in self.spec["languages"]
@@ -702,6 +721,8 @@ class TtsBackend:
             "reference_seconds": round(self.reference_seconds, 2),
             "reference_text": bool(self.reference_text),
             "streaming": bool(self.spec.get("streaming")),
+            "stream_mode": self.stream_mode,
+            "stream_modes": list(self.stream_modes()),
         }
 
     # -- обязательные методы ----------------------------------------------
@@ -1309,6 +1330,27 @@ class Zonos3Backend(TtsBackend):
                 + ", ".join(sorted(ZONOS3_LANGS)))
         return code
 
+    def stream_modes(self) -> tuple[str, ...]:
+        """full всегда; prefix - только если префиксный декодер доступен."""
+        try:
+            import zonos_prefix  # noqa: F401
+            return ("full", "prefix")
+        except Exception:  # noqa: BLE001 - отсутствие честно означает full-only
+            return ("full",)
+
+    def set_stream_mode(self, mode: str) -> None:
+        wanted = str(mode or "full").strip().lower()
+        if wanted == "prefix":
+            # Проверяет реальную доступность декодера у загруженной модели,
+            # а не флаг: иначе prefix был бы обещанием без реализации.
+            import zonos_prefix
+            if self.model is not None:
+                ok, why = zonos_prefix.available(self.model)
+                if not ok:
+                    raise RuntimeError(
+                        f"prefix streaming unavailable: {why}")
+        super().set_stream_mode(wanted)
+
     def warmup(self, lang: str) -> bool:
         if not self.loaded:
             self.warmup_error = "модель не загружена"
@@ -1335,6 +1377,9 @@ class Zonos3Backend(TtsBackend):
                ) -> Iterator[np.ndarray]:
         if not self.loaded or self._emb is None:
             raise RuntimeError(f"{self.title} не загружен")
+        if getattr(self, "stream_mode", "full") == "prefix":
+            yield from self._stream_prefix(text, lang, params)
+            return
         kwargs = _zonos_params(params)
         t0 = time.time()
         chunks_text = _split_tts_chunks(text)
@@ -1373,6 +1418,44 @@ class Zonos3Backend(TtsBackend):
                         continue
                     lead = False
                 yield part
+        self.last_first_chunk_ms = first or int((time.time() - t0) * 1000)
+        self.last_synth_ms = int((time.time() - t0) * 1000)
+        self.last_audio_seconds = produced / float(SAMPLE_RATE)
+
+    def _stream_prefix(self, text: str, lang: str,
+                       params: dict | None = None) -> Iterator[np.ndarray]:
+        """Настоящий префиксный декод: фрагменты по мере готовности.
+
+        Не имитация: каждый фрагмент произведён PrefixDecoder. Если модуль
+        или модель не поддерживают режим, исключение честно уходит наверх,
+        и движок остаётся в full.
+        """
+        from zonos_prefix import stream as prefix_stream
+
+        # Native rate of the installed HF port's codec output (Stage 1
+        # constant, used by every prefix measurement). ``codec['resample_*']``
+        # are kernel ratios (736 -> 735), not sample rates.
+        native_sr = 44100
+        t0 = time.time()
+        first = None
+        produced = 0
+        for fragment in prefix_stream(self, text, lang, dict(params or {})):
+            audio = np.asarray(fragment, dtype=np.float32).reshape(-1)
+            if audio.size == 0:
+                continue
+            audio = _resample_hq(audio, native_sr, SAMPLE_RATE)
+            audio = _trim_lead_silence(audio)
+            if audio.size == 0:
+                continue
+            edge = min(int(SAMPLE_RATE * 0.008), audio.size // 2)
+            if edge > 1:
+                ramp = np.linspace(0.0, 1.0, edge, dtype=np.float32)
+                audio[:edge] *= ramp
+                audio[-edge:] *= ramp[::-1]
+            if first is None:
+                first = int((time.time() - t0) * 1000)
+            produced += len(audio)
+            yield audio
         self.last_first_chunk_ms = first or int((time.time() - t0) * 1000)
         self.last_synth_ms = int((time.time() - t0) * 1000)
         self.last_audio_seconds = produced / float(SAMPLE_RATE)
