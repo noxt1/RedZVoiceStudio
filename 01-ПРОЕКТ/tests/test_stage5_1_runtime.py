@@ -88,7 +88,8 @@ class PackagingSchedulerTests(unittest.TestCase):
     def test_missing_scheduler_is_a_build_error(self):
         import packaging_rules
         with mock.patch.object(packaging_rules, "APP_TOOL_FILES",
-                               ("synth_scheduler.py",)):
+                               ("synth_scheduler.py",)), \
+                mock.patch.object(packaging_rules, "APP_TOOL_PACKAGES", ()):
             self.assertEqual(
                 packaging_rules.app_tool_missing(os.path.join(ROOT, "nope")),
                 ["synth_scheduler.py"])

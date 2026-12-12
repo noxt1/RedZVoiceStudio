@@ -73,11 +73,16 @@ def activate_stream_component(root: str | None = None) -> dict:
     source = "component" if import_root else ""
     if not import_root:
         # No active component: use the bundled package next to tools/.
+        # In an ONEDIR the bundle root also holds the application's own
+        # Python extension modules; putting it on sys.path would shadow the
+        # engine interpreter's stdlib. `stream_pkg/` isolates the package.
         bundled = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        if os.path.isfile(os.path.join(bundled, "auraloom_stream",
-                                      "__init__.py")):
-            import_root = bundled
-            source = "bundled"
+        for candidate in (os.path.join(bundled, "stream_pkg"), bundled):
+            if os.path.isfile(os.path.join(candidate, "auraloom_stream",
+                                          "__init__.py")):
+                import_root = candidate
+                source = "bundled"
+                break
     activated = False
     if import_root and import_root not in sys.path:
         sys.path.insert(0, import_root)

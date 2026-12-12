@@ -95,6 +95,29 @@ if len(_tool_files) < 1:
 datas += _tool_files
 print(">>> data: tools (allowlist):", len(_tool_files), "файл(ов)")
 
+# Streaming Engine: встроенная копия auraloom_stream как fallback, когда
+# активного артефакта engine.streaming нет (stream_component_loader).
+# Артефакт Component Lifecycle имеет приоритет и живёт в components/.
+_stream_src = os.path.join(ROOT, "auraloom_stream")
+_stream_files = 0
+if os.path.isdir(_stream_src):
+    for dirpath, dirnames, filenames in os.walk(_stream_src):
+        dirnames[:] = [d for d in dirnames if d != "__pycache__"]
+        for fn in filenames:
+            if fn.endswith((".pyc", ".pyo")):
+                continue
+            full = os.path.join(dirpath, fn)
+            rel = os.path.relpath(full, _stream_src)
+            # stream_pkg/: отдельный корень импорта, чтобы _internal не
+            # попадал в sys.path движка (там лежат pyd приложения для
+            # другой версии Python).
+            datas.append((full, os.path.join(
+                "stream_pkg", "auraloom_stream", os.path.dirname(rel))))
+            _stream_files += 1
+    print(">>> data: auraloom_stream:", _stream_files, "файл(ов)")
+else:
+    print(">>> MISSING: auraloom_stream")
+
 # Включаем UI-модули (Liquid Glass)
 ui_src = os.path.join(ROOT, "app", "ui")
 if os.path.isdir(ui_src):

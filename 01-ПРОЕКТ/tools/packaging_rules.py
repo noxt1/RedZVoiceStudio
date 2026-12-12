@@ -69,6 +69,10 @@ APP_TOOL_FILES = (
     # M3-планировщик синтеза: live_translate импортирует его жёстко
     # (NA-01). Без файла движок обязан падать при старте, а не уходить
     # в inline-синтез, который блокирует IPC-план управления (D-31).
+    "stream_component_loader.py",
+    "streaming_engine_integration.py",
+    "streaming_engine_smoke.py",
+    "streaming_host.py",
     "synth_scheduler.py",
     "tts_backends.py",
     # освобождение глобальных кэшей TTS-моделей при выгрузке (память)
@@ -80,6 +84,11 @@ APP_TOOL_FILES = (
     "western_style.py",
     "xtts_clone.py",
 )
+
+# Пакеты tools/, нужные работающему приложению целиком (только .py).
+# `zonos_prefix` импортируется `tts_backends` для Prefix Streaming Zonos;
+# без него режим prefix молча недоступен в поставке.
+APP_TOOL_PACKAGES = ("zonos_prefix",)
 
 # Запрещённое к поставке содержимое tools/ (данные тестов, включая WAV от XTTS).
 APP_TOOL_BLOCKED_PREFIXES = ("fixtures/",)
@@ -167,14 +176,31 @@ def app_tool_files(root: str) -> list[tuple[str, str]]:
         full = os.path.join(tools_dir, name)
         if os.path.isfile(full):
             files.append((full, "tools"))
+    for package in APP_TOOL_PACKAGES:
+        package_dir = os.path.join(tools_dir, package)
+        if not os.path.isdir(package_dir):
+            continue
+        for base, dirs, names in os.walk(package_dir):
+            dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+            for name in sorted(names):
+                if not name.endswith(".py"):
+                    continue
+                full = os.path.join(base, name)
+                rel = os.path.relpath(base, tools_dir).replace(os.sep, "/")
+                files.append((full, os.path.join("tools", rel)))
     return files
 
 
 def app_tool_missing(root: str) -> list[str]:
     """Какие runtime-модули tools/ отсутствуют в исходниках (для сборки)."""
     tools_dir = os.path.join(root, "tools")
-    return [name for name in APP_TOOL_FILES
-            if not os.path.isfile(os.path.join(tools_dir, name))]
+    missing = [name for name in APP_TOOL_FILES
+               if not os.path.isfile(os.path.join(tools_dir, name))]
+    for package in APP_TOOL_PACKAGES:
+        if not os.path.isfile(os.path.join(tools_dir, package,
+                                          "__init__.py")):
+            missing.append(package + "/__init__.py")
+    return missing
 
 
 def engine_skip_reason(rel: str, engine_root: str = "") -> str:

@@ -30,8 +30,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, "tools")
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
+# In an ONEDIR the bundled module lives in stream_pkg/ so that the bundle
+# root never enters the engine interpreter's sys.path (foreign pyd files).
+for _base in (ROOT, os.path.join(ROOT, "stream_pkg")):
+    if _base not in sys.path:
+        sys.path.insert(0, _base)
 
 from auraloom_stream import manifest as stream_manifest  # noqa: E402
 from component_contracts import (  # noqa: E402
@@ -47,7 +50,18 @@ from update_journal import UpdateJournal  # noqa: E402
 
 COMPONENT_ID = "engine.streaming"
 RUNTIME_COMPONENT_ID = "engine.runtime"
-SOURCE_ROOT = os.path.join(ROOT, "auraloom_stream")
+
+
+def _source_root() -> str:
+    """Bundled module: repository root, or stream_pkg/ inside an ONEDIR."""
+    for base in (os.path.join(ROOT, "auraloom_stream"),
+                 os.path.join(ROOT, "stream_pkg", "auraloom_stream")):
+        if os.path.isdir(base):
+            return base
+    return os.path.join(ROOT, "auraloom_stream")
+
+
+SOURCE_ROOT = _source_root()
 SMOKE = os.path.join(TOOLS, "streaming_engine_smoke.py")
 BASE_VERSION = "0.9.0"
 GOOD_VERSION = "1.0.0"

@@ -96,6 +96,17 @@ class PackagingRulesTest(unittest.TestCase):
                      "voice_lang.py", "tts_backends.py"):
             self.assertIn(name, rules.APP_TOOL_FILES)
 
+    def test_3b_stage6_runtime_tools_and_zonos_prefix_included(self):
+        """Stage 6: движок и Prefix Streaming должны попадать в ONEDIR."""
+        for name in ("stream_component_loader.py", "streaming_host.py",
+                     "streaming_engine_integration.py",
+                     "streaming_engine_smoke.py"):
+            self.assertIn(name, rules.APP_TOOL_FILES)
+        self.assertIn("zonos_prefix", rules.APP_TOOL_PACKAGES)
+        dests = {dest for _src, dest in rules.app_tool_files(ROOT)}
+        self.assertIn("tools", dests)
+        self.assertIn(os.path.join("tools", "zonos_prefix"), dests)
+
     def test_spec_uses_allowlist_not_whole_tools_dir(self):
         with open(os.path.join(ROOT, "app", "auraloom_qa.spec"),
                   encoding="utf-8") as fh:
@@ -103,6 +114,8 @@ class PackagingRulesTest(unittest.TestCase):
         self.assertIn("packaging_rules", spec)
         self.assertNotIn('(os.path.join(ROOT, "tools"), "tools")', spec)
         self.assertIn("app_tool_files(ROOT)", spec)
+        # встроенный fallback Streaming Engine обязан быть в бандле
+        self.assertIn('"auraloom_stream"', spec)
 
     def test_14_tests_still_use_fixtures_from_sources(self):
         wav = os.path.join(ROOT, "tools", "fixtures", "outgoing_ru.wav")
