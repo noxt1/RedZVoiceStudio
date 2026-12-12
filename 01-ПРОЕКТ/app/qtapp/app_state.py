@@ -64,6 +64,7 @@ class AppState(QObject):
     componentStatusChanged = Signal()
     componentLogChanged = Signal()
     componentRunningChanged = Signal()
+    componentSummaryChanged = Signal()
     micLevelChanged = Signal()                # уровень микрофона в мастере
 
     def __init__(self, parent=None) -> None:
@@ -89,6 +90,11 @@ class AppState(QObject):
         self._component_status = ""
         self._component_log: list[str] = []
         self._component_report_path = ""
+        self._component_summary = ""
+        try:
+            self._refresh_component_summary()
+        except Exception:
+            self._component_summary = ""
 
         # --- GPU / VRAM (карточка на главной) ---
         self._vram_used = 0
@@ -443,6 +449,62 @@ class AppState(QObject):
     def componentReportPath(self) -> str:
         return self._component_report_path
 
+    @Property(str, notify=componentSummaryChanged)
+    def componentSummary(self) -> str:
+        """Фактическое состояние engine.streaming из ПОСТОЯННОГО реестра."""
+        return self._component_summary
+
+    def _component_root(self) -> str:
+        """Канонический корень реестра компонентов (тот же, что у движка).
+
+        Определение берётся из tools/component_contracts.py, а не
+        дублируется: GUI и движок обязаны смотреть в один реестр.
+        """
+        import sys as _sys
+        tools_dir = sp.workspace_tools()
+        if tools_dir and tools_dir not in _sys.path:
+            _sys.path.insert(0, tools_dir)
+        from component_contracts import default_component_root
+        return default_component_root()
+
+    def _read_component_registry(self) -> dict:
+        try:
+            path = os.path.join(self._component_root(),
+                                "component_registry.json")
+            with open(path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            return data if isinstance(data, dict) else {}
+        except Exception:  # noqa: BLE001 - нет реестра = ещё не установлен
+            return {}
+
+    def _refresh_component_summary(self) -> None:
+        data = self._read_component_registry()
+        comp = ((data.get("components") or {}).get("engine.streaming") or {})
+        if not isinstance(comp, dict) or not comp:
+            self._component_summary = (
+                "engine.streaming: не установлен в постоянном реестре")
+        else:
+            stamp = ""
+            try:
+                value = float(comp.get("last_update") or 0)
+                if value:
+                    stamp = time.strftime("%Y-%m-%d %H:%M",
+                                          time.localtime(value))
+            except (TypeError, ValueError):
+                stamp = ""
+            self._component_summary = (
+                f"engine.streaming: версия {comp.get('version') or '?'} · "
+                f"состояние {comp.get('state') or '?'}"
+                + (f" · предыдущая {comp.get('previous_version')}"
+                   if comp.get("previous_version") else "")
+                + (f" · обновлён {stamp}" if stamp else ""))
+        self.componentSummaryChanged.emit()
+
+    @Slot()
+    def refreshComponentRegistry(self) -> None:
+        """Перечитать реестр (после update/rollback или из UI)."""
+        self._refresh_component_summary()
+
     @Slot()
     def updateMtMarianComponent(self) -> None:
         """Запустить реальное обновление MT.Marian в фоне."""
@@ -454,6 +516,13 @@ class AppState(QObject):
         self._start_component_update(
             "streaming_engine_integration.py", "Streaming Engine",
             ["--mode", "update"])
+
+    @Slot()
+    def rollbackStreamingEngineComponent(self) -> None:
+        """Откатить Streaming Engine к предыдущей рабочей версии (реально)."""
+        self._start_component_update(
+            "streaming_engine_integration.py", "Streaming Engine",
+            ["--mode", "rollback"])
 
     def _start_component_update(self, script_name: str, label: str,
                                 arguments: list[str] | None = None) -> None:
@@ -470,11 +539,13 @@ class AppState(QObject):
         def worker() -> None:
             import json as _json
             import subprocess as _sp
-            import tempfile as _tmp
             try:
                 python = sp.engine_python()
                 script = sp.tool_path(script_name)
-                root = _tmp.mkdtemp(prefix="auraloom-component-")
+                # Постоянный реестр установленного приложения, не %TEMP%:
+                # обновление в temp не меняло компонент и было невидимо
+                # движку (stream_component_loader читает этот же путь).
+                root = self._component_root()
                 if not python or not os.path.isfile(script):
                     raise RuntimeError("не найден интерпретатор или скрипт интеграции")
                 # Пакеты движка (numpy/torch) лежат в engine/Lib/site-packages
@@ -517,6 +588,7 @@ class AppState(QObject):
                 lines = []
                 lines.append(f"компонент: {data.get('component_id')}")
                 lines.append(f"режим: {data.get('mode')}")
+                lines.append(f"реестр: {root}")
                 lines.append(f"было: {data.get('before', {}).get('version')}")
                 lines.append(f"candidate: {data.get('candidate_version')}")
                 for st in (result.get("transaction", {}) or {}).get("stages", []):
@@ -531,14 +603,45 @@ class AppState(QObject):
                     lines.append(f"после rollback {key}: {value[0] if isinstance(value, list) else value}")
                 after = data.get("after") or {}
                 lines.append(f"после: {after.get('version')} {after.get('state')}")
+                # Успех показывается только если он реально в постоянном
+                # реестре: отчёт процесса сам по себе не доказательство.
+                registry = self._read_component_registry()
+                persisted = ((registry.get("components") or {})
+                             .get("engine.streaming") or {})
+                candidate = str(data.get("candidate_version") or "")
+                persisted_ok = bool(
+                    persisted
+                    and str(persisted.get("state") or "") in ("ACTIVE", "READY")
+                    and (not candidate
+                         or str(persisted.get("version")) == candidate))
+                if data.get("mode") == "rollback":
+                    # При откате версия возвращается к previous: сверяем,
+                    # что реестр изменился, а не показываем успех вслепую.
+                    persisted_ok = bool(persisted) and str(
+                        persisted.get("version")) != candidate
+                lines.append(
+                    "реестр после: " + (f"{persisted.get('version')} "
+                                        f"{persisted.get('state')}"
+                                        if persisted else "нет записи"))
                 self._component_log = lines
-                self._component_status = (
-                    f"Успешно: {label} обновлён и проверен"
-                    if ok else f"Обновление не завершено: {status} {error}".strip())
+                if ok and persisted_ok:
+                    self._component_status = (
+                        f"Успешно: {label} обновлён, сохранён и проверен")
+                elif ok:
+                    self._component_status = (
+                        f"Не подтверждено: {label} отчитался об успехе, "
+                        "но постоянный реестр не изменился")
+                else:
+                    self._component_status = (
+                        f"Обновление не завершено: {status} {error}".strip())
             except Exception as exc:  # noqa: BLE001
                 self._component_log = [f"{type(exc).__name__}: {exc}"]
                 self._component_status = f"Ошибка обновления: {type(exc).__name__}: {exc}"
             finally:
+                try:
+                    self._refresh_component_summary()
+                except Exception:
+                    pass
                 self._component_running = False
                 self.componentRunningChanged.emit()
                 self.componentStatusChanged.emit()

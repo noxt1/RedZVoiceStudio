@@ -735,21 +735,28 @@ Item {
                 width: parent.width
                 spacing: 8
                 Text { text: "Компоненты: MT.Marian / Streaming Engine"; color: Theme.textPrimary; font.family: Theme.fontFamilyText; font.pixelSize: 14; font.bold: true }
+                Text { text: appState.componentSummary; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 12; wrapMode: Text.WordWrap; width: parent.width }
                 Text { text: appState.componentStatus; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 12; wrapMode: Text.WordWrap; width: parent.width }
                 Row {
                     width: parent.width
                     spacing: 8
                     AppButton {
-                        width: (parent.width - 8) / 2
+                        width: (parent.width - 16) / 3
                         text: appState.componentRunning ? "Обновление…" : "Обновить MT.Marian"
                         enabled: !appState.componentRunning
                         onClicked: appState.updateMtMarianComponent()
                     }
                     AppButton {
-                        width: (parent.width - 8) / 2
+                        width: (parent.width - 16) / 3
                         text: appState.componentRunning ? "Обновление…" : "Обновить Streaming Engine"
                         enabled: !appState.componentRunning
                         onClicked: appState.updateStreamingEngineComponent()
+                    }
+                    AppButton {
+                        width: (parent.width - 16) / 3
+                        text: appState.componentRunning ? "Обновление…" : "Откатить Streaming Engine"
+                        enabled: !appState.componentRunning
+                        onClicked: appState.rollbackStreamingEngineComponent()
                     }
                 }
                 ListView {
