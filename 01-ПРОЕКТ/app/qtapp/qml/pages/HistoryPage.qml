@@ -129,8 +129,28 @@ Item {
                                     GradientStop { position: 0.0; color: Theme.cardTop }
                                     GradientStop { position: 1.0; color: Theme.cardBottom }
                                 }
-                                border.color: rowHover.hovered ? Theme.accentDeep : Theme.border
+                                border.color: rowHover.containsMouse ? Theme.accentDeep : Theme.border
                                 border.width: 1
+                                Behavior on border.color {
+                                    ColorAnimation { duration: Motion.dur(Motion.cardState) }
+                                }
+
+                                Rectangle {
+                                    anchors.top: parent.top
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.margins: 1
+                                    height: 1
+                                    radius: 1
+                                    gradient: Gradient {
+                                        orientation: Gradient.Horizontal
+                                        GradientStop { position: 0.0; color: "transparent" }
+                                        GradientStop { position: 0.5; color: Theme.borderGlass }
+                                        GradientStop { position: 1.0; color: "transparent" }
+                                    }
+                                    opacity: Motion.glowOn ? (rowHover.containsMouse ? 1.0 : 0.5) : 0.25
+                                    Behavior on opacity { NumberAnimation { duration: Motion.dur(Motion.hover) } }
+                                }
                             }
 
                             Row {
@@ -184,7 +204,7 @@ Item {
                                     width: 34
                                     height: 34
                                     radius: 9
-                                    color: playHover.hovered ? Theme.surface3 : "transparent"
+                                    color: playHover.containsMouse ? Theme.surface3 : "transparent"
                                     border.color: Theme.border
                                     border.width: 1
                                     anchors.verticalCenter: parent.verticalCenter
@@ -198,7 +218,7 @@ Item {
                                     width: 34
                                     height: 34
                                     radius: 9
-                                    color: copyHover.hovered ? Theme.surface3 : "transparent"
+                                    color: copyHover.containsMouse ? Theme.surface3 : "transparent"
                                     border.color: Theme.border
                                     border.width: 1
                                     anchors.verticalCenter: parent.verticalCenter
@@ -210,11 +230,11 @@ Item {
                                     width: 34
                                     height: 34
                                     radius: 9
-                                    color: delHover.hovered ? Theme.dangerTile : "transparent"
+                                    color: delHover.containsMouse ? Theme.dangerTile : "transparent"
                                     border.color: Theme.border
                                     border.width: 1
                                     anchors.verticalCenter: parent.verticalCenter
-                                    Icon { anchors.centerIn: parent; source: "icons/trash.svg"; color: delHover.hovered ? Theme.danger : Theme.textMuted; size: 14 }
+                                    Icon { anchors.centerIn: parent; source: "icons/trash.svg"; color: delHover.containsMouse ? Theme.danger : Theme.textMuted; size: 14 }
                                     MouseArea { id: delHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: historyModel.removeAt(row.index) }
                                 }
                             }

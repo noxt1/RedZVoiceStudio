@@ -54,7 +54,25 @@ Item {
                 color: Theme.surface1
                 border.color: popup.opened ? Theme.borderFocus : Theme.border
                 border.width: popup.opened ? 1.5 : 1
-                Behavior on border.color { ColorAnimation { duration: Theme.motionFast } }
+                Behavior on border.color { ColorAnimation { duration: Motion.dur(Motion.button) } }
+                Behavior on border.width { NumberAnimation { duration: Motion.dur(Motion.button) } }
+
+                // верхний блик поля
+                Rectangle {
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: 1
+                    height: 1
+                    radius: 1
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: "transparent" }
+                        GradientStop { position: 0.5; color: Theme.borderGlass }
+                        GradientStop { position: 1.0; color: "transparent" }
+                    }
+                    opacity: Motion.glowOn ? 0.8 : 0.3
+                }
 
                 Text {
                     id: boxText
@@ -73,11 +91,14 @@ Item {
                 Icon {
                     id: chevron
                     source: "icons/chevron-down.svg"
-                    color: Theme.textMuted
+                    color: popup.opened ? Theme.accentBright : Theme.textMuted
                     size: 16
+                    rotation: popup.opened ? 180 : 0
                     anchors.right: parent.right
                     anchors.rightMargin: Theme.spaceSM
                     anchors.verticalCenter: parent.verticalCenter
+                    Behavior on rotation { NumberAnimation { duration: Motion.dur(Motion.indicator); easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: Motion.dur(Motion.indicator) } }
                 }
             }
 
@@ -93,6 +114,15 @@ Item {
                 height: Math.min(count * 34 + 12, 280)
                 padding: 6
                 closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnEscape
+                enter: Transition {
+                    ParallelAnimation {
+                        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.dur(Motion.button); easing.type: Easing.OutCubic }
+                        NumberAnimation { property: "y"; from: boxRow.height - 10; to: boxRow.height - 2; duration: Motion.dur(Motion.button); easing.type: Easing.OutCubic }
+                    }
+                }
+                exit: Transition {
+                    NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.dur(Motion.fast); easing.type: Easing.InCubic }
+                }
                 background: Rectangle {
                     color: Theme.surface1
                     border.color: Theme.borderStrong
@@ -123,6 +153,7 @@ Item {
                             color: item.hovered ? Theme.surfaceActive
                                   : (root.currentIndex === item.index ? Theme.surface2
                                                                      : "transparent")
+                            Behavior on color { ColorAnimation { duration: Motion.dur(Motion.hover) } }
                         }
 
                         Text {

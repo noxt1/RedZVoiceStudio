@@ -12,7 +12,7 @@ Item {
     property real pressBoost: 0.0
     property int bars: 20
     property color barIdle: Theme.surface2
-    property color barActive: Theme.accent
+    property color barActive: Theme.accentCyan
 
     implicitWidth: 300
     implicitHeight: 100
@@ -45,10 +45,9 @@ Item {
             radius: 2
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 6
-            Behavior on height {
-                NumberAnimation { duration: 80; easing.type: Easing.OutQuad }
-            }
-            Behavior on color { ColorAnimation { duration: 120 } }
+            // Высота обновляется от реального уровня часто: без анимации
+            // геометрии, только цвет.
+            Behavior on color { ColorAnimation { duration: Motion.dur(Motion.hover) } }
         }
     }
 }

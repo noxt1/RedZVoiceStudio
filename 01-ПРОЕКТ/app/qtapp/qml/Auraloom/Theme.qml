@@ -2,69 +2,100 @@ pragma Singleton
 
 import QtQuick
 
-/// Дизайн-система Auraloom — неоновая тема по новым референсам.
+/// Дизайн-система Auraloom — Liquid Glass 2026-12.
 ///
-/// Глубокий сине-фиолетовый фон, стеклянные поверхности, фирменный
-/// градиент «фиолетовый → циан». Один источник правды для цвета,
-/// типографики, отступов и таймингов: страницы не задают цвета сами.
+/// Один источник правды для цвета, типографики, отступов, радиусов,
+/// уровней поверхностей и токенов движения. Значения взяты из
+/// Documentation/UI_REFERENCE_2026-12-12/ui_design_tokens.json
+/// (сине-доминантная палитра, измеренная по трём owner-approved референсам).
+/// Страницы и компоненты читают токены; собственных палитр быть не должно.
 QtObject {
     id: theme
 
     // ------------------------------------------------------------------
-    // Поверхности
+    // Поверхности (уровни 0…7)
     // ------------------------------------------------------------------
-    readonly property color bg:            "#050819"
-    readonly property color bgGlow:        "#0B1030"
-    readonly property color sidebar:       "#070B22"
-    readonly property color surface0:      "#0B0F2A"
-    readonly property color surface1:      "#111739"
-    readonly property color surface2:      "#161D48"
-    readonly property color surface3:      "#1D2557"
-    readonly property color surfaceHover:  "#242D66"
-    readonly property color surfaceActive: "#2C3675"
+    readonly property color bg:            "#060A18"   // level 0: canvas
+    readonly property color bgDeep:        "#03050E"
+    readonly property color bgGlow:        "#0B1230"   // ambient blue
+    readonly property color sidebar:       "#080D1F"   // level 1: chrome
+    readonly property color statusBar:     "#070B1A"
+    readonly property color surface0:      "#0B1126"   // level 2: panel
+    readonly property color surface1:      "#101830"   // level 3: glass
+    readonly property color surface2:      "#16203E"   // level 4: raised
+    readonly property color surface3:      "#1D2A4E"   // level 5: active
+    readonly property color surfaceHover:  "#24345C"   // level 6
+    readonly property color surfaceActive: "#2C3F6E"   // level 7
+    readonly property color surfaceGlass:  "#101830"
+    readonly property color overlayScrim:  "#B3030612"
 
     // ------------------------------------------------------------------
     // Границы
     // ------------------------------------------------------------------
-    readonly property color border:        "#252C55"
-    readonly property color borderStrong:  "#333C6E"
-    readonly property color borderFocus:   "#8B5CF6"
+    readonly property color border:        "#1E2A4A"
+    readonly property color borderStrong:  "#2C3D63"
+    readonly property color borderFocus:   "#4F6BF0"
+    readonly property color borderGlass:   "#24FFFFFF"   // 14% white top edge
+    readonly property color divider:       "#1A2440"
 
     // ------------------------------------------------------------------
-    // Фирменная палитра: неон «фиолетовый → циан»
+    // Палитра: синий primary, фиолетовый secondary, cyan/mint — аудио
     // ------------------------------------------------------------------
-    readonly property color accent:        "#8B5CF6"
-    readonly property color accentBright:  "#B79CFF"
-    readonly property color accentDeep:    "#4C1D95"
-    readonly property color accentInk:     "#0B0620"
-    readonly property color accentCyan:    "#22D3EE"
-    readonly property color accentBlue:    "#3B82F6"
+    readonly property color accent:        "#4F6BF0"
+    readonly property color accentBright:  "#7A8DFF"
+    readonly property color accentDeep:    "#1E2C74"
+    readonly property color accentInk:     "#05081A"
+    readonly property color accentCyan:    "#52DAFE"
+    readonly property color accentBlue:    "#4F6BF0"
+    readonly property color accentPurple:  "#8B54EF"
+    readonly property color accentMint:    "#28C67C"
 
-    // плитки-иконки на карточках (вместо тёплого золота)
-    readonly property color accentTile:    "#171A44"
+    // плитки-иконки на карточках
+    readonly property color accentTile:    "#101A38"
 
-    readonly property color incoming:      "#38BDF8"
-    readonly property color incomingDeep:  "#1D4ED8"
-    readonly property color outgoing:      "#8B5CF6"
-    readonly property color outgoingDeep:  "#4C1D95"
+    readonly property color incoming:      "#52DAFE"
+    readonly property color incomingDeep:  "#0E5A73"
+    readonly property color outgoing:      "#8B54EF"
+    readonly property color outgoingDeep:  "#3B1F66"
 
-    readonly property color success:       "#34D399"
-    readonly property color successDeep:   "#0F766E"
-    readonly property color warning:       "#FBBF24"
-    readonly property color warningDeep:   "#92400E"
-    readonly property color danger:        "#F87171"
-    readonly property color dangerDeep:    "#7F1D1D"
+    // ------------------------------------------------------------------
+    // Статусы
+    // ------------------------------------------------------------------
+    readonly property color success:       "#2AC45A"
+    readonly property color successDeep:   "#0E3D22"
+    readonly property color warning:       "#F09628"
+    readonly property color warningDeep:   "#4A2A08"
+    readonly property color danger:        "#E06B5A"
+    readonly property color dangerDeep:    "#4A1712"
+    readonly property color info:          "#52DAFE"
+    readonly property color idle:          "#737D9C"
 
-    readonly property color successTile:   "#0E2A2E"
-    readonly property color dangerTile:    "#2A1428"
+    readonly property color successTile:   "#0E2A1C"
+    readonly property color dangerTile:    "#2A1216"
 
     // ------------------------------------------------------------------
     // Текст
     // ------------------------------------------------------------------
-    readonly property color textPrimary:   "#F2F5FF"
-    readonly property color textSecondary: "#AEB6DE"
-    readonly property color textMuted:     "#7C86B4"
-    readonly property color textOnAccent:  "#06091C"
+    readonly property color textPrimary:   "#E8ECFA"
+    readonly property color textSecondary: "#AAB2D0"
+    readonly property color textMuted:     "#737D9C"
+    readonly property color textFaint:     "#4A5472"
+    readonly property color textOnAccent:  "#05081A"
+    readonly property color textInverse:   "#060A18"
+
+    // ------------------------------------------------------------------
+    // Прозрачности стекла
+    // ------------------------------------------------------------------
+    readonly property real glassCardOpacity:     0.85
+    readonly property real glassPanelOpacity:    0.92
+    readonly property real borderSubtleOpacity:   0.10
+    readonly property real borderGlassTopOpacity: 0.14
+    readonly property real hoverOverlayOpacity:   0.06
+    readonly property real pressedOverlayOpacity: 0.10
+    readonly property real disabledOpacity:       0.45
+    readonly property real glowOpacity:           0.50
+    readonly property real pillOpacity:           0.90
+    readonly property real scrimOpacity:          0.70
 
     // ------------------------------------------------------------------
     // Типографика
@@ -72,7 +103,6 @@ QtObject {
     readonly property string fontFamily: "Segoe UI Variable Display"
     readonly property string fontFamilyText: "Segoe UI Variable Text"
     readonly property string fontFamilyMono: "Cascadia Mono"
-    // «Вывеска» приложения — геометрический гротеск, как на референсах
     readonly property string fontFamilyBrand: "Segoe UI Variable Display"
 
     readonly property int fontDisplay: 34
@@ -88,13 +118,18 @@ QtObject {
     readonly property int weightSemiBold: 600
     readonly property int weightBold:     700
 
-    readonly property int fontDisplayPx: fontDisplay * 1.34
-    readonly property int fontTitlePx:   fontTitle * 1.34
-    readonly property int fontH1Px:      fontH1 * 1.34
-    readonly property int fontH2Px:      fontH2 * 1.34
-    readonly property int fontBodyPx:    fontBody * 1.34
-    readonly property int fontSmallPx:   fontSmall * 1.34
-    readonly property int fontTinyPx:    fontTiny * 1.34
+    readonly property real fontDisplayPx: fontDisplay * 1.34
+    readonly property real fontTitlePx:   fontTitle * 1.34
+    readonly property real fontH1Px:      fontH1 * 1.34
+    readonly property real fontH2Px:      fontH2 * 1.34
+    readonly property real fontBodyPx:    fontBody * 1.34
+    readonly property real fontSmallPx:   fontSmall * 1.34
+    readonly property real fontTinyPx:    fontTiny * 1.34
+
+    // межбуквенные интервалы из токенов
+    readonly property real letterSpacingBrand: 0.4
+    readonly property real letterSpacingNav:   0.2
+    readonly property real letterSpacingCaps:  1.4
 
     // ------------------------------------------------------------------
     // Отступы
@@ -107,6 +142,14 @@ QtObject {
     readonly property int spaceXL:  32
     readonly property int spaceXXL: 48
 
+    readonly property int pageGap:        14
+    readonly property int pageGapCompact: 10
+    readonly property int rowGap:         8
+    readonly property int sectionGap:     24
+    readonly property int cardPadding:    20
+    readonly property int cardPaddingCompact: 16
+    readonly property int innerPadding:   12
+
     // ------------------------------------------------------------------
     // Радиусы
     // ------------------------------------------------------------------
@@ -115,33 +158,91 @@ QtObject {
     readonly property int radiusInner:  12
     readonly property int radiusControl: 10
     readonly property int radiusPill:   999
+    readonly property int radiusOrb:    999
 
     // ------------------------------------------------------------------
-    // Движение
+    // Размеры и раскладка
+    // ------------------------------------------------------------------
+    readonly property int sidebarWidth:      208   // preferred; range 196…224
+    readonly property int sidebarWidthMin:   196
+    readonly property int sidebarWidthMax:   224
+    readonly property int statusBarHeight:   36
+    readonly property int navItemHeight:     36
+    readonly property int navItemSpacing:    4
+    readonly property int navIconSize:       20
+    readonly property int navHPadding:       16
+    readonly property int navIndicatorRadius: 10
+
+    readonly property int pageMargin:        20
+    readonly property int pageMarginCompact: 14
+
+    readonly property int buttonHeight:        42
+    readonly property int buttonHeightCompact: 32
+    readonly property int buttonHeightSmall:   28
+    readonly property int pillHeight:          26
+    readonly property int pillHeightCompact:   22
+    readonly property int tabsHeight:          44
+    readonly property int switchWidth:         44
+    readonly property int switchHeight:        24
+    readonly property int sliderTrackHeight:   6
+
+    readonly property int heroHeight:        96
+    readonly property int heroHeightCompact: 80
+    readonly property int micOrbMax:          320
+    readonly property int engineBadgeHeight:  104
+
+    // ------------------------------------------------------------------
+    // Тени и свечение
+    // ------------------------------------------------------------------
+    readonly property int shadowCardBlur:      16
+    readonly property int shadowCardOffsetY:   4
+    readonly property real shadowCardOpacity:  0.35
+    readonly property color shadowColor:        "#02030A"
+    readonly property int shadowPopoverBlur:   24
+    readonly property int shadowPopoverOffsetY: 8
+    readonly property real shadowPopoverOpacity: 0.45
+
+    readonly property int glowButtonSpread: 8
+    readonly property real glowButtonIntensity: 0.4
+    readonly property real glowButtonHighlighted: 0.7
+    readonly property int glowNavSpread: 9
+    readonly property real glowNavIntensity: 0.5
+    readonly property real glowOrbIntensity: 0.35
+    readonly property real glowOrbHalo: 0.35
+    readonly property int ambientOrbSize: 520
+    readonly property real ambientOrbOpacity: 0.16
+    readonly property int ambientDriftMs: 9000
+    readonly property int glowBlurMax: 48
+
+    // ------------------------------------------------------------------
+    // Движение (legacy-алиасы; канон — Motion.qml)
     // ------------------------------------------------------------------
     readonly property int motionFast:   110
     readonly property int motionBase:   180
     readonly property int motionSlow:   280
     readonly property int motionReveal: 420
+    readonly property int motionHover:  120
 
     readonly property int eOutCubic:  Easing.OutCubic
     readonly property int eInOutCubic: Easing.InOutCubic
     readonly property int eOutBack:  Easing.OutBack
+    readonly property int eOutQuad:  Easing.OutQuad
+    readonly property int eInCubic:  Easing.InCubic
 
     // ------------------------------------------------------------------
     // Готовые градиенты
     // ------------------------------------------------------------------
-    // основной акцент: фиолетовый -> циан (кнопки, логотип, полосы)
+    // основной акцент: синий -> фиолетовый -> циан
     readonly property var gradAccent: Gradient {
-        GradientStop { position: 0.0; color: "#7C4DFF" }
-        GradientStop { position: 0.55; color: theme.accentBlue }
+        GradientStop { position: 0.0; color: theme.accent }
+        GradientStop { position: 0.55; color: theme.accentPurple }
         GradientStop { position: 1.0; color: theme.accentCyan }
     }
 
-    // логотип: чуть теплее слева
+    // логотип: светлее к левому краю
     readonly property var gradBrand: Gradient {
-        GradientStop { position: 0.0; color: "#C084FC" }
-        GradientStop { position: 0.5; color: "#7C4DFF" }
+        GradientStop { position: 0.0; color: theme.accentBright }
+        GradientStop { position: 0.5; color: theme.accentPurple }
         GradientStop { position: 1.0; color: theme.accentCyan }
     }
 
@@ -160,24 +261,30 @@ QtObject {
         GradientStop { position: 1.0; color: theme.dangerDeep }
     }
 
-    readonly property var gradAppBg: Gradient {
-        GradientStop { position: 0.0; color: theme.bgGlow }
-        GradientStop { position: 0.5; color: "#070B24" }
-        GradientStop { position: 1.0; color: "#03050F" }
+    // аудио: cyan -> mint (только для реального уровня)
+    readonly property var gradAudio: Gradient {
+        GradientStop { position: 0.0; color: theme.accentCyan }
+        GradientStop { position: 1.0; color: theme.accentMint }
     }
 
-    // активный пункт навигации: неоновая пилюля
+    readonly property var gradAppBg: Gradient {
+        GradientStop { position: 0.0; color: theme.bgGlow }
+        GradientStop { position: 0.5; color: "#070B1A" }
+        GradientStop { position: 1.0; color: theme.bgDeep }
+    }
+
+    // активный пункт навигации: сине-индиговая пилюля
     readonly property var gradNavActive: Gradient {
-        GradientStop { position: 0.0; color: "#5B2BE0" }
-        GradientStop { position: 1.0; color: "#2A1D6E" }
+        GradientStop { position: 0.0; color: "#2A3A8F" }
+        GradientStop { position: 1.0; color: "#1A2350" }
     }
 
     // карточка: стекло — светлее сверху
     readonly property var gradCard: Gradient {
-        GradientStop { position: 0.0; color: "#111739" }
-        GradientStop { position: 1.0; color: "#0C1130" }
+        GradientStop { position: 0.0; color: theme.cardTop }
+        GradientStop { position: 1.0; color: theme.cardBottom }
     }
 
-    readonly property color cardTop:    "#111739"
-    readonly property color cardBottom: "#0C1130"
+    readonly property color cardTop:    "#101830"
+    readonly property color cardBottom: "#0B1126"
 }

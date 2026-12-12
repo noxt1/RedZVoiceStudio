@@ -38,7 +38,9 @@ Item {
             radius: Theme.radiusControl
             color: Theme.surface1
             border.color: root.dropdownOpen ? Theme.borderFocus : Theme.border
-            border.width: 1
+            border.width: root.dropdownOpen ? 1.5 : 1
+            Behavior on border.color { ColorAnimation { duration: Motion.dur(Motion.button) } }
+            Behavior on border.width { NumberAnimation { duration: Motion.dur(Motion.button) } }
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
@@ -55,11 +57,14 @@ Item {
 
             Icon {
                 source: "icons/chevron-down.svg"
-                color: Theme.textMuted
+                color: root.dropdownOpen ? Theme.accentBright : Theme.textMuted
                 size: 14
+                rotation: root.dropdownOpen ? 180 : 0
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.spaceSM
                 anchors.verticalCenter: parent.verticalCenter
+                Behavior on rotation { NumberAnimation { duration: Motion.dur(Motion.indicator); easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: Motion.dur(Motion.indicator) } }
             }
         }
 
@@ -72,6 +77,15 @@ Item {
             // opened — свойство только для чтения: открываем через open()
             onOpened: root.dropdownOpen = true
             onClosed: root.dropdownOpen = false
+            enter: Transition {
+                ParallelAnimation {
+                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.dur(Motion.button); easing.type: Easing.OutCubic }
+                    NumberAnimation { property: "y"; from: field.height; to: field.height + 4; duration: Motion.dur(Motion.button); easing.type: Easing.OutCubic }
+                }
+            }
+            exit: Transition {
+                NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.dur(Motion.fast); easing.type: Easing.InCubic }
+            }
             background: Rectangle {
                 color: Theme.surface1
                 border.color: Theme.borderStrong

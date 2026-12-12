@@ -5,7 +5,7 @@ import Auraloom 1.0
 Item {
     id: root
 
-    property color color: Theme.border
+    property color color: Theme.divider
     property real heightValue: 1
 
     implicitWidth: parent ? parent.width : 200

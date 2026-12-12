@@ -1,7 +1,7 @@
 import QtQuick
 import Auraloom 1.0
 
-/// Компоновка вкладок (segmented control).
+/// Компоновка вкладок (segmented control) Liquid Glass.
 Item {
     id: root
 
@@ -10,32 +10,57 @@ Item {
     signal tabSelected(int index)
 
     implicitWidth: parent ? parent.width : 600
-    implicitHeight: 48
+    implicitHeight: Theme.tabsHeight
 
     readonly property int activeTab: root.currentIndex !== -1 ? root.currentIndex : 0
 
     Row {
         anchors.fill: parent
-        spacing: 4
+        spacing: Theme.spaceXXS
 
         Repeater {
             model: root.tabs
             delegate: Item {
-                property int index: modelData.index
-                width: tabItem.implicitWidth + 24
-                height: 48
+                id: tabDelegate
+                property int tabIndex: index
+                width: tabItem.implicitWidth + Theme.spaceLG
+                height: Theme.tabsHeight
+
+                readonly property bool active: root.activeTab === tabDelegate.tabIndex
 
                 Rectangle {
                     id: tabItem
                     anchors.fill: parent
-                    anchors.margins: 0
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    radius: 20
-                    color: root.activeTab === modelData.index ? Theme.surfaceActive : "transparent"
-                    border.color: root.activeTab === modelData.index ? Theme.borderFocus : "transparent"
+                    radius: Theme.radiusControl
+                    color: "transparent"
+                    border.color: tabDelegate.active ? Theme.borderFocus : "transparent"
                     border.width: 1.5
-                    Behavior on color { ColorAnimation { duration: Theme.motionFast } }
+
+                    // активная стеклянная заливка
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: parent.radius
+                        gradient: Theme.gradNavActive
+                        opacity: tabDelegate.active ? 1.0 : 0.0
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: Motion.dur(Motion.indicator)
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                    }
+
+                    // hover-подсветка
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: parent.radius
+                        color: "#FFFFFF"
+                        opacity: tabMouse.containsMouse && !tabDelegate.active
+                                 ? Theme.hoverOverlayOpacity : 0.0
+                        Behavior on opacity {
+                            NumberAnimation { duration: Motion.dur(Motion.hover) }
+                        }
+                    }
 
                     Row {
                         anchors.centerIn: parent
@@ -43,13 +68,13 @@ Item {
 
                         Icon {
                             source: modelData.icon
-                            color: root.activeTab === modelData.index ? Theme.accentBright : Theme.textSecondary
-                            size: 16
+                            color: tabDelegate.active ? Theme.accentBright : Theme.textSecondary
+                            size: Theme.navIconSize - 4
                         }
 
                         Text {
                             text: modelData.text
-                            color: root.activeTab === modelData.index ? Theme.textPrimary : Theme.textSecondary
+                            color: tabDelegate.active ? Theme.textPrimary : Theme.textSecondary
                             font.family: Theme.fontFamilyText
                             font.pixelSize: Theme.fontBodyPx
                             font.weight: Theme.weightMedium
@@ -58,10 +83,13 @@ Item {
                 }
 
                 MouseArea {
+                    id: tabMouse
                     anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        root.currentIndex = modelData.index
-                        root.tabSelected(modelData.index)
+                        root.currentIndex = tabDelegate.tabIndex
+                        root.tabSelected(tabDelegate.tabIndex)
                     }
                 }
             }

@@ -1,7 +1,8 @@
 import QtQuick
 import Auraloom 1.0
 
-/// Карточка панели (как в референсе): заголовок + содержимое, тонкая рамка.
+/// Панель уровня 2: заголовок + содержимое, тонкая рамка и блик кромки.
+/// Статичная стеклянная поверхность без hover-состояния.
 Item {
     id: root
 
@@ -11,6 +12,34 @@ Item {
 
     implicitWidth: 300
     implicitHeight: column.implicitHeight + 70
+
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.radiusCard
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Theme.surface1 }
+            GradientStop { position: 1.0; color: Theme.surface0 }
+        }
+        border.color: Theme.border
+        border.width: 1
+        opacity: Theme.glassPanelOpacity
+
+        Rectangle {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: 1
+            height: 1
+            radius: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: Theme.borderGlass }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+            opacity: Motion.glowOn ? 1.0 : 0.4
+        }
+    }
 
     Column {
         id: column
@@ -46,14 +75,5 @@ Item {
             width: parent.width
             height: implicitHeight
         }
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        radius: Theme.radiusCard
-        color: Theme.surface0
-        border.color: Theme.border
-        border.width: 1
-        z: -1
     }
 }

@@ -12,7 +12,7 @@ Item {
     property bool shown: true
     property int fromY: 10
     property real fromScale: 0.995
-    property int baseDuration: Theme.motionBase
+    property int baseDuration: Motion.base
     property int delay: 0
 
     implicitWidth: holder.childrenRect.width
@@ -29,20 +29,20 @@ Item {
             Behavior on y {
                 NumberAnimation {
                     duration: Motion.reveal(root.baseDuration)
-                    easing.type: Easing.OutCubic
+                    easing.type: root.shown ? Motion.easeEnter : Motion.easeExit
                 }
             }
         }
         Behavior on opacity {
             NumberAnimation {
                 duration: Motion.reveal(root.baseDuration)
-                easing.type: Easing.OutCubic
+                easing.type: root.shown ? Motion.easeEnter : Motion.easeExit
             }
         }
         Behavior on scale {
             NumberAnimation {
                 duration: Motion.reveal(root.baseDuration)
-                easing.type: Easing.OutCubic
+                easing.type: root.shown ? Motion.easeEnter : Motion.easeExit
             }
         }
     }

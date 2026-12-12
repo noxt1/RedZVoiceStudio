@@ -19,7 +19,7 @@ Item {
 
         Text {
             text: root.text.toUpperCase()
-            color: Theme.accent
+            color: Theme.accentBright
             font.family: Theme.fontFamilyText
             font.pixelSize: Theme.fontTinyPx
             font.weight: Theme.weightBold

@@ -25,7 +25,7 @@ Item {
             if (root.checked) return Theme.surfaceActive
             return root.hovered ? Theme.surfaceHover : "transparent"
         }
-        Behavior on color { ColorAnimation { duration: Theme.motionFast } }
+        Behavior on color { ColorAnimation { duration: Motion.dur(Motion.hover) } }
     }
 
     Icon {

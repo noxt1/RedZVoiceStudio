@@ -52,6 +52,11 @@ Card {
     visible: entry !== null || recentlyInstalled
     implicitHeight: visible ? body.implicitHeight + padding * 2 : 0
 
+    // Реальное состояние техпроцесса отражается на стекле карточки.
+    surfaceState: root.failed ? "error"
+                  : root.installed ? "success"
+                  : root.active ? "loading" : ""
+
     // ------------------------------------------------------------------
     // Этапы: порядок совпадает с порядком реальных событий движка.
     // ------------------------------------------------------------------
@@ -262,11 +267,11 @@ Card {
                     gradient: Theme.gradAccent
                     opacity: 0.7
                     NumberAnimation on x {
-                        running: root.active && !root.stalled
+                        running: root.active && !root.stalled && Motion.enabled
                         loops: Animation.Infinite
                         from: 0
                         to: Math.max(0, track.width - indeterminate.width)
-                        duration: 1100
+                        duration: Motion.dur(Motion.progressIndeterminate)
                     }
                 }
             }
@@ -358,10 +363,10 @@ Card {
                             color: root.stageColor("active")
                             visible: stageRow.st === "active"
                             SequentialAnimation on opacity {
-                                running: stageRow.st === "active"
+                                running: stageRow.st === "active" && Motion.enabled
                                 loops: Animation.Infinite
-                                NumberAnimation { to: 0.25; duration: 480 }
-                                NumberAnimation { to: 1.0; duration: 480 }
+                                NumberAnimation { to: 0.25; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
+                                NumberAnimation { to: 1.0; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
                             }
                         }
                     }

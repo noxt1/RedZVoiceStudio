@@ -76,7 +76,7 @@ Item {
                 id: enginePill
                 width: parent.width
                 text: appState.engineStatusText()
-                state: {
+                pillState: {
                     var s = appState.engineState
                     if (s === "READY") return "ready"
                     if (s === "LOADING") return "loading"

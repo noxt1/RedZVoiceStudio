@@ -39,7 +39,7 @@ Item {
                     }
                     border.color: Theme.border
                     border.width: 1
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on color { ColorAnimation { duration: Motion.dur(Motion.cardState) } }
                 }
 
                 Text {

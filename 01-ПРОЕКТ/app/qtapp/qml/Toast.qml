@@ -26,7 +26,7 @@ Item {
         implicitWidth: toastText.implicitWidth + Theme.spaceXL
         implicitHeight: 44
         radius: Theme.radiusPill
-        color: Theme.surface2
+        gradient: Theme.gradCard
         border.color: {
             if (root.kind === "ok") return Theme.success
             if (root.kind === "warn") return Theme.warning
@@ -35,6 +35,24 @@ Item {
         }
         border.width: 1.5
         opacity: 0.97
+        Behavior on border.color { ColorAnimation { duration: Motion.dur(Motion.cardState) } }
+
+        // верхний блик
+        Rectangle {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: 1
+            height: 1
+            radius: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: Theme.borderGlass }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+            opacity: Motion.glowOn ? 0.9 : 0.35
+        }
 
         Text {
             id: toastText
@@ -47,7 +65,11 @@ Item {
     }
 
     Behavior on opacity {
-        NumberAnimation { duration: Motion.reveal(Theme.motionBase); easing: Theme.eOutCubic }
+        NumberAnimation {
+            duration: root.opacity > 0.5 ? Motion.reveal(Motion.toastIn)
+                                        : Motion.reveal(Motion.toastOut)
+            easing.type: root.opacity > 0.5 ? Motion.easeEnter : Motion.easeExit
+        }
     }
 
     // мягкий подъём снизу вместе с появлением

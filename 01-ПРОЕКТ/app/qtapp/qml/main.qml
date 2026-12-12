@@ -57,8 +57,9 @@ Window {
     // ==================================================================
     Rectangle {
         id: sidebar
-        // сайдбар сжимается вместе с окном (200…236 px)
-        width: Math.max(200, Math.min(236, Math.round(window.width * 0.155)))
+        // 208 px preferred (диапазон 196…224), доля 0.13 от ширины окна
+        width: Math.max(Theme.sidebarWidthMin,
+                        Math.min(Theme.sidebarWidthMax, Math.round(window.width * 0.13)))
         anchors.top: parent.top
         anchors.bottom: statusbar.top
         anchors.left: parent.left
@@ -125,16 +126,16 @@ Window {
                     id: navIndicator
                     objectName: "navIndicator"
                     width: parent.width
-                    height: 46
-                    radius: Theme.radiusControl
+                    height: Theme.navItemHeight
+                    radius: Theme.navIndicatorRadius
                     gradient: Theme.gradNavActive
-                    y: navHost.activeIndex * 52
+                    y: navHost.activeIndex * (Theme.navItemHeight + Theme.navItemSpacing)
                     opacity: Motion.enabled ? 0.92 : 0.85
                     border.color: Theme.accent
                     border.width: 0
                     Behavior on y {
                         NumberAnimation {
-                            duration: Motion.dur(Theme.motionBase)
+                            duration: Motion.dur(Motion.navIndicator)
                             easing.type: Easing.OutCubic
                         }
                     }
@@ -143,7 +144,7 @@ Window {
                 Column {
                     id: navColumn
                     width: parent.width
-                    spacing: 6
+                    spacing: Theme.navItemSpacing
 
                 Repeater {
                     id: navRepeater
@@ -152,7 +153,7 @@ Window {
                     delegate: Item {
                         id: navItem
                         width: navColumn.width
-                        height: 46
+                        height: Theme.navItemHeight
 
                         readonly property bool active: window.section === modelData.key
                         property bool hovered: false
@@ -174,35 +175,37 @@ Window {
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: Theme.radiusControl
+                            radius: Theme.navIndicatorRadius
                             color: (navItem.hovered || navItem.activeFocus)
                                    && !navItem.active ? Theme.surface1 : "transparent"
                             border.color: navItem.activeFocus ? Theme.accent : "transparent"
                             border.width: navItem.activeFocus ? 1 : 0
 
-                            Behavior on color { ColorAnimation { duration: Motion.dur(Theme.motionFast) } }
+                            Behavior on color { ColorAnimation { duration: Motion.dur(Motion.hover) } }
 
                             // Свечение только у активного пункта и только в Full:
                             // MultiEffect на каждый пункт зря грузил GPU.
                             Glow {
                                 anchors.fill: parent
                                 glowColor: Theme.accent
-                                intensity: 0.5
-                                cornerRadius: Theme.radiusControl
+                                intensity: Theme.glowNavIntensity
+                                spread: Theme.glowNavSpread
+                                cornerRadius: Theme.navIndicatorRadius
                                 visible: navItem.active && Motion.glowOn
                             }
                         }
 
                         Row {
                             anchors.left: parent.left
-                            anchors.leftMargin: 18
+                            anchors.leftMargin: Theme.navHPadding
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: 12
+                            spacing: Theme.spaceSM
 
                             Icon {
                                 source: modelData.icon
-                                color: navItem.active ? "#FFFFFF" : Theme.textSecondary
-                                size: 20
+                                color: navItem.active ? Theme.textPrimary : Theme.textSecondary
+                                size: Theme.navIconSize
+                                Behavior on color { ColorAnimation { duration: Motion.dur(Motion.indicator) } }
                             }
                             Text {
                                 text: modelData.label
@@ -210,7 +213,9 @@ Window {
                                 font.family: Theme.fontFamilyText
                                 font.pixelSize: Theme.fontBodyPx
                                 font.weight: navItem.active ? Theme.weightSemiBold : Theme.weightMedium
+                                font.letterSpacing: Theme.letterSpacingNav
                                 anchors.verticalCenter: parent.verticalCenter
+                                Behavior on color { ColorAnimation { duration: Motion.dur(Motion.indicator) } }
                             }
                         }
 
@@ -239,10 +244,10 @@ Window {
                     anchors.fill: parent
                     gradient: Gradient {
                         GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 0.6; color: "#0C1236" }
-                        GradientStop { position: 1.0; color: "#111A4A" }
+                        GradientStop { position: 0.6; color: Theme.surface0 }
+                        GradientStop { position: 1.0; color: Theme.accentDeep }
                     }
-                    opacity: 0.9
+                    opacity: 0.55
                 }
 
                 Rectangle {
@@ -283,7 +288,7 @@ Window {
         var direction = idx >= window.lastNavIndex ? 1 : -1
         window.lastNavIndex = idx
         pageLoader.opacity = 0
-        pageShift.x = Motion.enabled ? 16 * direction : 0
+        pageShift.x = Motion.enabled ? Motion.pageSlideDistance * direction : 0
         pageEnter.restart()
     }
 
@@ -293,14 +298,14 @@ Window {
             target: pageLoader
             property: "opacity"
             to: 1
-            duration: Motion.reveal(Theme.motionBase)
+            duration: Motion.reveal(Motion.pageFade)
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: pageShift
             property: "x"
             to: 0
-            duration: Motion.reveal(Theme.motionSlow)
+            duration: Motion.reveal(Motion.pageSlide)
             easing.type: Easing.OutCubic
         }
     }
@@ -314,12 +319,12 @@ Window {
 
         Rectangle {
             id: ambientOrb
-            width: 520
-            height: 520
+            width: Theme.ambientOrbSize
+            height: Theme.ambientOrbSize
             radius: width / 2
             x: parent.width - 260
             color: Theme.accent
-            opacity: 0.16
+            opacity: Theme.ambientOrbOpacity
             // Медленный дрейф только в Full Motion: в остальных режимах
             // свечение статично и не тратит кадры.
             y: -300
@@ -328,7 +333,7 @@ Window {
                 loops: Animation.Infinite
                 from: -300
                 to: -270
-                duration: 9000
+                duration: Motion.ambient(Motion.ambientDrift)
                 easing.type: Easing.InOutSine
             }
         }
@@ -454,7 +459,7 @@ Window {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: 38
+        height: Theme.statusBarHeight
     }
 
     Toast {

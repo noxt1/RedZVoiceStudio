@@ -14,8 +14,8 @@ Item {
     property real level: 0.0        // 0..1 — уровень микрофона
     property bool active: false
     property real pressBoost: 0.0   // импульс от нажатия (0..1)
-    property color ringColor: Theme.accent
-    property color ringColor2: Theme.accentCyan
+    property color ringColor: Theme.incoming
+    property color ringColor2: Theme.accentMint
     property string iconSource: "icons/mic.svg"
 
     implicitWidth: 220
@@ -27,41 +27,51 @@ Item {
         NumberAnimation { duration: Motion.dur(130); easing.type: Easing.OutQuad }
     }
 
-    // energy — «насколько громко сейчас»: 0 в тишине, 1 на пике
+    // energy — «насколько громко сейчас»: 0 в тишине, 1 на пике.
+    // Никакого декоративного пола: молчание рисуется молчанием.
     readonly property real energy: {
         var e = Math.min(1.0, root.smoothLevel + root.pressBoost * 0.45)
         if (root.active)
-            return Math.max(0.05, e)
+            return Math.max(0.0, e)
         return Math.max(0.0, e * 0.7)
     }
 
-    // фаза анимации: двигает жидкость и кольца; в Reduced реже, без анимаций — стоп
+    // фаза анимации: двигает жидкость и кольца; в Reduced реже, без анимаций
+    // и без реального сигнала — стоп (движок остановлен => анимация стоит).
     property real phase: 0.0
+    readonly property bool signalAlive: root.active || root.level > 0.01
+                                             || root.pressBoost > 0.01
     Timer {
         interval: Motion.mode === "reduced" ? 66 : 33
         repeat: true
-        running: root.visible && Motion.enabled
+        running: root.visible && Motion.enabled && root.signalAlive
         onTriggered: root.phase += 0.038
     }
 
     // ---------------------------------------------------------------
     // мягкое неоновое свечение (растёт и меняет цвет с громкостью)
     // ---------------------------------------------------------------
+    // Масштаб вместо ширины: обновляется на каждом отсчёте уровня, поэтому
+    // только GPU-friendly transform, без пересчёта геометрии.
     Rectangle {
         id: glowSrc
         anchors.centerIn: parent
-        width: root.width * (0.78 + root.energy * 0.12)
+        width: root.width * 0.78
         height: width
         radius: width / 2
+        scale: 1.0 + root.energy * 0.15
         color: root.energy > 0.55 ? root.ringColor2 : root.ringColor
         opacity: 0.28 + root.energy * 0.55
         visible: false
         layer.enabled: true
-        Behavior on width {
-            NumberAnimation { duration: 180; easing.type: Easing.OutQuad }
+        Behavior on scale {
+            NumberAnimation { duration: Motion.dur(Theme.motionBase); easing.type: Easing.OutQuad }
         }
         Behavior on opacity {
-            NumberAnimation { duration: 140; easing.type: Easing.OutQuad }
+            NumberAnimation { duration: Motion.dur(Theme.motionFast); easing.type: Easing.OutQuad }
+        }
+        Behavior on color {
+            ColorAnimation { duration: Motion.dur(Theme.motionBase) }
         }
     }
 
@@ -102,7 +112,7 @@ Item {
         border.width: 1
         border.color: root.ringColor2
         opacity: 0.35 + root.energy * 0.5
-        Behavior on opacity { NumberAnimation { duration: 120 } }
+        Behavior on opacity { NumberAnimation { duration: Motion.dur(Motion.fast) } }
     }
 
     // ---------------------------------------------------------------
@@ -143,7 +153,7 @@ Item {
             border.width: 2
             border.color: root.ringColor2
             opacity: root.active ? 0.20 + root.energy * 0.55 : 0.18
-            Behavior on opacity { NumberAnimation { duration: 120 } }
+            Behavior on opacity { NumberAnimation { duration: Motion.dur(Motion.fast) } }
         }
     }
 
@@ -154,9 +164,9 @@ Item {
         width: root.width * (0.26 + root.energy * 0.06)
         height: width
         radius: width / 2
-        color: "#05091E"
+        color: Theme.bgDeep
         opacity: 0.10 + root.energy * 0.45
-        Behavior on opacity { NumberAnimation { duration: 120 } }
+        Behavior on opacity { NumberAnimation { duration: Motion.dur(Theme.motionFast) } }
     }
 
     Icon {
@@ -166,7 +176,7 @@ Item {
         size: Math.round(root.width * 0.24)
         scale: 1.0 + root.energy * 0.10
         Behavior on scale {
-            NumberAnimation { duration: 110; easing.type: Easing.OutQuad }
+            NumberAnimation { duration: Motion.dur(Motion.button); easing.type: Easing.OutQuad }
         }
     }
 
@@ -192,8 +202,8 @@ Item {
 
         // тёмная подложка диска
         var bg = ctx.createLinearGradient(0, 0, 0, h)
-        bg.addColorStop(0, "#151A4A")
-        bg.addColorStop(1, "#080C26")
+        bg.addColorStop(0, "#16203E")
+        bg.addColorStop(1, "#0B1126")
         ctx.fillStyle = bg
         ctx.fillRect(0, 0, w, h)
 
@@ -210,8 +220,8 @@ Item {
 
         var grad = ctx.createLinearGradient(0, top, 0, h)
         grad.addColorStop(0.0, "#7DE7FF")
-        grad.addColorStop(0.45, "#38BDF8")
-        grad.addColorStop(1.0, "#6D3BF5")
+        grad.addColorStop(0.45, "#52DAFE")
+        grad.addColorStop(1.0, "#28C67C")
 
         ctx.beginPath()
         ctx.moveTo(0, surfaceY(0))

@@ -88,6 +88,7 @@ Item {
         gradient: Theme.gradAppBg
         opacity: 1.0
 
+        // мягкая аура: 0.14–0.35 по гайду
         Rectangle {
             width: 620
             height: 620
@@ -95,7 +96,23 @@ Item {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: -40
             color: Theme.accent
-            opacity: 0.14
+            opacity: 0.30
+            Behavior on opacity { NumberAnimation { duration: Motion.reveal(Motion.base) } }
+        }
+
+        // верхняя стеклянная кромка заставки
+        Rectangle {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: Theme.borderGlass }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+            opacity: Motion.glowOn ? 1.0 : 0.4
         }
     }
 
@@ -180,10 +197,10 @@ Item {
                         color: root.dotColor(statusRow.rowState)
 
                         SequentialAnimation on opacity {
-                            running: statusRow.rowState === "loading"
+                            running: statusRow.rowState === "loading" && Motion.enabled
                             loops: Animation.Infinite
-                            NumberAnimation { to: 0.25; duration: 520 }
-                            NumberAnimation { to: 1.0; duration: 520 }
+                            NumberAnimation { to: 0.25; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
+                            NumberAnimation { to: 1.0; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
                         }
                         Behavior on color {
                             ColorAnimation { duration: Motion.dur(Theme.motionBase) }
@@ -252,33 +269,34 @@ Item {
                 target: logoWrap
                 property: "opacity"
                 from: 0; to: 1
-                duration: Motion.reveal(Theme.motionReveal)
+                duration: Motion.reveal(Motion.startup)
                 easing.type: Easing.OutCubic
             }
             NumberAnimation {
                 target: logoWrap
                 property: "scale"
                 from: 0.86; to: 1.0
-                duration: Motion.reveal(Theme.motionReveal)
+                duration: Motion.reveal(Motion.startup)
                 easing.type: Easing.OutBack
             }
             NumberAnimation {
                 target: halo
                 property: "opacity"
                 from: 0; to: 0.35
-                duration: Motion.reveal(Theme.motionReveal)
+                duration: Motion.reveal(Motion.startup)
+                easing.type: Easing.OutCubic
             }
             NumberAnimation {
                 target: brand
                 property: "opacity"
                 from: 0; to: 1
-                duration: Motion.reveal(Theme.motionBase)
+                duration: Motion.reveal(Motion.base)
             }
             NumberAnimation {
                 target: tagline
                 property: "opacity"
                 from: 0; to: 1
-                duration: Motion.reveal(Theme.motionBase)
+                duration: Motion.reveal(Motion.base)
             }
         }
 
@@ -286,17 +304,18 @@ Item {
             target: rowsColumn
             property: "opacity"
             from: 0; to: 1
-            duration: Motion.reveal(Theme.motionBase)
+            duration: Motion.reveal(Motion.base)
+            easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: hint
             property: "opacity"
             from: 0; to: 0.8
-            duration: Motion.reveal(Theme.motionFast)
+            duration: Motion.reveal(Motion.fast)
         }
 
         // короткая пауза, чтобы прочитать статусы; это НЕ ожидание моделей
-        PauseAnimation { duration: Motion.enabled ? Motion.dur(320) : 0 }
+        PauseAnimation { duration: Motion.enabled ? Motion.dur(Motion.panel) : 0 }
 
         ScriptAction { script: outro.restart() }
     }
@@ -308,14 +327,14 @@ Item {
             target: center
             property: "opacity"
             from: 1; to: 0
-            duration: Motion.reveal(Theme.motionFast)
+            duration: Motion.reveal(Motion.fast)
         }
         NumberAnimation {
             target: veil
             property: "opacity"
             from: 1; to: 0
-            duration: Motion.reveal(Theme.motionBase)
-            easing.type: Easing.OutCubic
+            duration: Motion.reveal(Motion.base)
+            easing.type: Easing.InCubic
         }
         ScriptAction {
             script: {
@@ -325,7 +344,7 @@ Item {
         }
     }
 
-    Behavior on opacity { NumberAnimation { duration: Motion.reveal(Theme.motionFast) } }
+    Behavior on opacity { NumberAnimation { duration: Motion.reveal(Motion.fast) } }
 
     MouseArea {
         anchors.fill: parent
