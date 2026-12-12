@@ -22,10 +22,16 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+# qmllint diagnostic header: "Warning: <file>:<line>:<col>: <message> [<cat>]"
+# (also "Error: ..."). Source excerpts printed under a diagnostic can contain
+# the words "Error:"/"Warning:" in the code itself and must not be counted.
+_DIAGNOSTIC = re.compile(r"^(Warning|Error): .+?:\d+:\d+: ")
 
 HERE = Path(__file__).resolve().parent
 WORKTREE = HERE.parent.parent
@@ -153,9 +159,10 @@ def main(argv: list[str] | None = None) -> int:
             code, out = run([qmllint, "-I", str(qml_root), *chunk], project, 300)
             for line in out.splitlines():
                 line = clean(line).strip()
-                if "Error:" in line:
+                match = _DIAGNOSTIC.match(line)
+                if match and match.group(1) == "Error":
                     errors.append(line)
-                elif "Warning:" in line:
+                elif match and match.group(1) == "Warning":
                     warnings += 1
             if code != 0 and not errors:
                 errors.append(f"qmllint exited {code} for {len(chunk)} file(s)")
