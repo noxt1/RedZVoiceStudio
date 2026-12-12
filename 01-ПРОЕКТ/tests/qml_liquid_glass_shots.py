@@ -38,6 +38,8 @@ for p in (APP, QTAPP, PROJECT):
 
 OUT_BASE = os.path.join(PROJECT, "Documentation", "UI_REFERENCE_2026-12-12",
                        "shots", "liquid-glass")
+# Переопределяется --out: прогон не обязан пачкать tracked-скриншоты.
+OUT_OVERRIDE = ""
 
 SIZES = [(1366, 768), (1600, 900), (1920, 1080)]
 TABS = ["home", "live", "voices", "models", "settings", "history", "phrases"]
@@ -119,7 +121,7 @@ def run_scale(scale: int) -> int:
     win.resize(*SIZES[0])
     win.show()
 
-    outdir = os.path.join(OUT_BASE, f"scale-{scale}")
+    outdir = os.path.join(OUT_OVERRIDE or OUT_BASE, f"scale-{scale}")
     os.makedirs(outdir, exist_ok=True)
     failures: list[str] = []
     steps: list = []
@@ -145,7 +147,24 @@ def run_scale(scale: int) -> int:
             failures.append(f"{size[0]}x{size[1]} {mode} {tab}: Loader пуст")
             return
         name = f"{size[0]}x{size[1]}_{mode}_{tab}.png"
-        win.grabWindow().save(os.path.join(outdir, name))
+        img = win.grabWindow()
+        if img.isNull() or img.width() < 10 or img.height() < 10:
+            failures.append(f"{size[0]}x{size[1]} {mode} {tab}: пустой кадр")
+            return
+        # Кадр не должен быть однотонным (проверка, что страница реально
+        # отрисовалась, а не только что Loader не null).
+        colors = set()
+        for y in range(0, img.height(), 50):
+            for x in range(0, img.width(), 50):
+                colors.add(img.pixelColor(x, y).rgba())
+                if len(colors) > 2:
+                    break
+            if len(colors) > 2:
+                break
+        if len(colors) <= 1:
+            failures.append(f"{size[0]}x{size[1]} {mode} {tab}: однотонный кадр")
+            return
+        img.save(os.path.join(outdir, name))
         saved += 1
 
     def run_steps() -> None:
@@ -188,17 +207,24 @@ def run_scale(scale: int) -> int:
 
 
 def main() -> int:
+    global OUT_OVERRIDE
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--scale", type=int, choices=SCALES)
     parser.add_argument("--all-scales", action="store_true")
+    parser.add_argument("--out", default="",
+                        help="каталог для кадров (по умолчанию tracked shots)")
     args = parser.parse_args()
+    OUT_OVERRIDE = args.out
 
     if args.all_scales:
         code = 0
         for scale in SCALES:
             print(f"=== scale {scale}% ===", flush=True)
-            code |= subprocess.call([sys.executable, os.path.abspath(__file__),
-                                     "--scale", str(scale)])
+            cmd = [sys.executable, os.path.abspath(__file__),
+                   "--scale", str(scale)]
+            if args.out:
+                cmd += ["--out", args.out]
+            code |= subprocess.call(cmd)
         return code
     if args.scale is None:
         parser.error("нужен --scale <n> или --all-scales")

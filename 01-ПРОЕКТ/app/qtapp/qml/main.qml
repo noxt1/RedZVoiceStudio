@@ -315,13 +315,19 @@ Window {
             easing.type: Easing.OutCubic
         }
     }
-    // фирменное свечение и волны под содержимым страницы
+    // фирменное свечение под содержимым страницы
     Item {
+        id: contentBackground
         anchors.left: sidebar.right
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.bottom: statusbar.top
         clip: true
+
+        Rectangle {
+            anchors.fill: parent
+            gradient: Theme.gradAppBg
+        }
 
         Rectangle {
             id: ambientOrb
@@ -344,14 +350,46 @@ Window {
             }
         }
 
-        NeonWave {
-            id: ambientWave
+        // O3: мягкий рассеянный свет вместо пучка тонких лучей, который
+        // конкурировал со статусом «Готов к работе» на Главной.
+        AmbientLight {
             anchors.right: parent.right
             anchors.top: parent.top
-            width: Math.min(760, parent.width * 0.7)
-            height: 230
-            animated: Motion.backgroundOn
+            anchors.margins: -40
+            width: Math.min(720, parent.width * 0.6)
+            height: 300
+            intensity: 0.12
+            lightColor: Theme.accent
         }
+
+        // Глубина фона: два спокойных цветовых поля. Без них полупрозрачные
+        // карточки нечем «просвечивать» и стекло выглядит плоской заливкой.
+        AmbientLight {
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: -80
+            width: Math.min(620, parent.width * 0.55)
+            height: 420
+            intensity: 0.13
+            lightColor: Theme.accentPurple
+        }
+        AmbientLight {
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.rightMargin: -60
+            width: Math.min(520, parent.width * 0.45)
+            height: 380
+            intensity: 0.09
+            lightColor: Theme.accentCyan
+        }
+    }
+
+    // Один проход размытия фона: стеклянные поверхности выше читают его
+    // сквозь свою полупрозрачность (настоящий frosted-glass backdrop).
+    GlassBackdrop {
+        anchors.fill: contentBackground
+        source: contentBackground
+        animated: true
     }
 
     Loader {

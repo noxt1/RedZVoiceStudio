@@ -119,7 +119,8 @@ class _Harness:
                            if isinstance(o, QQuickWindow))
         self.window.resize(1600, 960)
         self.window.show()
-        self.wait(60)
+        # раскладка и шрифты должны устояться до отправки событий мыши
+        self.wait(200)
 
         # Стартовая заставка перекрывает клики: пропускаем её.
         from PySide6.QtCore import QMetaObject
@@ -273,9 +274,12 @@ class SliderInteractionCase(unittest.TestCase):
                                msg="перетаскивание не продолжило менять значение")
         self.assertGreater(after_drag, after_press)
         self.h.release(self.area, 0.7)
+        settled = self.state.incomingVolume
+        self.assertAlmostEqual(settled, 105, delta=3,
+                               msg="после отпускания значение ушло от позиции")
         self.h.move(self.area, 0.1)
-        self.assertAlmostEqual(self.state.incomingVolume, after_drag, delta=0,
-                               msg="после отпускания значение продолжило меняться")
+        self.assertEqual(self.state.incomingVolume, settled,
+                         "после отпускания значение продолжило меняться")
 
     def test_drag_outside_stays_held_then_release(self):
         self.state.setIncomingVolume(0)
@@ -495,6 +499,95 @@ class ComboBindingCase(unittest.TestCase):
         self.window.setProperty("externalIndex", 0)
         self.wait(20)
         self.assertEqual(self.combo.property("currentIndex"), 0)
+
+
+class MotionCompositionCase(unittest.TestCase):
+    """O3: один мягкий источник света у статуса, без конкурирующих лучей."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from PySide6.QtGui import QGuiApplication  # noqa: F401
+        except Exception as exc:  # noqa: BLE001
+            raise unittest.SkipTest(f"нет PySide6: {exc}")
+        from PySide6.QtGui import QGuiApplication
+        cls.qapp = QGuiApplication.instance() or QGuiApplication([])
+
+    def setUp(self):
+        self.h = _Harness()
+        self.addCleanup(self.h.close)
+        self.h.go("home")
+        self.h.wait(120)
+        self.hero = next(it for it in _visual_all(
+            self.h.window.contentItem(),
+            lambda x: x.metaObject().className().startswith("HeroBanner")))
+
+    def animations_running(self):
+        # QML-анимации ищем по классу: обёртка QAbstractAnimation для них
+        # не совпадает по типу в PySide6, но свойства running/state доступны.
+        from PySide6.QtCore import QObject
+        out = []
+        for obj in self.hero.findChildren(QObject):
+            cls = obj.metaObject().className()
+            if "Animation" not in cls:
+                continue
+            if obj.property("running"):
+                out.append(obj)
+        return out
+
+    def status_texts(self):
+        return {str(it.property("text")) for it in _visual_all(
+            self.hero,
+            lambda x: x.metaObject().className().startswith("QQuickText")
+            and x.isVisible())
+            if it.property("text") is not None}
+
+    def test_no_parallel_rays_in_hero(self):
+        waves = _visual_all(
+            self.h.window.contentItem(),
+            lambda x: x.metaObject().className().startswith("NeonWave"))
+        self.assertEqual(len(waves), 1,
+                         "лучи остались в контенте: единственная волна должна "
+                         "быть в сайдбаре")
+
+    def test_single_soft_light_source(self):
+        lights = _visual_all(
+            self.hero,
+            lambda x: x.metaObject().className().startswith("AmbientLight"))
+        self.assertEqual(len(lights), 1, "у статуса должен быть один мягкий свет")
+
+    def test_status_is_honest_for_each_engine_state(self):
+        cases = {"READY": "Готов к работе", "LOADING": "Загрузка…",
+                 "ERROR": "Ошибка", "STOPPED": "Остановлен"}
+        for engine_state, label in cases.items():
+            self.h.state.syncEngineState(engine_state)
+            self.h.wait(60)
+            shown = self.status_texts()
+            self.assertIn(label, shown,
+                          f"{engine_state}: статус «{label}» не показан ({shown})")
+            for other in set(cases.values()) - {label}:
+                self.assertNotIn(other, shown,
+                                 f"{engine_state}: показан чужой статус «{other}»")
+
+    def test_ambient_runs_only_in_full_motion(self):
+        # Фоновые анимации разрешены только в Full (Motion.backgroundOn);
+        # Balanced/Reduced/Off действительно их останавливают.
+        cases = [("full", True, True), ("balanced", True, False),
+                 ("reduced", True, False), ("off", False, False)]
+        for mode, enabled, should_run in cases:
+            self.h.state.setMotionEnabled(enabled)
+            if mode != "off":
+                self.h.state.setMotionMode(mode)
+            self.h.wait(120)
+            running = self.animations_running()
+            if should_run:
+                self.assertTrue(running,
+                                f"{mode}: фоновая анимация не запущена")
+            else:
+                self.assertFalse(running,
+                                 f"{mode}: остались работающие анимации ({len(running)})")
+        self.h.state.setMotionEnabled(True)
+        self.h.state.setMotionMode("full")
 
 
 class ProfileStateCase(unittest.TestCase):

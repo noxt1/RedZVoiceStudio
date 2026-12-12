@@ -87,6 +87,29 @@ QtObject {
     // ------------------------------------------------------------------
     // Прозрачности стекла
     // ------------------------------------------------------------------
+    // Иерархия материалов: чем ближе элемент к пользователю, тем плотнее.
+    // Альфа относится к заливке поверхности, а не ко всему элементу
+    // (opacity всего элемента гасит ещё и текст с рамкой).
+    readonly property real glassMain:      0.62   // основная поверхность страницы
+    readonly property real glassCard:      0.56   // вложенная карточка
+    readonly property real glassNested:    0.46   // карточка в карточке
+    readonly property real glassControl:   0.40   // панель управления
+    readonly property real glassInput:     0.34   // поле ввода
+    readonly property real glassSegment:   0.42   // сегментный переключатель
+    readonly property real glassActive:    0.58   // активная кнопка/сегмент
+    readonly property real glassIndicator: 0.52   // плавающий индикатор
+
+    // Готовые полупрозрачные заливки (#AARRGGBB): стекло над фоном.
+    readonly property color glassTop:       "#9E101830"
+    readonly property color glassBottom:    "#8A0B1126"
+    readonly property color glassPanelTop:  "#8C101830"
+    readonly property color glassPanelBottom: "#730B1126"
+    readonly property color glassControlFill: "#6616203E"
+    readonly property color glassInputFill:   "#5716203E"
+    readonly property color glassActiveFill:  "#992A3A8F"
+    readonly property color glassHighlight: "#1FFFFFFF"
+    readonly property color glassReflection: "#14FFFFFF"
+
     readonly property real glassCardOpacity:     0.85
     readonly property real glassPanelOpacity:    0.92
     readonly property real borderSubtleOpacity:   0.10
@@ -279,6 +302,8 @@ QtObject {
         GradientStop { position: 1.0; color: theme.cardBottom }
     }
 
-    readonly property color cardTop:    "#101830"
-    readonly property color cardBottom: "#0B1126"
+    // Стеклянная карточка: полупрозрачная, светлее сверху. Тёмный фон
+    // просвечивает, а верхняя кромка ловит свет.
+    readonly property color cardTop:    "#9E101830"
+    readonly property color cardBottom: "#8A0B1126"
 }

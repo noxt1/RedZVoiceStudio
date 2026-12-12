@@ -25,7 +25,6 @@ Item {
         gradient: Theme.gradCard
         border.color: root.hovered ? Theme.borderFocus : Theme.border
         border.width: root.hovered ? 1 : 0
-        opacity: 0.85
         visible: !root.hovered
 
         Behavior on border.width {
@@ -56,7 +55,8 @@ Item {
             gradient: Theme.gradCard
             border.color: Theme.border
             border.width: 1
-            opacity: 0.95
+
+            GlassEdge { anchors.fill: parent }
         }
     }
 

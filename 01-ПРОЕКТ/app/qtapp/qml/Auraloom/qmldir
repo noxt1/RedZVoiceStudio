@@ -6,6 +6,9 @@ singleton Motion 1.0 Motion.qml
 MotionReveal 1.0 MotionReveal.qml
 Card 1.0 Card.qml
 Glow 1.0 Glow.qml
+GlassEdge 1.0 GlassEdge.qml
+GlassBackdrop 1.0 GlassBackdrop.qml
+AmbientLight 1.0 AmbientLight.qml
 PageTitle 1.0 PageTitle.qml
 AppCard 1.0 AppCard.qml
 AppButton 1.0 AppButton.qml

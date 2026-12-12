@@ -26,34 +26,35 @@ Item {
         border.color: Theme.border
         clip: true
 
-        // верхняя кромка стекла
-        Rectangle {
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: 1
-            height: 1
-            radius: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: "transparent" }
-                GradientStop { position: 0.5; color: Theme.borderGlass }
-                GradientStop { position: 1.0; color: "transparent" }
-            }
-            opacity: Motion.glowOn ? 1.0 : 0.4
-        }
+        GlassEdge { anchors.fill: parent }
 
-        NeonWave {
+        // O3: никаких параллельных лучей рядом со статусом. Один мягкий
+        // источник света с медленным дыханием вместо конкурирующих слоёв.
+        AmbientLight {
+            id: heroAmbient
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            width: parent.width * 0.64
-            opacityBoost: 1.0
-            colorFrom: Theme.accent
-            colorMid: Theme.accentPurple
-            colorTo: Theme.accentCyan
-            // медленный дрейф только в Full Motion
-            animated: Motion.backgroundOn
+            anchors.margins: 10
+            width: Math.min(parent.width * 0.52, 460)
+            intensity: 0.16
+            lightColor: Theme.accent
+        }
+        SequentialAnimation {
+            running: Motion.backgroundOn
+            loops: Animation.Infinite
+            NumberAnimation {
+                target: heroAmbient; property: "intensity"
+                to: 0.22; duration: Motion.ambient(Motion.ambientDrift)
+                easing.type: Easing.InOutSine
+            }
+            NumberAnimation {
+                target: heroAmbient; property: "intensity"
+                to: 0.14; duration: Motion.ambient(Motion.ambientDrift)
+                easing.type: Easing.InOutSine
+            }
+            // не застывать на промежуточной яркости при смене режима
+            onStopped: heroAmbient.intensity = 0.16
         }
 
         Row {

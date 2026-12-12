@@ -43,17 +43,11 @@ Item {
                     id: modeBg
                     anchors.fill: parent
                     radius: Theme.radiusControl
-                    color: Theme.surface1
+                    // Сегментный переключатель: средний уровень материала.
+                    color: Theme.glassControlFill
                     border.width: 1
                     border.color: modeItem.active ? Theme.accent : Theme.border
-                    opacity: modeItem.active ? 1.0 : (modeHover.containsMouse ? 0.9 : 0.72)
 
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: Motion.dur(Motion.indicator)
-                            easing.type: Easing.OutCubic
-                        }
-                    }
                     Behavior on border.color {
                         ColorAnimation { duration: Motion.dur(Motion.indicator) }
                     }

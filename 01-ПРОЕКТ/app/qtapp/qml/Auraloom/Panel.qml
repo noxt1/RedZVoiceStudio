@@ -16,29 +16,16 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.radiusCard
+        // Альфа в заливке, а не opacity всего слоя: рамка и содержимое
+        // остаются полноцветными, стекло просвечивает фоном.
         gradient: Gradient {
-            GradientStop { position: 0.0; color: Theme.surface1 }
-            GradientStop { position: 1.0; color: Theme.surface0 }
+            GradientStop { position: 0.0; color: Theme.glassPanelTop }
+            GradientStop { position: 1.0; color: Theme.glassPanelBottom }
         }
         border.color: Theme.border
         border.width: 1
-        opacity: Theme.glassPanelOpacity
 
-        Rectangle {
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: 1
-            height: 1
-            radius: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: "transparent" }
-                GradientStop { position: 0.5; color: Theme.borderGlass }
-                GradientStop { position: 1.0; color: "transparent" }
-            }
-            opacity: Motion.glowOn ? 1.0 : 0.4
-        }
+        GlassEdge { anchors.fill: parent }
     }
 
     Column {

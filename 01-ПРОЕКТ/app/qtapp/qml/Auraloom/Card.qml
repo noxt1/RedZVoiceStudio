@@ -92,49 +92,19 @@ Item {
             }
         }
 
-        // верхняя кромка: тонкий блик даёт глубину без размытия
-        Rectangle {
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: 1
-            height: 1
-            radius: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: "transparent" }
-                GradientStop { position: 0.5; color: Theme.borderGlass }
-                GradientStop { position: 1.0; color: "transparent" }
-            }
-            opacity: Motion.glowOn ? 1.0 : 0.4
-        }
+        // кромка стекла: верхний блик, боковые отблески, нижняя тень
+        GlassEdge { anchors.fill: parent }
 
-        // левый внутренний отблеск: стекло «толще» у края
+        // внутреннее отражение: верх стекла светлее, низ мягко гаснет
         Rectangle {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.margins: 1
-            width: 1
-            radius: 1
+            anchors.fill: parent
+            radius: root.cornerRadius
             gradient: Gradient {
-                GradientStop { position: 0.0; color: "#14FFFFFF" }
-                GradientStop { position: 0.45; color: "transparent" }
-                GradientStop { position: 1.0; color: "#0AFFFFFF" }
+                GradientStop { position: 0.0; color: Theme.glassHighlight }
+                GradientStop { position: 0.42; color: "transparent" }
+                GradientStop { position: 1.0; color: "#08FFFFFF" }
             }
-            opacity: Motion.glowOn ? 0.8 : 0.3
-        }
-
-        // нижняя внутренняя тень: объём снизу
-        Rectangle {
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: 1
-            height: 1
-            radius: 1
-            color: "#66000000"
-            opacity: 0.6
+            opacity: Motion.glowOn ? 1.0 : 0.5
         }
 
         // hover-подсветка
