@@ -7,12 +7,12 @@
 
 | ID | Issue | State | Evidence / next step |
 |---|---|---|---|
-| O1 | UI not yet the full Liquid Glass concept | OPEN | owner; next UI stage after consolidation |
-| O2 | Panels not transparent/layered enough | OPEN | owner; next UI stage |
-| O3 | Competing light rays above readiness status | OPEN | owner; visual defect |
-| O4 | Sliders react to mouse move without press | OPEN | owner; suspected input bug - reproduce in QML, fix, test |
-| O5 | Repeated clicks on sections/profile inconsistent | OPEN | owner; reproduce, fix, test |
-| O6 | Model Manager check unfinished | OPEN | owner; verify catalog, install state, path/revision display, no re-download |
+| O1 | UI not yet the full Liquid Glass concept | PENDING OWNER | material implemented `4b25851` (layered glass, backdrop pass, material hierarchy); owner visual acceptance needed; tests cannot close it |
+| O2 | Panels not transparent/layered enough | PENDING OWNER | `4b25851`: semi-transparent surface ladder + GlassEdge + inner reflection; 126-frame matrix PASS; owner decides |
+| O3 | Competing light rays above readiness status | PENDING OWNER | `4b25851`: HeroBanner NeonWave removed, one AmbientLight, gated by Motion; MotionCompositionCase 4 OK |
+| O4 | Sliders react to mouse move without press | PENDING OWNER | fixed `b092cc9`: value only on held left press, keyboard kept; 8 QML input tests OK; independent review O9 pending |
+| O5 | Repeated clicks on sections/profile inconsistent | PENDING OWNER | fixed `b092cc9`: combos keep consumer bindings, profile selection idempotent, active nav click stable; QML tests OK; independent review O9 pending |
+| O6 | Model Manager check unfinished | PENDING OWNER | `ce17769`: store/revision shown, action bindings fixed; checklist delivered; QML tests with injected catalog/stubbed commands OK; owner check needed |
 | O7 | Full audio route not accepted | NOT ACCEPTED | owner; needs a real hardware run (mic, VB-CABLE, game, PTT) |
 | O8 | T7 Zonos human listening gate | UNVERIFIED | research notes; owner listening required |
 | O9 | Independent re-review of fixed P1/P2 | PENDING REVIEW | after the next UI stage |

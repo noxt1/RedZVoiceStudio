@@ -41,3 +41,19 @@ O1-O5 are UI work for the next stage; O6-O9 need checks or owner acceptance, not
 - Do not start the next UI stage before the consolidation is closed.
 - Fix O4/O5 as defects first (behaviour), then continue the visual concept O1/O2/O3.
 - Every claim of a fix needs a run or a test - screenshots alone are not acceptance.
+
+## Remediation status 2026-12-12 (agent record - owner text above unchanged)
+
+The owner's report is preserved verbatim above. This section records what was done
+afterwards on `integration/ui-final-2026-12-12`; it is **not** owner acceptance.
+
+| # | What changed | Evidence | Remaining |
+|---|---|---|---|
+| O1/O2 | Layered glass material: semi-transparent surface ladder, shared light edge, inner reflection, one backdrop-blur pass per page, distinct material levels for card/panel/control/input/segment/indicator | `4b25851`; 126-frame render matrix at 100-200 % PASS; qmllint 0 errors | **Owner visual acceptance** |
+| O3 | HeroBanner's parallel light rays replaced by one soft ambient light with one slow animation; duplicate top-right wave removed from the content background; Full/Balanced/Reduced/Off verified | `4b25851`; `MotionCompositionCase` 4 OK | **Owner visual acceptance** |
+| O4 | Slider value changes only after a left press, continues while held, ends on release, stays clamped outside, works with keyboard; value binding is never overwritten | `b092cc9`; 8 QML input tests OK | Independent review (O9) |
+| O5 | Combo boxes no longer break the consumer binding; repeated profile selection is idempotent; re-clicking the active section does not recreate the page | `b092cc9`; QML navigation/profile tests OK | Independent review (O9) |
+| O6 | Model action buttons bound to the real download state; Model Store path and revision shown per installed model; checklist delivered | `ce17769`; Model Manager QML tests with injected catalog and stubbed commands OK | **Owner check** |
+
+The five originally open UI problems (O1-O5) are not closed by these tests. O1-O3
+need the owner's eyes; O4/O5 need an independent reviewer (O9).

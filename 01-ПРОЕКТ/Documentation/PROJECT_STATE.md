@@ -1,6 +1,6 @@
 # PROJECT STATE
 
-- **Date:** 2026-12-12 (consolidation)
+- **Date:** 2026-12-12 (consolidation + UI remediation)
 - **Canonical working directory:** `C:\Users\cyril\Downloads\123\Auraloom`
 - **Branch:** `integration/ui-final-2026-12-12` (single working branch)
 - **Rollback point:** Git tag `prerel-stage6.1-2e292a8` (commit `2e292a8`)
@@ -11,7 +11,7 @@
 
 | Area | State |
 |---|---|
-| UI | UI Final accepted by the owner (positive feedback); ONEDIR acceptance report exists |
+| UI | UI Final **reviewed** by the owner: improvements accepted (visuals, animations, interactive highlight) but **NOT accepted as final** - O1-O5 remain open. 2026-12-12 remediation on this branch: O3 fixed (one soft light, no competing rays), O4/O5 fixed with real QML input tests, O1/O2 material implemented - **pending owner visual acceptance** |
 | Working branch | one branch, all local branches merged into it and removed; one worktree |
 | Models | one store: `Auraloom\.local\models` (`AURALOOM_MODEL_HOME`), 33.54 GiB, one copy per model id+revision |
 | Knowledge base | `01-ПРОЕКТ/Documentation` is the Obsidian vault, read/written by OpenCode and tracked by Git |
@@ -19,17 +19,28 @@
 | Commercial release | **BLOCKED** - licences/voice rights (see `COMMERCIAL_COMPLIANCE.md`) |
 | Live audio route | **NOT ACCEPTED** - real hardware end-to-end not accepted by the owner |
 | T7 (Zonos human listening) | **UNVERIFIED** |
-| Model Manager | functionality exists; owner check **UNFINISHED** |
+| Model Manager | functionality exists; 2026-12-12 checklist + QML tests delivered (store/revision shown, action bindings fixed); owner check **PENDING** |
 
 ## Tests (evidence, 2026-12-12)
 
+- UI remediation (this branch, 2026-12-12): `tests/test_qml_interactions.py` **24 OK** - real QTest
+  mouse/keyboard input on QQuickWindow for O4 (hover/move without press, press/drag/release, drag
+  outside, disabled, keyboard, repeated) and O5 (active-tab re-click, rapid switching, combo binding,
+  idempotent profile), O3 (rays/one light/honest status/Full-Balanced-Reduced-Off), O6 (store/revision,
+  error+Retry, no re-download, progress, cancel/retry with a stubbed command channel, real store path).
+- Offscreen render matrix 2026-12-12: **126/126 frames** at 100/125/150/200 % scale, 3 sizes
+  (1366x768, 1600x900, 1920x1080), Full/Reduced/Off, all seven tabs - non-blank check PASS.
+- `qmllint` whole QML tree: **0 errors**, 815 warnings (no new category).
 - Targeted suites on the merged branch: model manager/registry 64 OK (17 skipped - no PySide6 in the
   engine venv), model download/manager 55 OK, component runtime 26 OK.
 - Full `unittest discover` in the engine venv: 1532 tests ran, 138 skipped, 13 failures + 82 errors -
   all attributable to the environment or pre-existing issues, not to consolidation: missing
   `PySide6` in the engine venv (import errors/skips) and two Windows process-barrier tests that fail
-  identically at the pre-release tag `2e292a8` (verified by a detached checkout). A full-suite PASS
-  needs the complete dev environment; it is **not claimed** here.
+  identically at the pre-release tag `2e292a8` (verified by a detached checkout).
+- Full `unittest discover` in the **dev interpreter with PySide6** (2026-12-12, after the UI
+  remediation): **1620 tests, OK, 6 skipped, 90.7 s**. The QML interaction classes skip in a
+  single-process run when an earlier test already created a non-GUI `QCoreApplication`; they run
+  separately (`tests.test_qml_interactions`: 24 OK).
 - `compileall` on `app`, `tools`, `tests`: PASS.
 
 ## Owner-visible state
@@ -48,6 +59,8 @@ The next UI stage must not start before consolidation is closed.
 
 ## Next steps
 
-1. Owner review of the open issues (UI, audio route, T7, Model Manager, commercial).
-2. Only then the next UI stage (Liquid Glass completion), on this single branch.
-3. Independent re-review of fixed P1/P2 after the next UI stage.
+1. **Owner visual acceptance** of the 2026-12-12 remediation (O1-O5) - automated tests cannot replace it.
+2. Independent re-review of O4/O5 and the Liquid Glass/O3 changes (O9) - the author's review does not close it.
+3. Owner check of the Model Manager checklist (O6).
+4. Real-hardware audio route (O7) and T7 human listening (O8).
+5. Commercial licensing decisions remain blocked outside the UI work.

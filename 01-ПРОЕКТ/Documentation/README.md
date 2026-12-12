@@ -5,9 +5,10 @@ Windows-приложения для игрока RP-сервера RedZ (RedM/Fi
 живой перевод и Voice Studio.
 
 - Дата сверки: **2026-12-12**
-- Ветка документации: **`integration/stage6-engine-integration-2026-12-12`**
-  (от `asr-memory-attribution-2026-12-11` @ `a401459`)
-- HEAD на момент сверки: коммиты Stage 6 этой ветки (код `62694d7`)
+- Ветка документации: **`integration/ui-final-2026-12-12`** (единственная
+  рабочая ветка; база сверки `41c56e3`; предыдущая линия
+  `integration/stage6-engine-integration-2026-12-12` от `a401459`)
+- HEAD: всегда `git log -1` - этот файл не зеркало SHA
 - Версия приложения: **`2026.12.10-rc5.13`** (`01-ПРОЕКТ/app/branding.py`)
 - Единственный стратегический план — [ROADMAP.md](ROADMAP.md); текущее
   состояние — [PROJECT_STATUS.md](PROJECT_STATUS.md).
@@ -28,7 +29,7 @@ Auraloom решает три задачи:
 
 | Параметр | Значение |
 |---|---|
-| Исходная ветка / HEAD | `integration/stage6-engine-integration-2026-12-12` (от `a401459`; Stage 6 код `62694d7`) |
+| Исходная ветка / HEAD | `integration/ui-final-2026-12-12` (база `41c56e3`); HEAD - `git log -1` |
 | `main` = `origin/main` | `9fc19e4` (2026-11-14); **не изменялся, merge/push не было** |
 | Тесты | **1577 OK, 1 skip** (полный `unittest discover`, 92 с, 2026-12-12); streaming-набор 226 OK; QML offscreen — exit 0 |
 | Живой тракт на железе | **не проверен** (микрофон, VB-CABLE, игра, PTT); T7 `UNVERIFIED` |
@@ -41,7 +42,7 @@ Auraloom решает три задачи:
 |---|---|
 | `origin` | `github.com/noxt1/RedZVoiceStudio` |
 | `main` = `origin/main` | `9fc19e4` (2026-11-14) |
-| HEAD | ветка `integration/stage6-engine-integration-2026-12-12`; `main` не тронут, push/merge не выполнялись |
+| HEAD | ветка `integration/ui-final-2026-12-12`; `main` не тронут, merge в `main` не выполнялся |
 | PR #1 | открыт с 2026-11-16, CI падает (по A-аудиту) |
 | Теги | нет (проверено) |
 | Поставленный комплект | `B:\Auraloom-Delivery\Auraloom-Test-2026.12.10-rc5.13-8c72368.zip` — исторический; Stage 6 тестовый комплект — `B:\Auraloom-Stage6-Work\delivery\Auraloom-Stage6-Streaming-Integration-20261212-110941.zip` |
