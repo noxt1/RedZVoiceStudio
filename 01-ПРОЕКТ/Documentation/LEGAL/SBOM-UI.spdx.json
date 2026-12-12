@@ -1,0 +1,114 @@
+{
+ "spdxVersion": "SPDX-2.3",
+ "dataLicense": "CC0-1.0",
+ "SPDXID": "SPDXRef-DOCUMENT",
+ "name": "Auraloom-UI-Tooling-2026-12-12",
+ "documentNamespace": "https://auraloom.local/spdx/REDZVoiceStudio/ui-tooling-2026-12-12",
+ "creationInfo": {
+  "created": "2026-12-12",
+  "creators": [
+   "Tool: tools/legal_report.py"
+  ],
+  "comment": "Licence audit of Auraloom. Statuses and obligations are in Documentation/LEGAL/LICENSE_MATRIX.json."
+ },
+ "packages": [
+  {
+   "SPDXID": "SPDXRef-Package-1",
+   "name": "Qt AI Skills (TheQtCompanyRnD/agent-skills)",
+   "versionInfo": "6b14b705 (plugin 1.9.0)",
+   "downloadLocation": "https://github.com/TheQtCompanyRnD/agent-skills",
+   "filesAnalyzed": false,
+   "licenseConcluded": "BSD-3-Clause",
+   "licenseDeclared": "BSD-3-Clause",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-2",
+   "name": "auraloom-liquid-glass (project skill)",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "NOASSERTION",
+   "licenseDeclared": "NOASSERTION",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-3",
+   "name": "Auraloom QML icon set (30 SVG)",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "NOASSERTION",
+   "licenseDeclared": "NOASSERTION",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-4",
+   "name": "Auraloom application icon (studio.ico/studio.png)",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "NOASSERTION",
+   "licenseDeclared": "NOASSERTION",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-5",
+   "name": "Auraloom UI sounds (runtime synthesis)",
+   "versionInfo": "NOASSERTION",
+   "downloadLocation": "NOASSERTION",
+   "filesAnalyzed": false,
+   "licenseConcluded": "NOASSERTION",
+   "licenseDeclared": "NOASSERTION",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  },
+  {
+   "SPDXID": "SPDXRef-Package-6",
+   "name": "@opencode-ai/plugin (dev tooling)",
+   "versionInfo": "1.18.31",
+   "downloadLocation": "https://www.npmjs.com/package/@opencode-ai/plugin",
+   "filesAnalyzed": false,
+   "licenseConcluded": "MIT",
+   "licenseDeclared": "MIT",
+   "copyrightText": "NOASSERTION",
+   "supplier": "NOASSERTION"
+  }
+ ],
+ "relationships": [
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-1"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-2"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-3"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-4"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-5"
+  },
+  {
+   "spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-Package-6"
+  }
+ ]
+}

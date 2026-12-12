@@ -11,6 +11,24 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-12 (коммерческий комплаенс UI/tooling — документация)
+
+- Ветка `docs/commercial-compliance-2026-12-12` (от `2e292a8`), worktree
+  `B:\Auraloom-Wave-UI\compliance`; `main` не тронут, push/merge не было.
+- Добавлены `Documentation/LEGAL/UI_SKILLS_LICENSES.md` и
+  `UI_ASSETS_LICENSES.md`; обновлены `THIRD_PARTY_NOTICES.md` и
+  `LEGAL/README.md`; собран `SBOM-UI.spdx.json`.
+- Qt AI Skills (`TheQtCompanyRnD/agent-skills` @ `6b14b705`, plugin 1.9.0) —
+  BSD-3-Clause option, dev-only, в ONEDIR не входят (проверено поиском);
+  `auraloom-liquid-glass` — own content, лицензия проекта Q-06 не выбрана.
+- UI-ассеты: сторонних нет; 30 SVG-иконок генерирует `tools/gen_icons.py`,
+  звуки синтезируются в `ui_sound.py`, шрифты системные, эффекты — Qt
+  LGPLv3. Новых ассетов от design/tooling-потоков на момент аудита нет
+  (`UNVERIFIED`).
+- `tools/legal_report.py`: добавлен `UI_COMPONENTS` и опция `--ui-sbom`;
+  `LICENSE_MATRIX.*` / `SBOM.spdx.json` не перегенерированы — в локальном
+  dev-движке снова `piper_tts` (GPL-3.0-or-later), сначала удалить пакет.
+
 ## 2026-12-12 (интеграция Stage 6.1 + UI-Motion — финальная сборка)
 
 - Ветка `integration/stage6-1-ui-motion-final-2026-12-12` от `3270e4f`

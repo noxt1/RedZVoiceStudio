@@ -25,13 +25,35 @@
 4. `AUDIO_DRIVER_LICENSES.md` — VB-CABLE: происхождение, подпись, условия.
 5. `DISTRIBUTION_COMPLIANCE.md` — что требуется для Steam и для LGPLv3 (Qt).
 6. `THIRD_PARTY_NOTICES.md` — готовый текст уведомлений для поставки.
-7. `LICENSE_MATRIX.csv` / `LICENSE_MATRIX.json` — машиночитаемая матрица.
-8. `SBOM.spdx.json` — SBOM (SPDX 2.3) для поставки и проверок.
+7. `UI_ASSETS_LICENSES.md` / `UI_SKILLS_LICENSES.md` — ассеты интерфейса
+   (иконки, шрифты, звуки, эффекты) и скиллы разработки (Qt AI Skills,
+   `auraloom-liquid-glass`); скиллы — dev-only, в ONEDIR не входят.
+8. `LICENSE_MATRIX.csv` / `LICENSE_MATRIX.json` — машиночитаемая матрица.
+9. `SBOM.spdx.json` — SBOM (SPDX 2.3) для поставки и проверок;
+   `SBOM-UI.spdx.json` — дополнительный SBOM UI/tooling-компонентов
+   (канонический SBOM включает их после перегенерации).
 
 Полный технический разбор и доказательства — в
 `../AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-01.md`; состояние после
 доработки, проверенный SHA, результаты сборки и тестов — в
 `../AUDIT/AURALOOM_FULL_AUDIT_HANDOFF_2026-12-02.md`.
+
+## Состояние перегенерации (2026-12-12)
+
+`LICENSE_MATRIX.*` и `SBOM.spdx.json` в этой ветке **не перегенерированы**.
+UI/tooling-компоненты добавлены в генератор (`tools/legal_report.py`,
+`UI_COMPONENTS`) и появятся в матрице при следующем прогоне:
+
+```
+python tools/legal_report.py --engine <движок> --out Documentation/LEGAL
+```
+
+Прогон сейчас изменил бы несвязанные строки движка: в локальном dev-движке
+(`%LOCALAPPDATA%\Auraloom\engine`) снова стоит `piper_tts` 1.8.0
+(GPL-3.0-or-later, `BLOCKED`), которого нет в поставляемом ONEDIR. Сначала
+удалить пакет из движка, затем перегенерировать. `SBOM-UI.spdx.json` уже
+собран отдельно (UI/tooling-компоненты, SPDX 2.3):
+`python tools/legal_report.py --out <temp> --ui-sbom Documentation/LEGAL/SBOM-UI.spdx.json`.
 
 ## Как это проверяется автоматически
 

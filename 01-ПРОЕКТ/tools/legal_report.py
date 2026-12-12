@@ -149,6 +149,80 @@ ASSET_COMPONENTS = [
     },
 ]
 
+# UI- и tooling-компоненты (аудит 2026-12-12): скиллы, которыми ведётся
+# разработка, и ассеты интерфейса. Это не Python-пакеты движка и не HF-модели:
+# у них свой источник и свой правообладатель. Детали и обязательства:
+# `Documentation/LEGAL/UI_SKILLS_LICENSES.md` и `UI_ASSETS_LICENSES.md`.
+UI_COMPONENTS = [
+    {
+        "component": "Qt AI Skills (TheQtCompanyRnD/agent-skills)",
+        "kind": "dev-tooling",
+        "version": "6b14b705 (plugin 1.9.0)",
+        "license": "BSD-3-Clause",
+        "status": "VERIFIED_WITH_OBLIGATIONS",
+        "obligations": ("dev-only: не входит в ONEDIR; upstream предлагает "
+                        "LicenseRef-Qt-Commercial OR BSD-3-Clause, выбран "
+                        "BSD-3-Clause (сохранять copyright и LICENSE.txt); "
+                        "Qt AI Services T&C для использования"),
+        "source": "https://github.com/TheQtCompanyRnD/agent-skills",
+    },
+    {
+        "component": "auraloom-liquid-glass (project skill)",
+        "kind": "project-skill",
+        "version": "",
+        "license": "UNVERIFIED",
+        "status": "UNVERIFIED",
+        "obligations": ("own content: сторонних лицензий нет; лицензия "
+                        "проекта не выбрана (Q-06); dev-only, не входит в "
+                        "ONEDIR"),
+        "source": "local",
+    },
+    {
+        "component": "Auraloom QML icon set (30 SVG)",
+        "kind": "ui-asset",
+        "version": "",
+        "license": "UNVERIFIED",
+        "status": "UNVERIFIED",
+        "obligations": ("project content: сгенерировано tools/gen_icons.py; "
+                        "сторонний icon-pack не используется; лицензия "
+                        "проекта не выбрана (Q-06)"),
+        "source": "local",
+    },
+    {
+        "component": "Auraloom application icon (studio.ico/studio.png)",
+        "kind": "ui-asset",
+        "version": "",
+        "license": "UNVERIFIED",
+        "status": "UNVERIFIED",
+        "obligations": ("project content по декларации в "
+                        "THIRD_PARTY_NOTICES; provenance не подтверждён "
+                        "(нет исходника); лицензия проекта не выбрана (Q-06)"),
+        "source": "local",
+    },
+    {
+        "component": "Auraloom UI sounds (runtime synthesis)",
+        "kind": "ui-asset",
+        "version": "",
+        "license": "UNVERIFIED",
+        "status": "UNVERIFIED",
+        "obligations": ("файлов нет: звуки синтезируются в "
+                        "app/qtapp/ui_sound.py; лицензия проекта не "
+                        "выбрана (Q-06)"),
+        "source": "local",
+    },
+    {
+        "component": "@opencode-ai/plugin (dev tooling)",
+        "kind": "dev-tooling",
+        "version": "1.18.31",
+        "license": "MIT",
+        "status": "VERIFIED_WITH_OBLIGATIONS",
+        "obligations": ("dev-only: не входит в ONEDIR; 32 npm-пакета: "
+                        "24 MIT, 4 ISC, 3 Apache-2.0, 1 (AFL-2.1 OR "
+                        "BSD-3-Clause); уведомления при распространении"),
+        "source": "https://www.npmjs.com/package/@opencode-ai/plugin",
+    },
+]
+
 # Переопределения статусов для пакетов движка.
 STATUS_OVERRIDES = {
     "piper_tts": ("BLOCKED", "GPL-3.0-or-later: удалить из движка"),
@@ -256,6 +330,8 @@ def build_rows(engine: str) -> list[dict]:
     # между перегенерациями.
     for asset in ASSET_COMPONENTS:
         rows.append(dict(asset))
+    for component in UI_COMPONENTS:
+        rows.append(dict(component))
     return rows
 
 
@@ -273,7 +349,11 @@ def spdx_id(index: int) -> str:
     return f"SPDXRef-Package-{index}"
 
 
-def write_sbom(path: str, rows: list[dict]) -> None:
+def write_sbom(path: str, rows: list[dict],
+               name: str = "Auraloom-2026.12.10-rc5.13",
+               namespace: str = ("https://auraloom.local/spdx/"
+                                 "REDZVoiceStudio/rc5-13-2026-12-08"),
+               created: str = "") -> None:
     packages = []
     for index, row in enumerate(rows, start=1):
         licence = row["license"] or "NOASSERTION"
@@ -296,11 +376,10 @@ def write_sbom(path: str, rows: list[dict]) -> None:
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
-        "name": "Auraloom-2026.12.10-rc5.13",
-        "documentNamespace": ("https://auraloom.local/spdx/REDZVoiceStudio/"
-                              "rc5-13-2026-12-08"),
+        "name": name,
+        "documentNamespace": namespace,
         "creationInfo": {
-            "created": f"{AUDIT_DATE}T00:00:00Z",
+            "created": created or f"{AUDIT_DATE}T00:00:00Z",
             "creators": ["Tool: tools/legal_report.py"],
             "comment": ("Licence audit of Auraloom. Statuses and obligations "
                         "are in Documentation/LEGAL/LICENSE_MATRIX.json."),
@@ -325,6 +404,10 @@ def main(argv: list[str] | None = None) -> int:
                              "будет без пакетов движка)")
     parser.add_argument("--out", default=os.path.join(
         APP, "Documentation", "LEGAL"))
+    parser.add_argument("--ui-sbom", default="",
+                        help="дополнительный SBOM только для UI/tooling "
+                             "компонентов (в канонический SBOM они попадают "
+                             "при обычной перегенерации)")
     args = parser.parse_args(argv)
 
     out = os.path.abspath(args.out)
@@ -337,6 +420,16 @@ def main(argv: list[str] | None = None) -> int:
                   ensure_ascii=False, indent=1)
         fh.write("\n")
     write_sbom(os.path.join(out, "SBOM.spdx.json"), rows)
+    if args.ui_sbom:
+        ui_path = os.path.abspath(args.ui_sbom)
+        os.makedirs(os.path.dirname(ui_path), exist_ok=True)
+        write_sbom(
+            ui_path, UI_COMPONENTS,
+            name="Auraloom-UI-Tooling-2026-12-12",
+            namespace=("https://auraloom.local/spdx/REDZVoiceStudio/"
+                       "ui-tooling-2026-12-12"),
+            created="2026-12-12")
+        print(f"UI/tooling SBOM: {ui_path}")
 
     counts: dict[str, int] = {}
     for row in rows:
