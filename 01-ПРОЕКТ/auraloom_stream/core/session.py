@@ -99,6 +99,10 @@ class Segment:
     op_id: str = ""
     captured_ts: float = 0.0
     phrase: int | None = None
+    #: Text-originated request (e.g. incoming translation already in Russian):
+    #: ASR and MT are skipped and the text goes straight to TTS. Empty for a
+    #: captured-audio segment.
+    text: str = ""
 
     def __post_init__(self) -> None:
         if not isinstance(self.pcm, np.ndarray) or self.pcm.ndim != 1:
@@ -109,6 +113,12 @@ class Segment:
             raise InvalidAudio("Segment.sample_rate must be > 0")
         if int(self.seq) < 0:
             raise InvalidAudio("Segment.seq must be >= 0")
+        if not self.text and self.pcm.size == 0:
+            raise InvalidAudio("Segment needs pcm audio or text")
+
+    @property
+    def is_text(self) -> bool:
+        return bool(self.text.strip())
 
     @property
     def frames(self) -> int:

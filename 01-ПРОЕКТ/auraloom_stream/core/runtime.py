@@ -14,8 +14,10 @@ It is deliberately model-free and device-free:
 * no torch, no PySide6, no sounddevice import - the GUI host may import it
   and the engine host may run it.
 
-Production integration is behind ``AURALOOM_STREAMING_ENGINE`` and is not
-done in this cycle: the existing engine remains the fallback.
+Production integration is behind ``AURALOOM_STREAMING_ENGINE``: the engine
+host (``tools/streaming_host.py``) submits real segments and consumes chunks
+through the existing IPC event emitters, and the old engine remains the
+fallback. The GUI host never imports torch.
 """
 
 from __future__ import annotations
@@ -561,12 +563,18 @@ class StreamingEngineCore:
     """
 
     def __init__(self, adapters: AdapterSet, config: EngineConfig | None = None,
-                 clock=time.monotonic) -> None:
+                 clock=time.monotonic, *,
+                 chunk_consumer=None, request_observer=None) -> None:
         self.config = config or EngineConfig()
         self._clock = clock
         self._lock = threading.RLock()
         self._adapters = adapters
         self._adapter_epoch = 1
+        # Product integration hooks: when a consumer is set the engine does
+        # not own a second playback path - it hands chunks to the existing
+        # product sinks (no duplicate audio ownership).
+        self._chunk_consumer = chunk_consumer
+        self._request_observer = request_observer
         self.ids = SessionIds()
         self.sessions: dict[Direction, StreamSession] = {}
         for direction in Direction:
@@ -613,6 +621,26 @@ class StreamingEngineCore:
                           partial=bool(partial), final=bool(final),
                           op_id=op_id or f"{session.session_id}-s{seq}",
                           captured_ts=self._clock(), phrase=phrase)
+        return segment if session.submit(segment) else None
+
+    def submit_text(self, direction: Direction, text: str, *,
+                    op_id: str = "", phrase: int | None = None,
+                    sample_rate: int | None = None) -> Segment | None:
+        """Queue a text-originated request (incoming translation -> TTS).
+
+        ASR/MT are skipped by the session worker; the text is already in the
+        session's target language. This is not a second pipeline - it is the
+        same session, queue, cancellation and telemetry with a text source.
+        """
+        if not str(text or "").strip():
+            return None
+        session = self.sessions[Direction(direction)]
+        seq = session.next_seq()
+        segment = Segment(
+            pcm=np.zeros(0, dtype=np.float32),
+            sample_rate=int(sample_rate or self.config.sample_rate), seq=seq,
+            op_id=op_id or f"{session.session_id}-s{seq}",
+            captured_ts=self._clock(), phrase=phrase, text=str(text))
         return segment if session.submit(segment) else None
 
     # ---------- routing invariants ----------
@@ -677,29 +705,40 @@ class StreamingEngineCore:
             session.stats.queue_wait_ms_last = int(
                 max(0.0, t0 - segment.captured_ts) * 1000
                 if segment.captured_ts else 0)
-            asr = adapters.asr.transcribe(
-                segment.pcm, segment.sample_rate,
-                None if session.source_lang in ("", "auto")
-                else session.source_lang,
-                segment.partial, token)
-            session.stats.asr_ms_last = int((self._clock() - t0) * 1000)
-            self.metrics.mark(request_id, Stage.T1)
-            if token.is_set():
-                raise RequestCancelled(token.reason or CancelReason.STOPPED)
-            if not asr.ok:
-                session.stats.empty_asr += 1
-                outcome, reason = "failed", (asr.reason or "empty_asr")
-                return
-            if adapters.echo is not None and adapters.echo.is_own_voice(
-                    asr.text):
-                session.stats.echo_skipped += 1
-                outcome, reason = "cancelled", "own_voice"
-                return
+            if segment.is_text:
+                # Text-originated request: ASR/MT already happened upstream
+                # (the incoming translation). Same session, same queue,
+                # cancellation, telemetry and sinks - not a second pipeline.
+                asr_text = segment.text
+                self.metrics.mark(request_id, Stage.T1)
+            else:
+                asr = adapters.asr.transcribe(
+                    segment.pcm, segment.sample_rate,
+                    None if session.source_lang in ("", "auto")
+                    else session.source_lang,
+                    segment.partial, token)
+                session.stats.asr_ms_last = int((self._clock() - t0) * 1000)
+                self.metrics.mark(request_id, Stage.T1)
+                if token.is_set():
+                    raise RequestCancelled(token.reason or CancelReason.STOPPED)
+                if not asr.ok:
+                    session.stats.empty_asr += 1
+                    outcome, reason = "failed", (asr.reason or "empty_asr")
+                    return
+                if adapters.echo is not None and adapters.echo.is_own_voice(
+                        asr.text):
+                    session.stats.echo_skipped += 1
+                    outcome, reason = "cancelled", "own_voice"
+                    return
+                asr_text = asr.text
             context = session.context()
             t1 = self._clock()
-            translation = adapters.mt.translate(
-                asr.text, asr.lang or session.source_lang,
-                session.target_lang, context, token)
+            if segment.is_text:
+                translation = segment.text
+            else:
+                translation = adapters.mt.translate(
+                    asr_text, session.source_lang,
+                    session.target_lang, context, token)
             session.stats.mt_ms_last = int((self._clock() - t1) * 1000)
             if token.is_set():
                 raise RequestCancelled(token.reason or CancelReason.STOPPED)
@@ -707,7 +746,7 @@ class StreamingEngineCore:
                 session.stats.mt_empty += 1
                 outcome, reason = "failed", "empty_mt"
                 return
-            session.remember(asr.text)
+            session.remember(asr_text)
             t2 = self._clock()
             self.metrics.mark(request_id, Stage.T2)
             first = True
@@ -752,9 +791,27 @@ class StreamingEngineCore:
                                    ok=(outcome in ("done", "cancelled")))
             session.stats.processed += 1
             self.metrics.end(request_id, outcome, reason)
+            if self._request_observer is not None:
+                try:
+                    self._request_observer(session.direction, request_id,
+                                           outcome, reason)
+                except Exception as exc:  # noqa: BLE001 - telemetry never kills
+                    self._errors.append(
+                        f"observer: {type(exc).__name__}: {exc}"[:300])
 
     def _play(self, session: StreamSession, request_id: str,
               chunk: AudioChunk, token) -> bool:
+        if self._chunk_consumer is not None:
+            # The product already owns playback; hand the chunk over instead
+            # of creating a second audio owner.
+            try:
+                return bool(self._chunk_consumer(
+                    session.direction, request_id, chunk, token))
+            except Exception as exc:  # noqa: BLE001
+                session.stats.errors += 1
+                self._errors.append(
+                    f"consumer: {type(exc).__name__}: {exc}"[:300])
+                raise
         accepted = False
         for sink in self.config.sinks_for(session.direction):
             self.assert_route(session.direction, sink)
@@ -839,6 +896,8 @@ class StreamingEngineCore:
         return {
             "running": self._started and not self._stop.is_set(),
             "adapter_epoch": epoch,
+            "playback_owner": ("product" if self._chunk_consumer is not None
+                               else "engine"),
             "ids": self.ids.snapshot(),
             "sessions": {d.value: s.snapshot()
                          for d, s in self.sessions.items()},
