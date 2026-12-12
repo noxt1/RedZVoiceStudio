@@ -486,19 +486,29 @@ class AppState(QObject):
                     capture_output=True, text=True, encoding="utf-8",
                     errors="replace", timeout=900, check=False,
                     env=sp.engine_env())
+                # Интегратор печатает один объект с отступами (--json):
+                # построчный разбор ловил его последнюю строку как строку.
+                raw = proc.stdout or ""
                 data = None
-                for line in reversed((proc.stdout or "").splitlines()):
-                    line = line.strip()
-                    if not line:
-                        continue
+                start = raw.find("{")
+                if start >= 0:
                     try:
-                        data = _json.loads(line)
-                        break
-                    except _json.JSONDecodeError:
-                        continue
+                        data, _end = _json.JSONDecoder().raw_decode(raw[start:])
+                    except ValueError:
+                        data = None
                 if data is None:
+                    for line in reversed(raw.splitlines()):
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            data = _json.loads(line)
+                            break
+                        except _json.JSONDecodeError:
+                            continue
+                if not isinstance(data, dict):
                     raise RuntimeError(
-                        (proc.stderr or proc.stdout or "нет JSON-ответа")[:500])
+                        (proc.stderr or raw or "нет JSON-ответа")[:500])
                 result = data.get("result", {}) or {}
                 ok = bool(result.get("ok"))
                 status = str(result.get("status", ""))
