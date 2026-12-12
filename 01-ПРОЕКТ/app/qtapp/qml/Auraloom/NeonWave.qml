@@ -9,9 +9,9 @@ Item {
     id: root
 
     property real opacityBoost: 1.0
-    property color colorFrom: "#A855F7"
-    property color colorMid: "#7C4DFF"
-    property color colorTo: "#22D3EE"
+    property color colorFrom: Theme.accent
+    property color colorMid: Theme.accentPurple
+    property color colorTo: Theme.accentCyan
     // Мягкое движение линий: только когда разрешено настройками движения.
     property bool animated: false
     property real phase: 0.0

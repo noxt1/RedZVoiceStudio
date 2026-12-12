@@ -18,7 +18,7 @@ Item {
         target: page
         property: "pressBoost"
         to: 0.0
-        duration: 620
+        duration: Motion.dur(620)
         easing.type: Easing.OutCubic
     }
     function micPulse() {
@@ -121,7 +121,7 @@ Item {
 
                     StatusPill {
                         text: appState.engineStatusText()
-                        state: {
+                        pillState: {
                             var s = appState.engineState
                             if (s === "READY") return "ready"
                             if (s === "LOADING") return "loading"
@@ -338,7 +338,25 @@ Item {
                         color: pttArea.pressed ? Theme.outgoingDeep : Theme.surface1
                         border.color: pttArea.pressed ? Theme.outgoing : Theme.borderStrong
                         border.width: 1.5
-                        Behavior on color { ColorAnimation { duration: 80 } }
+                        Behavior on color { ColorAnimation { duration: Motion.dur(Motion.button) } }
+                        Behavior on border.color { ColorAnimation { duration: Motion.dur(Motion.button) } }
+
+                        // стеклянная кромка PTT-плитки
+                        Rectangle {
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.margins: 1
+                            height: 1
+                            radius: 1
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0.0; color: "transparent" }
+                                GradientStop { position: 0.5; color: Theme.borderGlass }
+                                GradientStop { position: 1.0; color: "transparent" }
+                            }
+                            opacity: Motion.glowOn ? 0.9 : 0.35
+                        }
 
                         Column {
                             anchors.centerIn: parent
@@ -396,7 +414,7 @@ Item {
                         Item { width: 1; height: 1 }
                         StatusPill {
                             text: liveEngine.busy ? "перевожу…" : "готов"
-                            state: liveEngine.busy ? "loading" : "idle"
+                            pillState: liveEngine.busy ? "loading" : "idle"
                             pillHeight: 22
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -561,7 +579,7 @@ Item {
 
                         Text {
                             text: "УРОВЕНЬ"
-                            color: Theme.accent
+                            color: Theme.accentBright
                             font.family: Theme.fontFamilyText
                             font.pixelSize: Theme.fontTinyPx
                             font.weight: Theme.weightBold
@@ -601,16 +619,23 @@ Item {
                                     width: parent.width
                                     height: 6
                                     radius: 3
-                                    color: Theme.surface3
+                                    color: Theme.surface2
 
                                     Rectangle {
-                                        width: Math.max(2, parent.width
-                                                          * Math.min(1, page.micLevel))
+                                        width: parent.width
                                         height: 6
                                         radius: 3
                                         gradient: Theme.gradAccent
-                                        Behavior on width {
-                                            NumberAnimation { duration: 90 }
+                                        // Масштаб вместо ширины: уровень приходит часто,
+                                        // геометрия не пересчитывается.
+                                        scale: Math.min(1, page.micLevel)
+                                        transformOrigin: Item.Left
+                                        opacity: page.micLevel > 0.01 ? 1 : 0.35
+                                        Behavior on scale {
+                                            NumberAnimation { duration: Motion.dur(Motion.fast); easing.type: Easing.OutQuad }
+                                        }
+                                        Behavior on opacity {
+                                            NumberAnimation { duration: Motion.dur(Motion.fast) }
                                         }
                                     }
                                 }
@@ -637,7 +662,7 @@ Item {
 
                         Text {
                             text: "ВХОДЯЩИЙ ПЕРЕВОД"
-                            color: Theme.accent
+                            color: Theme.accentBright
                             font.family: Theme.fontFamilyText
                             font.pixelSize: Theme.fontTinyPx
                             font.weight: Theme.weightBold
@@ -691,7 +716,7 @@ Item {
                             text: liveEngine.incomingActive
                                   ? "озвучиваю"
                                   : (liveEngine.captureOn ? "слушаю игру" : "выключено")
-                            state: liveEngine.incomingActive ? "ready"
+                            pillState: liveEngine.incomingActive ? "ready"
                                    : (liveEngine.captureOn ? "loading" : "idle")
                             pillHeight: 22
                         }

@@ -116,9 +116,13 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: 10
-                                color: row.selected ? "#161C4A" : "transparent"
-                                border.color: row.selected ? Theme.accent : (rowHover.hovered ? Theme.borderStrong : "transparent")
-                                border.width: row.selected || rowHover.hovered ? 1 : 0
+                                color: row.selected ? Theme.surface3
+                                      : (rowHover.containsMouse ? Theme.surface2 : "transparent")
+                                border.color: row.selected ? Theme.accent
+                                            : (rowHover.containsMouse ? Theme.borderStrong : "transparent")
+                                border.width: row.selected || rowHover.containsMouse ? 1 : 0
+                                Behavior on color { ColorAnimation { duration: Motion.dur(Motion.hover) } }
+                                Behavior on border.color { ColorAnimation { duration: Motion.dur(Motion.hover) } }
                             }
 
                             MouseArea {
@@ -174,7 +178,7 @@ Item {
                                     width: 32
                                     height: 32
                                     radius: 8
-                                    color: playHover.hovered ? Theme.surface3 : "transparent"
+                                    color: playHover.containsMouse ? Theme.surface3 : "transparent"
                                     border.color: Theme.border
                                     border.width: 1
                                     anchors.verticalCenter: parent.verticalCenter
@@ -186,7 +190,7 @@ Item {
                                     width: 32
                                     height: 32
                                     radius: 8
-                                    color: copyHover.hovered ? Theme.surface3 : "transparent"
+                                    color: copyHover.containsMouse ? Theme.surface3 : "transparent"
                                     border.color: Theme.border
                                     border.width: 1
                                     anchors.verticalCenter: parent.verticalCenter
@@ -202,7 +206,7 @@ Item {
                         width: parent.width
                         height: 132
                         radius: Theme.radiusInner
-                        color: "#0E1438"
+                        color: Theme.surface0
                         border.width: 1
                         border.color: Theme.border
                         visible: page.adding

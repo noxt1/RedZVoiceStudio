@@ -56,9 +56,9 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 x: 0
                 width: trackArea.width
-                height: 6
-                radius: 3
-                color: Theme.surface3
+                height: Theme.sliderTrackHeight
+                radius: height / 2
+                color: Theme.surface2
             }
 
             Rectangle {
@@ -66,8 +66,8 @@ Item {
                 anchors.verticalCenter: track.verticalCenter
                 x: 0
                 width: track.width * root.pos
-                height: 6
-                radius: 3
+                height: Theme.sliderTrackHeight
+                radius: height / 2
                 color: root.accent
             }
 
@@ -77,13 +77,20 @@ Item {
                 height: 16
                 radius: 8
                 color: Theme.textPrimary
+                border.color: root.accent
+                border.width: sliderArea.containsMouse ? 2 : 0
                 anchors.verticalCenter: track.verticalCenter
                 x: track.width * root.pos - 8
-                Behavior on x { NumberAnimation { duration: 60 } }
+                scale: sliderArea.pressed ? 1.15 : (sliderArea.containsMouse ? 1.06 : 1.0)
+                Behavior on x { NumberAnimation { duration: Motion.dur(Motion.hover) } }
+                Behavior on scale { NumberAnimation { duration: Motion.dur(Motion.hover); easing.type: Easing.OutCubic } }
+                Behavior on border.width { NumberAnimation { duration: Motion.dur(Motion.hover) } }
             }
 
             MouseArea {
+                id: sliderArea
                 anchors.fill: parent
+                hoverEnabled: true
                 onPressed: update(mouseX)
                 onPositionChanged: update(mouseX)
 

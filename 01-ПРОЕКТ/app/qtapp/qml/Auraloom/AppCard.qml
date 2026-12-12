@@ -8,8 +8,8 @@ Item {
     // свойства взаимодействия с родителем (width/height по детям)
     property alias contentItem: container.children
     property bool hovered: false
-    readonly property real shadowBlur: 12
-    readonly property real shadowOpacity: 0.5
+    readonly property real shadowBlur: Theme.shadowCardBlur
+    readonly property real shadowOpacity: Theme.shadowCardOpacity
     readonly property real radius: Theme.radiusCard
 
     implicitWidth: container.implicitWidth
@@ -22,13 +22,15 @@ Item {
         width: container.implicitWidth + Theme.spaceMD * 2
         height: container.implicitHeight + Theme.spaceMD * 2
         radius: root.radius
-        color: Theme.surface0
+        gradient: Theme.gradCard
         border.color: root.hovered ? Theme.borderFocus : Theme.border
         border.width: root.hovered ? 1 : 0
         opacity: 0.85
         visible: !root.hovered
 
-        Behavior on border.width { NumberAnimation { duration: Theme.motionFast; easing: Theme.eOutCubic } }
+        Behavior on border.width {
+            NumberAnimation { duration: Motion.dur(Motion.hover); easing.type: Easing.OutCubic }
+        }
     }
 
     // Основной контейнер с контентом (сдвинут вниз для hover-эффекта)
@@ -41,22 +43,21 @@ Item {
         height: implicitHeight
         scale: root.hovered ? 1.02 : 1.0
         y: root.hovered ? -Theme.spaceXS : 0
-        Behavior on scale { NumberAnimation { duration: Theme.motionFast; easing: Theme.eOutCubic } }
-        Behavior on y { NumberAnimation { duration: Theme.motionFast; easing: Theme.eOutCubic } }
+        Behavior on scale {
+            NumberAnimation { duration: Motion.dur(Motion.hover); easing.type: Easing.OutCubic }
+        }
+        Behavior on y {
+            NumberAnimation { duration: Motion.dur(Motion.hover); easing.type: Easing.OutCubic }
+        }
 
         Rectangle {
             anchors.fill: parent
             radius: root.radius
-            color: Theme.surface0
+            gradient: Theme.gradCard
             border.color: Theme.border
             border.width: 1
             opacity: 0.95
         }
-
-        // Дети будут расположены здесь (внутренние пространство)
-        // этот Rectangle — фоновая поверхность; мы можем сделать это просто Item с отступами через Layout.
-        // Лучше: сделать в качестве контейнера для Children; мы уже использовали Item для container,
-        // и children будут размещены внутри него.
     }
 
     MouseArea {

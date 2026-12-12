@@ -14,8 +14,8 @@ Item {
     property bool active: false
     property real pressBoost: 0.0   // короткий импульс от нажатия кнопки
     property int bars: 56           // оставлено для совместимости
-    property color colorFrom: Theme.accent
-    property color colorTo: Theme.accentCyan
+    property color colorFrom: Theme.incoming
+    property color colorTo: Theme.accentMint
     property real maxHeight: height
 
     implicitWidth: 420
@@ -29,16 +29,19 @@ Item {
 
     readonly property real energy: {
         var e = Math.min(1.0, root.smoothLevel + root.pressBoost * 0.5)
-        return root.active ? Math.max(0.08, e) : Math.max(0.0, e * 0.6)
+        // Никакого декоративного пола: тишина рисуется тишиной.
+        return root.active ? Math.min(1.0, e) : Math.min(1.0, e * 0.6)
     }
 
     property real phase: 0.0
     Timer {
         // Частота ниже в Reduced Motion и ноль при выключенных анимациях:
-        // форма волны остаётся, но кадры не тратятся.
+        // форма волны остаётся, но кадры не тратятся. Без реального сигнала
+        // и без активности движка таймер стоит.
         interval: Motion.mode === "reduced" ? 66 : 33
         repeat: true
         running: root.visible && Motion.enabled
+                 && (root.active || root.level > 0.01 || root.pressBoost > 0.01)
         onTriggered: root.phase += 0.055
     }
 
@@ -94,9 +97,9 @@ Item {
         }
 
         var grad = ctx.createLinearGradient(0, 0, w, 0)
-        grad.addColorStop(0.0, "#8B5CF6")
-        grad.addColorStop(0.5, "#3B82F6")
-        grad.addColorStop(1.0, "#22D3EE")
+        grad.addColorStop(0.0, root.colorFrom)
+        grad.addColorStop(0.5, Theme.accentBlue)
+        grad.addColorStop(1.0, root.colorTo)
 
         // тело волны: зеркально сверху и снизу от оси
         var step = 3
@@ -128,7 +131,7 @@ Item {
                 ctx.lineTo(x3, y3)
         }
         ctx.globalAlpha = 0.22 + Math.min(1.0, e) * 0.18
-        ctx.strokeStyle = "#22D3EE"
+        ctx.strokeStyle = root.colorTo
         ctx.lineWidth = 6
         ctx.stroke()
 

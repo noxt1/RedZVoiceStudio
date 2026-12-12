@@ -11,6 +11,28 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-12 (Liquid Glass: QML-реализация эталонного дизайна)
+
+- Ветка `ui/liquid-glass-implementation-2026-12-12` от `b3d8a7a` (worktree
+  `B:\Auraloom-Wave-UI\qml`); `main` не тронут, push/merge не выполнялись.
+- `Theme.qml`/`Motion.qml` дополнены токенами из
+  `UI_REFERENCE_2026-12-12/ui_design_tokens.json`; старые имена сохранены.
+- Перестилизованы общие компоненты (Card, Panel, AppCard, AppButton,
+  StatusPill, AppTabs/AppTab, SideNav/SideNavEntry, StatusBar, HeroBanner,
+  MicOrb, WaveBars, ModeSegment, ModelPipelineCard, StartupVeil) и семь
+  страниц; сайдбар 208 preferred (196–224), пункты 36+4, статус-бар 36.
+- Движение: тайминги Motion (hover/button/indicator/cardState/panel/page/
+  startup), все анимации от реального состояния; таймеры MicOrb/WaveBars
+  останавливаются без сигнала и активности; убраны декоративный пол уровня
+  и демо-спарклайн.
+- Исправлено: `MouseArea.hovered` → `containsMouse` (hover не работал),
+  `StatusPill.state` → `pillState` в LivePage/shot_main.
+- Проверки: qmllint 51 файл — 0 errors (exit 0); `tools/run_tests.py ui` —
+  515 OK, 2 FAIL из-за отсутствующих аудио-эталонов подсказок; offscreen
+  smoke PASS; матрица 126 PNG (3 размера, масштаб 100/125/150/200 %,
+  Full/Reduced/Off) PASS. Отчёт:
+  `Documentation/UI_REFERENCE_2026-12-12/LIQUID_GLASS_IMPLEMENTATION_REPORT.md`.
+
 ## 2026-12-12 (интеграция Stage 6.1 + UI-Motion — финальная сборка)
 
 - Ветка `integration/stage6-1-ui-motion-final-2026-12-12` от `3270e4f`

@@ -1,7 +1,7 @@
 import QtQuick
 import Auraloom 1.0
 
-/// Верхняя вкладка приложения (как в референсе).
+/// Верхняя вкладка приложения: стеклянная капсула с hover и активным состоянием.
 Item {
     id: root
 
@@ -11,15 +11,30 @@ Item {
     signal clicked()
 
     implicitWidth: 120
-    implicitHeight: 44
+    implicitHeight: Theme.tabsHeight
 
     Rectangle {
         anchors.fill: parent
-        color: root.active ? Theme.surface1 : "transparent"
+        radius: Theme.radiusControl
+        color: root.active ? Theme.surface2 : "transparent"
         border.color: root.active ? Theme.accent : "transparent"
         border.width: root.active ? 2 : 0
-        radius: Theme.radiusControl
-        Behavior on color { ColorAnimation { duration: Theme.motionFast } }
+
+        Behavior on color {
+            ColorAnimation { duration: Motion.dur(Motion.indicator); easing.type: Easing.OutCubic }
+        }
+        Behavior on border.width {
+            NumberAnimation { duration: Motion.dur(Motion.indicator) }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: "#FFFFFF"
+            opacity: tabHover.containsMouse && !root.active
+                     ? Theme.hoverOverlayOpacity : 0.0
+            Behavior on opacity { NumberAnimation { duration: Motion.dur(Motion.hover) } }
+        }
     }
 
     Text {
@@ -29,9 +44,11 @@ Item {
         font.family: Theme.fontFamilyText
         font.pixelSize: Theme.fontBodyPx
         font.weight: root.active ? Theme.weightSemiBold : Theme.weightMedium
+        Behavior on color { ColorAnimation { duration: Motion.dur(Motion.indicator) } }
     }
 
     MouseArea {
+        id: tabHover
         anchors.fill: parent
         onClicked: root.clicked()
         hoverEnabled: true

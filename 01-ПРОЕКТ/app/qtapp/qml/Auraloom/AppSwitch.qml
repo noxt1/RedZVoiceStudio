@@ -12,8 +12,8 @@ Item {
 
     signal toggled(bool checked)
 
-    implicitWidth: root.label === "" ? 52 : labelText.implicitWidth + 60
-    implicitHeight: 30
+    implicitWidth: root.label === "" ? Theme.switchWidth : labelText.implicitWidth + Theme.switchWidth + Theme.spaceXS
+    implicitHeight: Theme.switchHeight
 
     Row {
         anchors.verticalCenter: parent.verticalCenter
@@ -21,24 +21,24 @@ Item {
 
         Rectangle {
             id: track
-            width: 52
-            height: 30
-            radius: 15
+            width: Theme.switchWidth
+            height: Theme.switchHeight
+            radius: height / 2
             color: root.checked ? root.onColor : root.offColor
             border.color: root.checked ? root.onColor : Theme.borderStrong
             border.width: 1
-            Behavior on color { ColorAnimation { duration: Motion.dur(Theme.motionBase) } }
+            Behavior on color { ColorAnimation { duration: Motion.dur(Motion.base) } }
 
             Rectangle {
                 id: handle
-                width: 24
-                height: 24
-                radius: 12
+                width: Theme.switchHeight - 6
+                height: Theme.switchHeight - 6
+                radius: height / 2
                 color: Theme.textPrimary
                 anchors.verticalCenter: parent.verticalCenter
                 x: root.checked ? parent.width - width - 3 : 3
-                Behavior on x { NumberAnimation { duration: Motion.dur(Theme.motionBase); easing: Theme.eOutCubic } }
-                Behavior on scale { NumberAnimation { duration: Motion.dur(Theme.motionFast) } }
+                Behavior on x { NumberAnimation { duration: Motion.dur(Motion.base); easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: Motion.dur(Motion.fast) } }
             }
         }
 

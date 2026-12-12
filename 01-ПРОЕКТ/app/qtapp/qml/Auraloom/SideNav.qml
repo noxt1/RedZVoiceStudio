@@ -10,7 +10,7 @@ Item {
     property int currentIndex: -1
     signal itemActivated(int index)
 
-    implicitWidth: 220
+    implicitWidth: Theme.sidebarWidth
     implicitHeight: parent ? parent.height : 600
 
     Flickable {
@@ -22,10 +22,10 @@ Item {
 
         Column {
             id: column
-            x: Theme.spaceLG
+            x: Theme.spaceMD
             y: Theme.spaceLG
-            width: flick.width - Theme.spaceLG * 2
-            spacing: Theme.spaceMD
+            width: flick.width - Theme.spaceMD * 2
+            spacing: Theme.navItemSpacing
 
             Repeater {
                 model: root.items

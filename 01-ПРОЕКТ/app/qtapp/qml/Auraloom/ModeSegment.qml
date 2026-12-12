@@ -12,7 +12,7 @@ Item {
     property bool vertical: false
     property bool compact: false
 
-    implicitHeight: vertical ? layout.height : 44
+    implicitHeight: vertical ? layout.height : Theme.tabsHeight
     implicitWidth: vertical ? 260 : layout.width
 
     readonly property var modes: [
@@ -32,20 +32,55 @@ Item {
         Repeater {
             model: root.modes
             delegate: Item {
+                id: modeItem
                 width: root.vertical ? root.width
                                      : (root.compact ? 60 : 72)
-                height: root.vertical ? 34 : 44
+                height: root.vertical ? 34 : Theme.tabsHeight
 
                 readonly property bool active: root.value === modelData.code
 
                 Rectangle {
+                    id: modeBg
                     anchors.fill: parent
                     radius: Theme.radiusControl
-                    gradient: active ? Theme.gradAccent : null
-                    color: active ? "transparent" : "#10163A"
+                    color: Theme.surface1
                     border.width: 1
-                    border.color: active ? Theme.accent : Theme.border
-                    opacity: active ? 1.0 : (hover.containsMouse ? 0.85 : 0.65)
+                    border.color: modeItem.active ? Theme.accent : Theme.border
+                    opacity: modeItem.active ? 1.0 : (modeHover.containsMouse ? 0.9 : 0.72)
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: Motion.dur(Motion.indicator)
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                    Behavior on border.color {
+                        ColorAnimation { duration: Motion.dur(Motion.indicator) }
+                    }
+                }
+
+                // активная градиентная заливка поверх стекла
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.radiusControl
+                    gradient: Theme.gradAccentChip
+                    opacity: modeItem.active ? 1.0 : 0.0
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: Motion.dur(Motion.indicator)
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                }
+
+                // hover-подсветка
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.radiusControl
+                    color: "#FFFFFF"
+                    opacity: modeHover.containsMouse && !modeItem.active
+                             ? Theme.hoverOverlayOpacity : 0.0
+                    Behavior on opacity { NumberAnimation { duration: Motion.dur(Motion.hover) } }
                 }
 
                 Row {
@@ -55,22 +90,24 @@ Item {
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
                         source: modelData.icon
-                        color: active ? "#FFFFFF" : Theme.textSecondary
+                        color: modeItem.active ? Theme.accentInk : Theme.textSecondary
                         size: 15
+                        Behavior on color { ColorAnimation { duration: Motion.dur(Motion.indicator) } }
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.label
                         visible: root.vertical || !root.compact
-                        color: active ? "#FFFFFF" : Theme.textSecondary
+                        color: modeItem.active ? Theme.accentInk : Theme.textSecondary
                         font.family: Theme.fontFamilyText
-                        font.pixelSize: 11
-                        font.weight: active ? Theme.weightSemiBold : Theme.weightRegular
+                        font.pixelSize: Theme.fontTinyPx
+                        font.weight: modeItem.active ? Theme.weightSemiBold : Theme.weightRegular
+                        Behavior on color { ColorAnimation { duration: Motion.dur(Motion.indicator) } }
                     }
                 }
 
                 MouseArea {
-                    id: hover
+                    id: modeHover
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor

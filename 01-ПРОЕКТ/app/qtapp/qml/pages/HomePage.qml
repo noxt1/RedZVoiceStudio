@@ -27,7 +27,7 @@ Item {
         target: page
         property: "pressBoost"
         to: 0.0
-        duration: 620
+        duration: Motion.dur(620)
         easing.type: Easing.OutCubic
     }
     function micPulse() {
@@ -296,9 +296,9 @@ Item {
                             Rectangle {
                                 id: startBtn
                                 width: Math.max(150, Math.min(190, parent.width * 0.22))
-                                height: 44
+                                height: Theme.buttonHeight
                                 radius: Theme.radiusControl
-                                gradient: Theme.gradAccent
+                                gradient: Theme.gradAccentChip
 
                                 Glow {
                                     anchors.fill: parent
@@ -315,13 +315,13 @@ Item {
                                     Icon {
                                         anchors.verticalCenter: parent.verticalCenter
                                         source: page.listening ? "icons/stop.svg" : "icons/mic.svg"
-                                        color: "#FFFFFF"
+                                        color: Theme.accentInk
                                         size: 16
                                     }
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: page.listening ? "Остановить" : "Начать слушать"
-                                        color: "#FFFFFF"
+                                        color: Theme.accentInk
                                         font.family: Theme.fontFamilyText
                                         font.pixelSize: 13
                                         font.weight: Theme.weightSemiBold
@@ -343,11 +343,12 @@ Item {
                             Rectangle {
                                 id: pttBtn
                                 width: Math.max(138, Math.min(176, parent.width * 0.20))
-                                height: 44
+                                height: Theme.buttonHeight
                                 radius: Theme.radiusControl
-                                color: pttArea.pressed ? Theme.surface3 : "#10163A"
+                                color: pttArea.pressed ? Theme.surface3 : Theme.surface1
                                 border.width: 1
                                 border.color: Theme.accent
+                                Behavior on color { ColorAnimation { duration: Motion.dur(Motion.button) } }
 
                                 Glow {
                                     anchors.fill: parent
@@ -641,9 +642,11 @@ Item {
                                     // последняя («Фразы») уезжает за карточку
                                     height: Math.max(22, Math.min(38, (parent.height - 34) / 4 - 6))
                                     radius: Theme.radiusControl
-                                    color: qa.containsMouse ? Theme.surface2 : "#10163A"
+                                    color: qa.containsMouse ? Theme.surface2 : Theme.surface1
                                     border.width: 1
-                                    border.color: Theme.border
+                                    border.color: qa.containsMouse ? Theme.borderStrong : Theme.border
+                                    Behavior on color { ColorAnimation { duration: Motion.dur(Motion.hover) } }
+                                    Behavior on border.color { ColorAnimation { duration: Motion.dur(Motion.hover) } }
 
                                     Row {
                                         anchors.left: parent.left
@@ -869,9 +872,10 @@ Item {
                                 height: page.narrow ? 30 : 36
                                 radius: width / 2
                                 anchors.verticalCenter: parent.verticalCenter
-                                color: swap.containsMouse ? Theme.surface2 : "#10163A"
+                                color: swap.containsMouse ? Theme.surface2 : Theme.surface1
                                 border.width: 1
                                 border.color: Theme.border
+                                Behavior on color { ColorAnimation { duration: Motion.dur(Motion.hover) } }
                                 Icon {
                                     anchors.centerIn: parent
                                     source: "icons/compare.svg"
@@ -891,7 +895,7 @@ Item {
                                 width: (parent.width - (page.narrow ? 38 : 44)) / 2
                                 height: 36
                                 radius: Theme.radiusControl
-                                color: "#10163A"
+                                color: Theme.surface1
                                 border.width: 1
                                 border.color: Theme.border
                                 Text {
@@ -1079,8 +1083,8 @@ Item {
                                 width: (parent.width - 8) / 2
                                 height: 32
                                 radius: Theme.radiusControl
-                                gradient: page.ready ? null : Theme.gradAccent
-                                color: page.ready ? "#10163A" : "transparent"
+                                gradient: page.ready ? null : Theme.gradAccentChip
+                                color: page.ready ? Theme.surface1 : "transparent"
                                 border.width: page.ready ? 1 : 0
                                 border.color: Theme.border
                                 opacity: page.ready ? 0.5 : 1
@@ -1091,13 +1095,13 @@ Item {
                                     Icon {
                                         anchors.verticalCenter: parent.verticalCenter
                                         source: "icons/play.svg"
-                                        color: page.ready ? Theme.textSecondary : "#FFFFFF"
+                                        color: page.ready ? Theme.textSecondary : Theme.accentInk
                                         size: 13
                                     }
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: "Запустить"
-                                        color: page.ready ? Theme.textSecondary : "#FFFFFF"
+                                        color: page.ready ? Theme.textSecondary : Theme.accentInk
                                         font.family: Theme.fontFamilyText
                                         font.pixelSize: 11
                                     }
@@ -1114,7 +1118,7 @@ Item {
                                 width: (parent.width - 8) / 2
                                 height: 32
                                 radius: Theme.radiusControl
-                                color: "#10163A"
+                                color: Theme.surface1
                                 border.width: 1
                                 border.color: Theme.dangerDeep
                                 opacity: page.ready ? 1 : 0.5

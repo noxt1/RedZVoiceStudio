@@ -19,7 +19,7 @@ Item {
         target: page
         property: "pressBoost"
         to: 0.0
-        duration: 620
+        duration: Motion.dur(620)
         easing.type: Easing.OutCubic
     }
     function micPulse() {
@@ -309,7 +309,7 @@ Item {
                                   ? "Собрать из выбранных (" + voiceController.selectedCount + ")"
                                   : "Собрать из всех записей"
                             iconSource: "icons/sparkles.svg"
-                            baseColor: Theme.accent
+                            baseColor: Theme.accentPrimaryFill
                             onClicked: voiceController.buildReference()
                         }
 
@@ -576,7 +576,7 @@ Item {
                         width: 56
                         height: parent.height
                         radius: 10
-                        color: prevHover.hovered ? Theme.surface2 : Theme.surface1
+                        color: prevHover.containsMouse ? Theme.surface2 : Theme.surface1
                         border.color: Theme.border
                         border.width: 1
                         Icon {
@@ -646,7 +646,7 @@ Item {
                         width: 56
                         height: parent.height
                         radius: 10
-                        color: nextHover.hovered ? Theme.surface2 : Theme.surface1
+                        color: nextHover.containsMouse ? Theme.surface2 : Theme.surface1
                         border.color: Theme.border
                         border.width: 1
                         Icon {
@@ -669,7 +669,7 @@ Item {
                         controlHeight: 56
                         text: voiceController.recording ? "Остановить" : "Записать"
                         iconSource: voiceController.recording ? "icons/stop.svg" : "icons/record.svg"
-                        baseColor: voiceController.recording ? Theme.danger : Theme.accent
+                        baseColor: voiceController.recording ? Theme.danger : Theme.accentPrimaryFill
                         onClicked: {
                             page.micPulse()
                             voiceController.toggleRecording()
@@ -808,7 +808,8 @@ Item {
                             anchors.fill: parent
                             visible: !model.isHeader
                             radius: 7
-                            color: takeRow.picked ? "#20180E" : "transparent"
+                            color: takeRow.picked ? Theme.surface3 : "transparent"
+                            Behavior on color { ColorAnimation { duration: Motion.dur(Motion.cardState) } }
                         }
 
                         MouseArea {
@@ -837,12 +838,14 @@ Item {
                                 color: takeRow.picked ? Theme.accent : Theme.surface1
                                 border.color: takeRow.picked ? Theme.accent : Theme.border
                                 border.width: 1
+                                Behavior on color { ColorAnimation { duration: Motion.dur(Motion.indicator) } }
+                                Behavior on border.color { ColorAnimation { duration: Motion.dur(Motion.indicator) } }
 
                                 Icon {
                                     anchors.centerIn: parent
                                     source: "icons/check.svg"
                                     size: 12
-                                    color: "#1A1206"
+                                    color: Theme.accentInk
                                     visible: takeRow.picked
                                 }
                                 MouseArea {

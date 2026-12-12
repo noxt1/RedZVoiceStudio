@@ -5,7 +5,9 @@ import Auraloom 1.0
 Item {
     id: root
 
-    property var values: [0.2, 0.35, 0.3, 0.6, 0.45, 0.75, 0.5, 0.62, 0.9]
+    // Значения приходят только из реальных измерений; пусто = пусто,
+    // без демонстрационной кривой.
+    property var values: []
     property color lineColor: Theme.accentCyan
 
     implicitWidth: 180
@@ -28,8 +30,8 @@ Item {
             for (var i = 0; i < v.length; i++) maxV = Math.max(maxV, v[i])
 
             var g = ctx.createLinearGradient(0, 0, 0, h)
-            g.addColorStop(0, "#22D3EE")
-            g.addColorStop(1, "#7C4DFF")
+            g.addColorStop(0, "#52DAFE")
+            g.addColorStop(1, "#4F6BF0")
 
             ctx.strokeStyle = g
             ctx.lineWidth = 2
@@ -48,8 +50,8 @@ Item {
             ctx.lineTo(0, h)
             ctx.closePath()
             var fill = ctx.createLinearGradient(0, 0, 0, h)
-            fill.addColorStop(0, "rgba(88, 101, 242, 0.35)")
-            fill.addColorStop(1, "rgba(88, 101, 242, 0.0)")
+            fill.addColorStop(0, "rgba(79, 107, 240, 0.35)")
+            fill.addColorStop(1, "rgba(79, 107, 240, 0.0)")
             ctx.fillStyle = fill
             ctx.fill()
         }

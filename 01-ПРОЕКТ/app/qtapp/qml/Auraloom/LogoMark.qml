@@ -38,7 +38,7 @@ Item {
         anchors.fill: tile
         anchors.margins: 1.5
         radius: tile.radius - 1
-        color: "#0B1030"
+        color: Theme.surface0
         opacity: 0.55
         visible: root.withTile
     }
@@ -57,9 +57,9 @@ Item {
             var lw = Math.max(3, w * 0.15)
 
             var g = ctx.createLinearGradient(0, h, w, 0)
-            g.addColorStop(0, "#C084FC")
-            g.addColorStop(0.55, "#7C4DFF")
-            g.addColorStop(1, "#22D3EE")
+            g.addColorStop(0, "#7A8DFF")
+            g.addColorStop(0.55, "#8B54EF")
+            g.addColorStop(1, "#52DAFE")
             ctx.strokeStyle = g
             ctx.lineWidth = lw
             ctx.lineCap = "round"
@@ -73,8 +73,8 @@ Item {
 
             // правая нога — с неоновым цианом
             var g2 = ctx.createLinearGradient(w * 0.4, h * 0.1, w, h * 0.92)
-            g2.addColorStop(0, "#7C4DFF")
-            g2.addColorStop(1, "#22D3EE")
+            g2.addColorStop(0, "#8B54EF")
+            g2.addColorStop(1, "#52DAFE")
             ctx.strokeStyle = g2
             ctx.beginPath()
             ctx.moveTo(w * 0.44, h * 0.10)
@@ -82,7 +82,7 @@ Item {
             ctx.stroke()
 
             // перекладина
-            ctx.strokeStyle = "#22D3EE"
+            ctx.strokeStyle = "#52DAFE"
             ctx.beginPath()
             ctx.moveTo(w * 0.26, h * 0.64)
             ctx.lineTo(w * 0.70, h * 0.64)

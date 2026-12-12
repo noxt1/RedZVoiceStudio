@@ -40,7 +40,25 @@ Item {
             color: Theme.surface1
             border.color: input.activeFocus ? Theme.borderFocus : Theme.border
             border.width: input.activeFocus ? 1.5 : 1
-            Behavior on border.color { ColorAnimation { duration: Theme.motionFast } }
+            Behavior on border.color { ColorAnimation { duration: Motion.dur(Motion.button) } }
+            Behavior on border.width { NumberAnimation { duration: Motion.dur(Motion.button) } }
+
+            // верхний блик поля ввода
+            Rectangle {
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.margins: 1
+                height: 1
+                radius: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.5; color: Theme.borderGlass }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+                opacity: Motion.glowOn ? 0.8 : 0.3
+            }
 
             TextInput {
                 id: input

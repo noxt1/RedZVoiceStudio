@@ -6,8 +6,8 @@ import Auraloom 1.0
 Rectangle {
     id: root
 
-    implicitHeight: 38
-    color: "#070B24"
+    implicitHeight: Theme.statusBarHeight
+    color: Theme.statusBar
 
     Rectangle {
         height: 1
@@ -19,9 +19,9 @@ Rectangle {
 
     Row {
         anchors.left: parent.left
-        anchors.leftMargin: 16
+        anchors.leftMargin: Theme.spaceMD
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 8
+        spacing: Theme.spaceXS
 
         LogoMark { size: 20; withTile: false; glow: 0.0 }
 
@@ -30,13 +30,13 @@ Rectangle {
             text: brandName + "  v" + window.version
             color: Theme.textMuted
             font.family: Theme.fontFamilyMono
-            font.pixelSize: 11
+            font.pixelSize: Theme.fontTinyPx
         }
     }
 
     Row {
         anchors.centerIn: parent
-        spacing: 8
+        spacing: Theme.spaceXS
 
         Rectangle {
             width: 8
@@ -44,21 +44,33 @@ Rectangle {
             radius: 4
             anchors.verticalCenter: parent.verticalCenter
             color: appState.engineState === "READY" ? Theme.success
-                 : (appState.engineState === "LOADING" ? Theme.warning : Theme.textMuted)
+                 : (appState.engineState === "LOADING" ? Theme.warning
+                    : (appState.engineState === "ERROR" ? Theme.danger : Theme.textMuted))
+            Behavior on color { ColorAnimation { duration: Motion.dur(Motion.cardState) } }
+
+            // Пульс только при реальной загрузке движка.
+            SequentialAnimation on opacity {
+                running: appState.engineState === "LOADING" && Motion.enabled
+                loops: Animation.Infinite
+                alwaysRunToEnd: true
+                NumberAnimation { to: 0.3; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
+                NumberAnimation { to: 1.0; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
+            }
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: appState.engineState === "READY" ? "Все системы в порядке"
-                 : (appState.engineState === "LOADING" ? "Загрузка моделей…" : "Движок остановлен")
+                 : (appState.engineState === "LOADING" ? "Загрузка моделей…"
+                    : (appState.engineState === "ERROR" ? "Ошибка движка" : "Движок остановлен"))
             color: Theme.textSecondary
             font.family: Theme.fontFamilyText
-            font.pixelSize: 11
+            font.pixelSize: Theme.fontTinyPx
         }
     }
 
     Row {
         anchors.right: parent.right
-        anchors.rightMargin: 16
+        anchors.rightMargin: Theme.spaceMD
         anchors.verticalCenter: parent.verticalCenter
         spacing: 7
 
@@ -67,13 +79,14 @@ Rectangle {
             source: "icons/volume.svg"
             color: appState.bridgeOn ? Theme.accentCyan : Theme.textMuted
             size: 15
+            Behavior on color { ColorAnimation { duration: Motion.dur(Motion.cardState) } }
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: appState.bridgeOn ? "Мост в кабель: включён" : "Мост в кабель: выключен"
             color: appState.bridgeOn ? Theme.textSecondary : Theme.textMuted
             font.family: Theme.fontFamilyText
-            font.pixelSize: 11
+            font.pixelSize: Theme.fontTinyPx
         }
     }
 }
