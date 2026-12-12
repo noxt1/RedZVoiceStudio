@@ -11,6 +11,33 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-12 (Stage 6: ONEDIR-приёмка — полная сборка и установленный GUI)
+
+- Ветка `verify/stage6-onedir-acceptance-2026-12-12` от проверенного HEAD
+  `e1e1741`; `main` не тронут, merge/push не было.
+- ONEDIR собирался по `app/auraloom_steam.spec` (PyInstaller 6.22.3, Python
+  3.14.7) + движок из `02-АРХИВ/Auraloom-previous/engine` по
+  `packaging_rules.iter_engine_files` + seed-артефакт `engine.streaming`.
+- Исправлены упаковочные дефекты Stage 6: в ONEDIR не попадали
+  `streaming_host.py`, `stream_component_loader.py`,
+  `streaming_engine_integration.py`, `streaming_engine_smoke.py`,
+  `tools/zonos_prefix/` и `auraloom_stream`; `_internal` в `sys.path` движка
+  подхватывал `_socket.pyd` приложения (Python 3.14) и ломал движок 3.12.
+  Модуль теперь лежит в `stream_pkg/`; добавлены регрессионные тесты.
+- Исправлен разбор JSON в карточке компонентов GUI (`app_state.py`): вывод
+  интегратора с отступами разбирался построчно. Карточка теперь завершает
+  update (все стадии PASS), но пишет во временный реестр - дефект зафиксирован.
+- Проверено: release-gate 5/5, distribution gate, полный набор **1582 OK,
+  1 skip**, IPC v3 (11/11), потоковый набор (14 PASS, 1 UNVERIFIED -
+  счётчики маршрутизации), Component Lifecycle update/rollback/failure на
+  установленном комплекте с побайтовым сохранением пользовательских данных,
+  кэша моделей и файлов приложения.
+- Артефакты: `B:\Auraloom-Stage6-ONEDIR-Acceptance-2026-12-12\` (ONEDIR,
+  поставка, логи, хэши). Отчёт:
+  `Documentation/REPORTS/STAGE6_ONEDIR_ACCEPTANCE_REPORT.md`.
+- Вердикт: **READY WITH CONDITIONS**; открыты дефекты возврата TTS
+  Qwen -> Zonos без восстановления, временного реестра в GUI-карточке и др.
+
 ## 2026-12-12 (Stage 6: интеграция Streaming Engine и мультимодельный runtime)
 
 - Ветка `integration/stage6-engine-integration-2026-12-12` от `a401459`
