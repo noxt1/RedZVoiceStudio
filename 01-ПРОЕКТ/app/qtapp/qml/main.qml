@@ -152,6 +152,7 @@ Window {
 
                     delegate: Item {
                         id: navItem
+                        objectName: "navItem_" + modelData.key
                         width: navColumn.width
                         height: Theme.navItemHeight
 
@@ -225,7 +226,12 @@ Window {
                             cursorShape: Qt.PointingHandCursor
                             onEntered: navItem.hovered = true
                             onExited: navItem.hovered = false
-                            onClicked: window.section = modelData.key
+                            onClicked: {
+                                // Клик по уже открытому разделу детерминирован:
+                                // страница не пересоздаётся и не блокируется.
+                                if (window.section !== modelData.key)
+                                    window.section = modelData.key
+                            }
                         }
                     }
                 }

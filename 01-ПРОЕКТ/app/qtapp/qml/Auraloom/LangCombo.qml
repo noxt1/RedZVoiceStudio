@@ -141,8 +141,9 @@ Item {
                         onClicked: {
                             if (item.index < 0 || item.index >= root.items.length)
                                 return
-                            root.currentIndex = item.index
-                            root.currentLabel = root.items[item.index].label
+                            // Управляемый: currentIndex/currentLabel не
+                            // присваиваем локально (это разрывает биндинг
+                            // потребителя); состояние вернёт владелец.
                             dropdown.close()
                             root.changed(item.index)
                         }

@@ -176,8 +176,11 @@ Item {
                             onEntered: item.hovered = true
                             onExited: item.hovered = false
                             onClicked: {
-                                root.currentIndex = item.index
-                                root.currentText = root.itemLabel(item.index)
+                                // Управляемый: не присваиваем currentIndex/
+                                // currentText, иначе разрывается биндинг
+                                // потребителя и после этого комбобокс
+                                // показывает устаревший выбор. Состояние
+                                // приходит обратно от appState.
                                 popup.close()
                                 root.activated(item.index)
                             }

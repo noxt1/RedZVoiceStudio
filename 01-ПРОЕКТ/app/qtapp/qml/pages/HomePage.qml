@@ -81,9 +81,14 @@ Item {
         if (out.length === 0)
             out.push({ "label": "нет профилей — создайте на вкладке «Голос»", "value": "" })
         page.profileItems = out
-        var idx = 0
+        // Честный индекс: если активного профиля нет в списке, ничего не
+        // подсвечиваем (раньше молча показывался первый элемент).
+        var idx = -1
         for (var j = 0; j < out.length; j++)
             if (out[j].value === appState.activeProfile) idx = j
+        if (idx < 0 && appState.activeProfile === "" && out.length > 0
+                && out[0].value === "")
+            idx = 0
         page.profileIndex = idx
     }
 
@@ -812,6 +817,7 @@ Item {
                         }
 
                         AppCombo {
+                            objectName: "homeProfileCombo"
                             width: parent.width
                             height: 38
                             model: page.profileItems
@@ -827,7 +833,10 @@ Item {
                                     page.navigate("voices")
                                     return
                                 }
-                                appState.setProfile(name)
+                                // Повторный выбор активного профиля ничего
+                                // не сбрасывает и не блокирует.
+                                if (name !== appState.activeProfile)
+                                    appState.setProfile(name)
                             }
                         }
                     }

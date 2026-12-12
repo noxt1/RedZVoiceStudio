@@ -878,6 +878,8 @@ class AppState(QObject):
         code = (code or "").strip().lower()
         if code not in ("auto", "full", "balanced", "reduced"):
             return
+        if code == self._motion_mode:
+            return
         self._motion_mode = code
         self._save_settings()
         self.motionSettingsChanged.emit()
@@ -899,6 +901,8 @@ class AppState(QObject):
         try:
             value = max(50, min(200, int(value)))
         except (TypeError, ValueError):
+            return
+        if value == self._motion_speed:
             return
         self._motion_speed = value
         self._save_settings()
@@ -936,6 +940,8 @@ class AppState(QObject):
         try:
             value = max(0, min(100, int(value)))
         except (TypeError, ValueError):
+            return
+        if value == self._ui_sound_volume:
             return
         self._ui_sound_volume = value
         self._save_settings()
@@ -999,6 +1005,9 @@ class AppState(QObject):
     def setMode(self, code: str) -> None:
         code = (code or "").strip().lower()
         if code not in ("fast", "balanced", "quality", "manual"):
+            return
+        # Повторный клик по активному сегменту — не событие.
+        if code == self._mode:
             return
         self._mode = code
         eng = getattr(self, "_live_engine", None)
@@ -1230,7 +1239,9 @@ class AppState(QObject):
 
     @Slot(int)
     def setVoiceVolume(self, value: int) -> None:
-        self._voice_volume = max(0, min(150, int(value)))
+        new_value = max(0, min(150, int(value)))
+        changed = new_value != self._voice_volume
+        self._voice_volume = new_value
         # Это громкость ПЕРЕВОДА в кабеле, а не микрофона: mic_gain не трогаем.
         eng = getattr(self, "_live_engine", None)
         if eng is not None:
@@ -1244,6 +1255,9 @@ class AppState(QObject):
                     phrase_gain=max(0.0, min(2.0, self._voice_volume / 100.0)))
             except Exception:
                 pass
+        # Повторное нажатие на то же значение не должно перестраивать UI.
+        if not changed:
+            return
         self._save_settings()
         self.settingsChanged.emit()
 
@@ -1335,7 +1349,9 @@ class AppState(QObject):
 
     @Slot(int)
     def setIncomingVolume(self, value: int) -> None:
-        self._incoming_volume = max(0, min(150, int(value)))
+        new_value = max(0, min(150, int(value)))
+        changed = new_value != self._incoming_volume
+        self._incoming_volume = new_value
         eng = getattr(self, "_live_engine", None)
         if eng is not None:
             try:
@@ -1350,6 +1366,8 @@ class AppState(QObject):
                     monitor_gain=max(0.0, min(1.5, self._incoming_volume / 100.0)))
             except Exception:
                 pass
+        if not changed:
+            return
         self._save_settings()
         self.settingsChanged.emit()
 
@@ -1458,13 +1476,17 @@ class AppState(QObject):
         name = (name or "").strip()
         if not name:
             return
+        changed = name != self._active_profile
         try:
             sp.set_active_profile(name)
         except Exception as exc:
             self.statusMessage.emit(f"профиль не переключился: {exc}", "err")
             return
         self._active_profile = name
-        self.profilesChanged.emit()
+        # Повторный выбор того же профиля не должен перестраивать страницы;
+        # движку голос всё равно применяем заново (он мог перезапуститься).
+        if changed:
+            self.profilesChanged.emit()
         # Если движок уже загружен, меняем тембр на лету — без перезапуска
         # и без повторной загрузки моделей.
         eng = getattr(self, "_live_engine", None)
@@ -1780,7 +1802,10 @@ class AppState(QObject):
 
     @Slot(int)
     def setLiveliness(self, level: int) -> None:
-        self._liveliness = max(0, min(3, int(level)))
+        level = max(0, min(3, int(level)))
+        if level == self._liveliness:
+            return
+        self._liveliness = level
         self.livelinessChanged.emit()
 
     @Slot(int)

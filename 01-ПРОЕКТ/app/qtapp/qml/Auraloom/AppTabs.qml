@@ -88,7 +88,8 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        root.currentIndex = tabDelegate.tabIndex
+                        // Управляемый компонент: текущую вкладку задаёт
+                        // потребитель через currentIndex, здесь только сигнал.
                         root.tabSelected(tabDelegate.tabIndex)
                     }
                 }

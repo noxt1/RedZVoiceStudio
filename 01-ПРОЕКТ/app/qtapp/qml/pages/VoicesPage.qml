@@ -74,10 +74,15 @@ Item {
             out.push({ "label": "по умолчанию", "value": "" })
         }
         page.profileItems = out
-        var idx = 0
+        // Честный индекс: placeholder «по умолчанию» активен только когда
+        // активного профиля действительно нет.
+        var idx = -1
         for (var j = 0; j < out.length; j++) {
             if (out[j].value === appState.activeProfile) idx = j
         }
+        if (idx < 0 && appState.activeProfile === "" && out.length > 0
+                && out[0].value === "")
+            idx = 0
         page.profileIndex = idx
     }
 
@@ -335,6 +340,7 @@ Item {
                         spacing: 10
 
                         AppCombo {
+                            objectName: "voicesProfileCombo"
                             width: 180
                             anchors.verticalCenter: parent.verticalCenter
                             model: page.profileItems
@@ -342,10 +348,15 @@ Item {
                             currentText: page.profileIndex >= 0 && page.profileItems.length > 0
                                          ? page.profileItems[page.profileIndex].label : "—"
                             onActivated: (i) => {
-                                page.profileIndex = i
-                                if (page.profileItems[i].value !== "") {
-                                    appState.setProfile(page.profileItems[i].value)
-                                }
+                                if (i < 0 || i >= page.profileItems.length)
+                                    return
+                                var name = page.profileItems[i].value
+                                if (name === "")
+                                    return
+                                // Индекс обновит onProfilesChanged; повторный
+                                // выбор того же профиля не перестраивает UI.
+                                if (name !== appState.activeProfile)
+                                    appState.setProfile(name)
                             }
                         }
 

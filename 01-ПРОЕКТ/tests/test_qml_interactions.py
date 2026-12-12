@@ -1,0 +1,544 @@
+"""Реальные QML-взаимодействия: O4 (слайдеры) и O5 (навигация/профиль).
+
+События мыши и клавиатуры отправляются в настоящее QQuickWindow через QTest,
+а не вызываются обработчики напрямую. Окно offscreen, пользовательские
+настройки изолированы во временном каталоге.
+
+Запуск:  python -m unittest tests.test_qml_interactions -v
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP = os.path.join(ROOT, "app")
+QTAPP = os.path.join(APP, "qtapp")
+QML = os.path.join(QTAPP, "qml")
+for _p in (APP, QTAPP, ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("QT_LOGGING_RULES", "*.debug=false")
+os.environ.setdefault("AURALOOM_SKIP_SETUP", "1")
+
+
+def _visual_all(root, predicate):
+    """Обход визуального дерева QQuickItem (делегаты Repeater не видны
+    через QObject.findChild)."""
+    from PySide6.QtQuick import QQuickItem
+
+    out = []
+    stack = [root]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, QQuickItem):
+            if predicate(item):
+                out.append(item)
+            stack.extend(item.childItems())
+    return out
+
+
+def _by_name(root, name):
+    found = _visual_all(root, lambda it: it.objectName() == name)
+    return found[0] if found else None
+
+
+class _Harness:
+    """Одно окно main.qml с изолированными настройками."""
+
+    def __init__(self, profiles=(), active=""):
+        import app_state as app_state_module
+        import branding
+        from app_state import AppState
+        from live_engine import LiveEngine
+        from models import (HistoryModel, PromptModel, SampleModel,
+                            TakeModel)
+        from PySide6.QtCore import QUrl
+        from PySide6.QtQml import QQmlApplicationEngine
+        from system_stats import SystemStats
+        from ui_sound import UiSound
+        from voice_controller import VoiceController
+
+        self.tmp = tempfile.TemporaryDirectory(prefix="auraloom-qml-int-")
+        self._old_lad = os.environ.get("LOCALAPPDATA")
+        os.environ["LOCALAPPDATA"] = self.tmp.name
+        os.environ["AURALOOM_SKIP_SETUP"] = "1"
+
+        workspace = os.path.join(self.tmp.name, "Auraloom", "workspace")
+        pdir = os.path.join(workspace, "voice_profiles")
+        os.makedirs(pdir, exist_ok=True)
+        for name in profiles:
+            os.makedirs(os.path.join(pdir, name), exist_ok=True)
+        if active:
+            with open(os.path.join(workspace, "active_profile.txt"), "w",
+                      encoding="utf-8") as fh:
+                fh.write(active)
+
+        app_state_module.AppState._apply_startup_defaults = lambda self: None
+        self.state = AppState()
+        self.live = LiveEngine()
+        self.voices = VoiceController()
+        self.live.attach(self.state)
+        self.live.recorder = self.state.recorder
+        self.state._live_engine = self.live
+        self.ui_sound = UiSound(self.state)
+        self.stats = SystemStats()
+        self.state.setUiSounds(False)
+
+        self.engine = QQmlApplicationEngine()
+        ctx = self.engine.rootContext()
+        for key, value in {
+            "brandName": branding.BRAND_NAME,
+            "brandShort": branding.BRAND_SHORT,
+            "brandSub": branding.BRAND_SUB,
+            "brandTagline": branding.BRAND_TAGLINE,
+            "appState": self.state,
+            "liveEngine": self.live,
+            "voiceController": self.voices,
+            "uiSound": self.ui_sound,
+            "systemStats": self.stats,
+            "promptModel": PromptModel(),
+            "takeModel": TakeModel(),
+            "sampleModel": SampleModel(),
+            "historyModel": HistoryModel(),
+        }.items():
+            ctx.setContextProperty(key, value)
+
+        self.state.refreshDevices()
+        self.state.refreshPhrases()
+
+        self.engine.addImportPath(QML)
+        self.engine.load(QUrl.fromLocalFile(os.path.join(QML, "main.qml")))
+        from PySide6.QtQuick import QQuickWindow
+        self.window = next(o for o in self.engine.rootObjects()
+                           if isinstance(o, QQuickWindow))
+        self.window.resize(1600, 960)
+        self.window.show()
+        self.wait(60)
+
+        # Стартовая заставка перекрывает клики: пропускаем её.
+        from PySide6.QtCore import QMetaObject
+        veil = _by_name(self.window.contentItem(), "startupVeil")
+        if veil is not None:
+            QMetaObject.invokeMethod(veil, "skip")
+            self.wait(20)
+
+    def wait(self, ms=30):
+        from PySide6.QtTest import QTest
+        QTest.qWait(ms)
+
+    def close(self):
+        try:
+            self.window.close()
+            self.engine.deleteLater()
+            self.state.shutdown()
+        finally:
+            if self._old_lad is None:
+                os.environ.pop("LOCALAPPDATA", None)
+            else:
+                os.environ["LOCALAPPDATA"] = self._old_lad
+            self.tmp.cleanup()
+
+    # ---- геометрия и события -------------------------------------
+    def point(self, item, fx=0.5, fy=0.5):
+        from PySide6.QtCore import QPointF
+        p = item.mapToScene(QPointF(item.width() * fx, item.height() * fy))
+        return p.toPoint()
+
+    def click(self, item, fx=0.5, fy=0.5):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        QTest.mouseClick(self.window, Qt.LeftButton, Qt.NoModifier,
+                         self.point(item, fx, fy))
+        self.wait(20)
+
+    def press(self, item, fx=0.5, fy=0.5):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        p = self.point(item, fx, fy)
+        QTest.mousePress(self.window, Qt.LeftButton, Qt.NoModifier, p)
+        self.wait(10)
+
+    def drag_to(self, item, fx, fy=0.5):
+        from PySide6.QtTest import QTest
+        QTest.mouseMove(self.window, self.point(item, fx, fy), 10)
+        self.wait(10)
+
+    def release(self, item=None, fx=0.5, fy=0.5):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        p = self.point(item, fx, fy) if item is not None else None
+        if p is None:
+            QTest.mouseRelease(self.window, Qt.LeftButton)
+        else:
+            QTest.mouseRelease(self.window, Qt.LeftButton, Qt.NoModifier, p)
+        self.wait(20)
+
+    def move(self, item, fx=0.5, fy=0.5):
+        from PySide6.QtTest import QTest
+        QTest.mouseMove(self.window, self.point(item, fx, fy), 10)
+        self.wait(10)
+
+    def sliders(self):
+        return _visual_all(
+            self.window.contentItem(),
+            lambda it: it.metaObject().className().startswith("AppSlider"))
+
+    def page(self):
+        return self.window.property("currentPage")
+
+    def section(self):
+        return self.window.property("section")
+
+    def go(self, section):
+        self.window.setProperty("section", section)
+        self.wait(40)
+
+
+class SliderInteractionCase(unittest.TestCase):
+    """O4: значение меняется только после нажатия ЛКМ и пока она удержана."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from PySide6.QtGui import QGuiApplication  # noqa: F401
+        except Exception as exc:  # noqa: BLE001
+            raise unittest.SkipTest(f"нет PySide6: {exc}")
+        from PySide6.QtGui import QGuiApplication
+        cls.qapp = QGuiApplication.instance() or QGuiApplication([])
+
+    def setUp(self):
+        self.h = _Harness()
+        self.addCleanup(self.h.close)
+        self.state = self.h.state
+        sliders = self.h.sliders()
+        self.assertTrue(sliders, "на Главной не найден AppSlider")
+        # Обход дерева идёт стеком и потому в обратном порядке: выбираем
+        # слайдер по подписи, а не по позиции в списке.
+        self.slider = next(
+            (s for s in sliders
+             if "наушник" in (s.property("label") or "").lower()),
+            sliders[0])
+        self.area = _by_name(self.slider, "sliderMouseArea")
+        self.assertIsNotNone(self.area, "у слайдера нет интерактивной области")
+
+    def test_all_sliders_use_the_fixed_component(self):
+        expected = {"home": 2, "live": 1, "voices": 2, "settings": 2}
+        seen = 0
+        for section, count in expected.items():
+            self.h.go(section)
+            self.h.wait(80)
+            sliders = self.h.sliders()
+            self.assertEqual(len(sliders), count,
+                             f"{section}: слайдеров {len(sliders)}, ждали {count}")
+            for slider in sliders:
+                self.assertIsNotNone(
+                    _by_name(slider, "sliderMouseArea"),
+                    f"{section}: слайдер без исправленной области ввода")
+            seen += len(sliders)
+        self.assertEqual(seen, 7)
+
+    def test_hover_does_not_change_value(self):
+        self.state.setIncomingVolume(100)
+        self.h.wait(20)
+        self.assertEqual(self.slider.property("value"), 100)
+        self.h.move(self.area, 0.1)
+        self.h.move(self.area, 0.9)
+        self.assertEqual(self.slider.property("value"), 100,
+                         "наведение мыши изменило значение")
+        self.assertEqual(self.state.incomingVolume, 100)
+
+    def test_move_without_press_does_not_change_value(self):
+        self.state.setIncomingVolume(60)
+        self.h.wait(20)
+        self.h.move(self.area, 0.25)
+        self.h.move(self.area, 0.75)
+        self.assertEqual(self.state.incomingVolume, 60)
+
+    def test_press_drag_release(self):
+        self.state.setIncomingVolume(0)
+        self.h.wait(20)
+        self.h.press(self.area, 0.2)
+        after_press = self.state.incomingVolume
+        self.assertAlmostEqual(after_press, 30, delta=3,
+                               msg="нажатие не выставило значение по позиции")
+        self.h.drag_to(self.area, 0.7)
+        after_drag = self.state.incomingVolume
+        self.assertAlmostEqual(after_drag, 105, delta=3,
+                               msg="перетаскивание не продолжило менять значение")
+        self.assertGreater(after_drag, after_press)
+        self.h.release(self.area, 0.7)
+        self.h.move(self.area, 0.1)
+        self.assertAlmostEqual(self.state.incomingVolume, after_drag, delta=0,
+                               msg="после отпускания значение продолжило меняться")
+
+    def test_drag_outside_stays_held_then_release(self):
+        self.state.setIncomingVolume(0)
+        self.h.wait(20)
+        self.h.press(self.area, 0.5)
+        # уводим курсор далеко вправо за пределы слайдера, кнопка зажата
+        from PySide6.QtCore import QPoint
+        from PySide6.QtTest import QTest
+        far = self.h.point(self.area, 0.5) + QPoint(600, 0)
+        QTest.mouseMove(self.h.window, far, 10)
+        self.h.wait(20)
+        self.assertEqual(self.state.incomingVolume, 150,
+                         "при удержании за пределами значение не ограничилось максимумом")
+        QTest.mouseRelease(self.h.window, __import__("PySide6.QtCore",
+                                                     fromlist=["Qt"]).Qt.LeftButton,
+                           __import__("PySide6.QtCore",
+                                      fromlist=["Qt"]).Qt.NoModifier, far)
+        self.h.wait(20)
+        self.h.move(self.area, 0.2)
+        self.assertEqual(self.state.incomingVolume, 150,
+                         "после отпускания вне слайдера значение продолжило меняться")
+
+    def test_repeated_interactions(self):
+        self.state.setIncomingVolume(0)
+        self.h.wait(20)
+        for fraction, expected in ((0.3, 45), (0.6, 90), (0.9, 135)):
+            self.h.press(self.area, fraction)
+            self.h.release(self.area, fraction)
+            self.assertAlmostEqual(self.state.incomingVolume, expected,
+                                   delta=3,
+                                   msg=f"повторный жест {fraction} не сработал")
+
+    def test_disabled_slider_ignores_input(self):
+        self.state.setIncomingVolume(50)
+        self.h.wait(20)
+        self.slider.setEnabled(False)
+        self.h.wait(20)
+        self.h.press(self.area, 0.9)
+        self.h.drag_to(self.area, 0.9)
+        self.h.release(self.area, 0.9)
+        self.assertEqual(self.state.incomingVolume, 50,
+                         "выключенный слайдер среагировал на ввод")
+        self.slider.setEnabled(True)
+
+    def test_keyboard_control(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        self.state.setIncomingVolume(50)
+        self.h.wait(20)
+        self.slider.forceActiveFocus()
+        self.h.wait(20)
+        self.assertIs(self.h.window.activeFocusItem(), self.slider,
+                      "слайдер не получил фокус")
+        QTest.keyClick(self.h.window, Qt.Key_Right)
+        self.h.wait(20)
+        right = self.state.incomingVolume
+        self.assertGreater(right, 50, "стрелка вправо не увеличила значение")
+        QTest.keyClick(self.h.window, Qt.Key_Left)
+        self.h.wait(20)
+        self.assertLess(self.state.incomingVolume, right,
+                        "стрелка влево не уменьшила значение")
+        QTest.keyClick(self.h.window, Qt.Key_Home)
+        self.h.wait(20)
+        self.assertEqual(self.state.incomingVolume, 0, "Home не сбросил в минимум")
+        QTest.keyClick(self.h.window, Qt.Key_End)
+        self.h.wait(20)
+        self.assertEqual(self.state.incomingVolume, 150, "End не выставил максимум")
+
+
+class NavigationInteractionCase(unittest.TestCase):
+    """O5: повторные клики по разделам детерминированы."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from PySide6.QtGui import QGuiApplication  # noqa: F401
+        except Exception as exc:  # noqa: BLE001
+            raise unittest.SkipTest(f"нет PySide6: {exc}")
+        from PySide6.QtGui import QGuiApplication
+        cls.qapp = QGuiApplication.instance() or QGuiApplication([])
+
+    def setUp(self):
+        self.h = _Harness()
+        self.addCleanup(self.h.close)
+        self.root = self.h.window.contentItem()
+
+    def nav(self, key):
+        item = _by_name(self.root, "navItem_" + key)
+        self.assertIsNotNone(item, f"нет пункта навигации {key}")
+        return item
+
+    def test_click_inactive_opens_and_active_click_is_stable(self):
+        home = self.nav("home")
+        self.h.click(home)
+        self.assertEqual(self.h.section(), "home")
+        first_page = self.h.page()
+        self.assertIsNotNone(first_page)
+        # повторный клик по активному разделу: та же страница, без дубля
+        self.h.click(home)
+        self.assertEqual(self.h.section(), "home")
+        self.assertIs(self.h.page(), first_page,
+                      "клик по активному разделу пересоздал страницу")
+        # неактивный раздел открывается
+        self.h.click(self.nav("settings"))
+        self.assertEqual(self.h.section(), "settings")
+        self.assertIsNotNone(self.h.page())
+        self.assertIsNot(self.h.page(), first_page)
+
+    def test_switch_away_and_back(self):
+        self.h.click(self.nav("live"))
+        self.assertEqual(self.h.section(), "live")
+        self.h.click(self.nav("home"))
+        self.assertEqual(self.h.section(), "home")
+        self.h.click(self.nav("live"))
+        self.assertEqual(self.h.section(), "live")
+        self.assertIsNotNone(self.h.page())
+
+    def test_rapid_clicks_land_on_last_and_do_not_block(self):
+        for _ in range(5):
+            self.h.click(self.nav("home"))
+            self.h.click(self.nav("settings"))
+        self.assertEqual(self.h.section(), "settings")
+        self.h.wait(500)  # дать переходам завершиться
+        self.assertEqual(self.h.section(), "settings")
+        self.assertIsNotNone(self.h.page())
+        self.h.click(self.nav("home"))
+        self.assertEqual(self.h.section(), "home")
+
+
+class ComboBindingCase(unittest.TestCase):
+    """O5: AppCombo не должен разрывать биндинги потребителя."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from PySide6.QtGui import QGuiApplication  # noqa: F401
+        except Exception as exc:  # noqa: BLE001
+            raise unittest.SkipTest(f"нет PySide6: {exc}")
+        from PySide6.QtGui import QGuiApplication
+        cls.qapp = QGuiApplication.instance() or QGuiApplication([])
+
+    def setUp(self):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtQml import QQmlApplicationEngine
+        from PySide6.QtQuick import QQuickWindow
+        self.engine = QQmlApplicationEngine()
+        self.engine.addImportPath(QML)
+        self.engine.load(QUrl.fromLocalFile(os.path.join(
+            ROOT, "tests", "qml", "AppComboProbe.qml")))
+        self.window = next((o for o in self.engine.rootObjects()
+                            if isinstance(o, QQuickWindow)), None)
+        self.assertTrue(self.window, "стенд AppComboProbe не загрузился")
+        self.window.show()
+        self.wait(40)
+        self.combo = _by_name(self.window.contentItem(), "probeCombo")
+        self.assertIsNotNone(self.combo)
+
+    def tearDown(self):
+        self.window.close()
+        self.engine.deleteLater()
+
+    def wait(self, ms=30):
+        from PySide6.QtTest import QTest
+        QTest.qWait(ms)
+
+    def open_and_click_item(self, index):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        centre = self.combo.mapToScene(
+            __import__("PySide6.QtCore", fromlist=["QPointF"]).QPointF(
+                self.combo.width() / 2, 19)).toPoint()
+        QTest.mouseClick(self.window, Qt.LeftButton, Qt.NoModifier, centre)
+        self.wait(60)
+        lists = _visual_all(
+            self.window.contentItem(),
+            lambda it: it.metaObject().className().startswith("QQuickListView")
+            and it.isVisible() and it.property("count") == 2)
+        self.assertTrue(lists, "попап AppCombo не открылся")
+        view = lists[-1]
+        content = view.property("contentItem")
+        self.assertIsNotNone(content, "у ListView нет contentItem")
+        delegates = _visual_all(
+            content,
+            lambda it: it.property("index") is not None
+            and int(it.property("index")) == index)
+        self.assertTrue(delegates, f"нет делегата {index} в попапе")
+        target = delegates[0]
+        p = target.mapToScene(
+            __import__("PySide6.QtCore", fromlist=["QPointF"]).QPointF(
+                target.width() / 2, target.height() / 2)).toPoint()
+        QTest.mouseClick(self.window, Qt.LeftButton, Qt.NoModifier, p)
+        self.wait(40)
+
+    def test_selection_updates_consumer_and_keeps_binding(self):
+        self.assertEqual(self.combo.property("currentIndex"), 0)
+        self.open_and_click_item(1)
+        self.assertEqual(self.window.property("activations"), 1)
+        self.assertEqual(self.window.property("externalIndex"), 1)
+        self.assertEqual(self.combo.property("currentIndex"), 1)
+        # Внешнее состояние изменилось (как appState после другого экрана):
+        # комбобокс обязан последовать за ним. До фикса биндинг был сломан
+        # присваиванием внутри обработчика клика.
+        self.window.setProperty("externalIndex", 0)
+        self.window.setProperty("externalText", "Alpha")
+        self.wait(20)
+        self.assertEqual(self.combo.property("currentIndex"), 0,
+                         "AppCombo потерял биндинг после клика")
+        self.assertEqual(self.combo.property("currentText"), "Alpha")
+
+    def test_repeated_selection_of_same_item_is_stable(self):
+        self.open_and_click_item(1)
+        self.open_and_click_item(1)
+        self.assertEqual(self.window.property("activations"), 2)
+        self.assertEqual(self.window.property("externalIndex"), 1)
+        self.assertEqual(self.combo.property("currentIndex"), 1)
+        # после повторов управление по-прежнему внешнее
+        self.window.setProperty("externalIndex", 0)
+        self.wait(20)
+        self.assertEqual(self.combo.property("currentIndex"), 0)
+
+
+class ProfileStateCase(unittest.TestCase):
+    """O5: повторный выбор того же профиля не перестраивает UI."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            import app_state  # noqa: F401
+        except Exception as exc:  # noqa: BLE001
+            raise unittest.SkipTest(f"нет PySide6: {exc}")
+
+    def setUp(self):
+        import app_state
+        self.tmp = tempfile.TemporaryDirectory()
+        self._old = os.environ.get("LOCALAPPDATA")
+        os.environ["LOCALAPPDATA"] = self.tmp.name
+        os.environ["AURALOOM_SKIP_SETUP"] = "1"
+        import studio_paths as sp
+        for name in ("Alpha", "Beta"):
+            os.makedirs(sp.profile_dir(name), exist_ok=True)
+        app_state.AppState._apply_startup_defaults = lambda self: None
+        self.state = app_state.AppState()
+        self.addCleanup(self.state.shutdown)
+
+    def tearDown(self):
+        if self._old is None:
+            os.environ.pop("LOCALAPPDATA", None)
+        else:
+            os.environ["LOCALAPPDATA"] = self._old
+        self.tmp.cleanup()
+
+    def test_same_profile_is_idempotent_different_profile_notifies(self):
+        seen = []
+        self.state.profilesChanged.connect(lambda: seen.append(1))
+        self.state.setProfile("Alpha")
+        self.assertEqual(len(seen), 1)
+        self.state.setProfile("Alpha")
+        self.assertEqual(len(seen), 1,
+                         "повторный выбор профиля снова разослал profilesChanged")
+        self.state.setProfile("Beta")
+        self.assertEqual(len(seen), 2)
+        self.assertEqual(self.state.activeProfile, "Beta")
+
+
+if __name__ == "__main__":
+    unittest.main()
