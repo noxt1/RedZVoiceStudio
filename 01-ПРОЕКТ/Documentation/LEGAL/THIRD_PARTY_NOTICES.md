@@ -219,6 +219,25 @@ the installer. VB-CABLE is not covered by the licence of this product.
   recordings with the same `UNVERIFIED` rights status as the WAV prompts.
 - Fonts: system fonts only (Segoe UI); no font files are redistributed.
 
+## Development tooling (not part of the product)
+
+The following is used only by developers/agents in the repository and is
+**not** included in the Auraloom application bundle or the user ONEDIR build.
+
+- **Qt AI agentic skills** - `.opencode/skills/qt-*` - from
+  <https://github.com/TheQtCompanyRnD/agent-skills>, upstream commit
+  `6b14b705c2cda548cf7d40d0473320ffea5bb642` (2026-12-01).
+  Copyright (c) 2026 The Qt Company Ltd.
+  Upstream licence: `LicenseRef-Qt-Commercial OR BSD-3-Clause`.
+  Auraloom uses the **BSD-3-Clause** option; the full BSD-3-Clause text is
+  kept as `LICENSE.txt` in each skill directory and the copyright headers in
+  the scripts are preserved. Installed skills: `qt-ui-design`, `qt-qml`,
+  `qt-qml-review`, `qt-qml-profiler`, `qt-qml-test`, `qt-qml-test-run`,
+  `qt-qml-docs`. The Figma-related skills were deliberately not installed
+  (the project has PNG references only, no Figma design system).
+  These skills do not change the licensing of the product and are not
+  redistributed to end users.
+
 ---
 
 Questions about these notices: see the contact address on the product page.

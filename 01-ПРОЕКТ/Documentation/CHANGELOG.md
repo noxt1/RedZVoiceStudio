@@ -32,6 +32,28 @@
   smoke PASS; матрица 126 PNG (3 размера, масштаб 100/125/150/200 %,
   Full/Reduced/Off) PASS. Отчёт:
   `Documentation/UI_REFERENCE_2026-12-12/LIQUID_GLASS_IMPLEMENTATION_REPORT.md`.
+## 2026-12-12 (tooling: OpenCode skills, UI guard, quality gate)
+
+- Ветка `chore/opencode-skills-hooks-2026-12-12` от `2e292a8`; `main` не
+  тронут, push/merge не выполнялись.
+- `.opencode/skills/qt-*`: официальные Qt agentic skills из
+  `TheQtCompanyRnD/agent-skills` (commit `6b14b70`), лицензия
+  `LicenseRef-Qt-Commercial OR BSD-3-Clause` — используется вариант
+  **BSD-3-Clause**, тексты и copyright сохранены. Только для разработки, в
+  ONEDIR не входят; Figma-skills не устанавливались. Учтено в
+  `Documentation/LEGAL/THIRD_PARTY_NOTICES.md`.
+- `.opencode/skills/auraloom-liquid-glass/`: проектный UI-skill и references
+  (токены, движение, экраны, лицензии, производительность).
+- `.opencode/plugins/auraloom-ui-guard.ts`: hooks фактического API
+  `@opencode-ai/plugin` 1.18.31 (`tool.execute.before/after`, `permission.ask`)
+  — защита путей, user data, архивов, сборок, `main` и разрушительных команд;
+  после правок QML — лёгкая проверка затронутых файлов.
+- `.opencode/scripts/cleanup_manifest.py` — allowlist-манифест для одобренной
+  очистки; `.opencode/scripts/ui_quality_gate.py` и команда `/ui_quality_gate`.
+- Проверки: 24/24 теста хуков на безопасных операциях, 6/6 тестов
+  cleanup-манифеста (temp-песочница), `ui_quality_gate --full` — PASS
+  (`qmllint`: 51 файл, 0 ошибок; offscreen-render всех 7 разделов PASS).
+  Логи: `.opencode/logs/` (gitignored).
 
 ## 2026-12-12 (интеграция Stage 6.1 + UI-Motion — финальная сборка)
 
