@@ -27,7 +27,7 @@ Item {
             color: root.checked ? root.onColor : root.offColor
             border.color: root.checked ? root.onColor : Theme.borderStrong
             border.width: 1
-            Behavior on color { ColorAnimation { duration: Theme.motionBase } }
+            Behavior on color { ColorAnimation { duration: Motion.dur(Theme.motionBase) } }
 
             Rectangle {
                 id: handle
@@ -37,7 +37,8 @@ Item {
                 color: Theme.textPrimary
                 anchors.verticalCenter: parent.verticalCenter
                 x: root.checked ? parent.width - width - 3 : 3
-                Behavior on x { NumberAnimation { duration: Theme.motionBase; easing: Theme.eOutCubic } }
+                Behavior on x { NumberAnimation { duration: Motion.dur(Theme.motionBase); easing: Theme.eOutCubic } }
+                Behavior on scale { NumberAnimation { duration: Motion.dur(Theme.motionFast) } }
             }
         }
 
@@ -53,6 +54,8 @@ Item {
 
     MouseArea {
         anchors.fill: parent
+        onPressed: handle.scale = 0.88
+        onReleased: handle.scale = 1.0
         onClicked: {
             // Контрол управляемый: не меняем `checked` локально, иначе
             // присваивание разрывает биндинг на appState.*, и после

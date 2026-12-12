@@ -1,0 +1,340 @@
+import QtQuick
+import Auraloom 1.0
+
+/// Стартовый экран: появление логотипа, мягкое свечение и ЖИВЫЕ статусы
+/// компонентов (интерфейс, аудио, мост, клавиши, движок, IPC).
+///
+/// Это только заставка: она ничего не запускает и ничего не ждёт. Модели
+/// грузятся своим ходом, статусы обновляются по мере реальной готовности,
+/// а заставка гаснет сама через короткую анимацию (или по клику/клавише).
+Item {
+    id: root
+
+    anchors.fill: parent
+    z: 500
+
+    /// Заставка закончилась (главное окно полностью доступно).
+    signal finished()
+
+    property bool done: false
+    property bool skipping: false
+    readonly property bool interactive: !root.done
+
+    // ----- реальные статусы: ничего заранее не считается готовым -----
+    readonly property var rows: [
+        {
+            "label": "Интерфейс",
+            "value": "Qt Quick · готов",
+            "state": "ready"
+        },
+        {
+            "label": "Аудио",
+            "value": appState.inputDevices.length > 0
+                     || appState.outputDevices.length > 0
+                     ? "устройства найдены" : "нет устройств",
+            "state": appState.inputDevices.length > 0
+                     || appState.outputDevices.length > 0 ? "ready" : "warn"
+        },
+        {
+            "label": "Мост в кабель",
+            "value": appState.bridgeOn ? "включён" : "выключен",
+            "state": appState.bridgeOn ? "ready" : "idle"
+        },
+        {
+            "label": "Быстрые клавиши",
+            "value": appState.hotkeysOn ? "активны"
+                     : (appState.hotkeyStatus === "error" ? "ошибка" : "выключены"),
+            "state": appState.hotkeysOn ? "ready"
+                     : (appState.hotkeyStatus === "error" ? "error" : "idle")
+        },
+        {
+            "label": "Движок",
+            "value": appState.engineState === "READY" ? "готов"
+                     : (appState.engineState === "LOADING" ? "загрузка моделей…"
+                        : (appState.engineState === "ERROR" ? "ошибка" : "запустится по кнопке")),
+            "state": appState.engineState === "READY" ? "ready"
+                     : (appState.engineState === "LOADING" ? "loading"
+                        : (appState.engineState === "ERROR" ? "error" : "idle"))
+        },
+        {
+            "label": "IPC",
+            "value": appState.engineState === "READY" || appState.bridgeOn
+                     ? "связь GUI ↔ движок" : "ожидает движок",
+            "state": appState.engineState === "READY" || appState.bridgeOn
+                     ? "ready" : "idle"
+        }
+    ]
+
+    function dotColor(state) {
+        if (state === "ready") return Theme.success
+        if (state === "loading") return Theme.warning
+        if (state === "error") return Theme.danger
+        if (state === "warn") return Theme.warning
+        return Theme.textMuted
+    }
+
+    function skip() {
+        if (root.done || root.skipping)
+            return
+        root.skipping = true
+        intro.stop()
+        outro.restart()
+    }
+
+    // ----- подложка: тёмное стекло, гаснет последней -----
+    Rectangle {
+        id: veil
+        anchors.fill: parent
+        gradient: Theme.gradAppBg
+        opacity: 1.0
+
+        Rectangle {
+            width: 620
+            height: 620
+            radius: width / 2
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: -40
+            color: Theme.accent
+            opacity: 0.14
+        }
+    }
+
+    // ----- центральная композиция -----
+    Column {
+        id: center
+        anchors.centerIn: parent
+        spacing: 8
+
+        Item {
+            id: logoWrap
+            width: 112
+            height: 112
+            anchors.horizontalCenter: parent.horizontalCenter
+            opacity: 0
+            scale: 0.86
+
+            Rectangle {
+                id: halo
+                anchors.centerIn: parent
+                width: parent.width * 0.92
+                height: width
+                radius: width / 2
+                color: Theme.accent
+                opacity: 0
+            }
+
+            LogoMark {
+                anchors.centerIn: parent
+                size: 88
+                glow: 0.8
+            }
+        }
+
+        Text {
+            id: brand
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: brandShort
+            color: Theme.textPrimary
+            font.family: Theme.fontFamilyBrand
+            font.pixelSize: 36
+            font.weight: Theme.weightSemiBold
+            font.letterSpacing: 0.6
+            opacity: 0
+        }
+
+        Text {
+            id: tagline
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: brandTagline
+            color: Theme.textMuted
+            font.family: Theme.fontFamilyText
+            font.pixelSize: 12
+            font.letterSpacing: 0.6
+            opacity: 0
+        }
+
+        Item { width: 1; height: 18 }
+
+        // ----- строки статусов: значение появляется, когда оно реально есть -----
+        Column {
+            id: rowsColumn
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 6
+            opacity: 0
+
+            Repeater {
+                model: root.rows
+                delegate: Row {
+                    id: statusRow
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 10
+
+                    readonly property string rowState: String(modelData.state || "idle")
+                    readonly property bool ready: rowState === "ready"
+
+                    Rectangle {
+                        width: 7
+                        height: 7
+                        radius: 3.5
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: root.dotColor(statusRow.rowState)
+
+                        SequentialAnimation on opacity {
+                            running: statusRow.rowState === "loading"
+                            loops: Animation.Infinite
+                            NumberAnimation { to: 0.25; duration: 520 }
+                            NumberAnimation { to: 1.0; duration: 520 }
+                        }
+                        Behavior on color {
+                            ColorAnimation { duration: Motion.dur(Theme.motionBase) }
+                        }
+                    }
+
+                    Text {
+                        text: modelData.label
+                        width: 140
+                        color: statusRow.ready ? Theme.textSecondary : Theme.textMuted
+                        font.family: Theme.fontFamilyText
+                        font.pixelSize: 12
+                    }
+
+                    Text {
+                        text: modelData.value
+                        color: statusRow.rowState === "error" ? Theme.danger
+                             : (statusRow.ready ? Theme.textPrimary : Theme.textMuted)
+                        font.family: Theme.fontFamilyText
+                        font.pixelSize: 12
+                        font.weight: statusRow.ready ? Theme.weightMedium : Theme.weightRegular
+                        Behavior on color {
+                            ColorAnimation { duration: Motion.dur(Theme.motionBase) }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ----- ошибка движка: видна сразу и полностью -----
+        Text {
+            id: errorText
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(560, root.width - 80)
+            visible: appState.engineState === "ERROR" && appState.engineError !== ""
+            text: visible ? appState.engineError : ""
+            color: Theme.danger
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            font.family: Theme.fontFamilyText
+            font.pixelSize: 11
+            opacity: visible ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Motion.dur(Theme.motionBase) } }
+        }
+
+        Item { width: 1; height: 10 }
+
+        Text {
+            id: hint
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "нажмите, чтобы продолжить"
+            color: Theme.textMuted
+            font.family: Theme.fontFamilyText
+            font.pixelSize: 10
+            opacity: 0
+        }
+    }
+
+    // ----- анимация появления: короткая и не ждёт ничего, кроме себя -----
+    SequentialAnimation {
+        id: intro
+        running: true
+
+        ParallelAnimation {
+            NumberAnimation {
+                target: logoWrap
+                property: "opacity"
+                from: 0; to: 1
+                duration: Motion.reveal(Theme.motionReveal)
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                target: logoWrap
+                property: "scale"
+                from: 0.86; to: 1.0
+                duration: Motion.reveal(Theme.motionReveal)
+                easing.type: Easing.OutBack
+            }
+            NumberAnimation {
+                target: halo
+                property: "opacity"
+                from: 0; to: 0.35
+                duration: Motion.reveal(Theme.motionReveal)
+            }
+            NumberAnimation {
+                target: brand
+                property: "opacity"
+                from: 0; to: 1
+                duration: Motion.reveal(Theme.motionBase)
+            }
+            NumberAnimation {
+                target: tagline
+                property: "opacity"
+                from: 0; to: 1
+                duration: Motion.reveal(Theme.motionBase)
+            }
+        }
+
+        NumberAnimation {
+            target: rowsColumn
+            property: "opacity"
+            from: 0; to: 1
+            duration: Motion.reveal(Theme.motionBase)
+        }
+        NumberAnimation {
+            target: hint
+            property: "opacity"
+            from: 0; to: 0.8
+            duration: Motion.reveal(Theme.motionFast)
+        }
+
+        // короткая пауза, чтобы прочитать статусы; это НЕ ожидание моделей
+        PauseAnimation { duration: Motion.enabled ? Motion.dur(320) : 0 }
+
+        ScriptAction { script: outro.restart() }
+    }
+
+    SequentialAnimation {
+        id: outro
+
+        NumberAnimation {
+            target: center
+            property: "opacity"
+            from: 1; to: 0
+            duration: Motion.reveal(Theme.motionFast)
+        }
+        NumberAnimation {
+            target: veil
+            property: "opacity"
+            from: 1; to: 0
+            duration: Motion.reveal(Theme.motionBase)
+            easing.type: Easing.OutCubic
+        }
+        ScriptAction {
+            script: {
+                root.done = true
+                root.finished()
+            }
+        }
+    }
+
+    Behavior on opacity { NumberAnimation { duration: Motion.reveal(Theme.motionFast) } }
+
+    MouseArea {
+        anchors.fill: parent
+        enabled: root.interactive
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        // Пропускаем клик дальше: заставка не должна «съедать» нажатие.
+        onPressed: (mouse) => {
+            root.skip()
+            mouse.accepted = false
+        }
+    }
+}

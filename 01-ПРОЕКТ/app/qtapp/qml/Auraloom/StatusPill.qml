@@ -48,7 +48,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
 
         SequentialAnimation on opacity {
-            running: root.pillState === "loading"
+            running: root.pillState === "loading" && Motion.enabled
             loops: Animation.Infinite
             NumberAnimation { to: 0.25; duration: 500 }
             NumberAnimation { to: 1.0; duration: 500 }

@@ -17,6 +17,107 @@ Item {
     property var monitorItems: []
     property int monitorIndex: 0
 
+    // ---- живые истории телеметрии (только реальные значения) ----
+    property var cpuHistory: []
+    property var ramHistory: []
+    property var vramHistory: []
+    property var latencyHistory: []
+    property var queueHistory: []
+
+    function pushSample(arr, value) {
+        var out = (arr || []).slice()
+        out.push(Number(value) || 0)
+        if (out.length > 60) out.shift()
+        return out
+    }
+
+    readonly property var sessions: [
+        {
+            "name": "ASR",
+            "text": appState.engineState === "READY"
+                    ? (liveEngine.busy ? "Активен" : "Готов")
+                    : (appState.engineState === "LOADING" ? "Загрузка"
+                       : (appState.engineState === "ERROR" ? "Ошибка" : "Остановлен")),
+            "state": appState.engineState === "READY"
+                     ? (liveEngine.busy ? "loading" : "ready")
+                     : (appState.engineState === "LOADING" ? "loading"
+                        : (appState.engineState === "ERROR" ? "error" : "idle"))
+        },
+        {
+            "name": "MT",
+            "text": appState.engineState === "READY" ? "Готов" : "Нет движка",
+            "state": appState.engineState === "READY" ? "ready"
+                     : (appState.engineState === "ERROR" ? "error" : "idle")
+        },
+        {
+            "name": "TTS",
+            "text": liveEngine.ttsState,
+            "state": liveEngine.ttsState === "READY" ? "ready"
+                     : (liveEngine.ttsState === "LOADING" || liveEngine.ttsState === "WARMING"
+                        ? "loading"
+                        : (liveEngine.ttsState === "ERROR" || liveEngine.ttsState === "MODEL_MISSING"
+                           ? "error" : "idle"))
+        },
+        {
+            "name": "Audio Output",
+            "text": appState.bridgeOn ? "Мост включён" : "Мост выключен",
+            "state": appState.bridgeOn ? "ready" : "idle"
+        },
+        {
+            "name": "Incoming",
+            "text": !liveEngine.incomingOn ? "Выключен"
+                    : (liveEngine.incomingActive ? "Активен" : "Готов"),
+            "state": !liveEngine.incomingOn ? "idle"
+                     : (liveEngine.incomingActive ? "loading" : "ready")
+        },
+        {
+            "name": "Outgoing",
+            "text": liveEngine.outgoingOn ? "Включён" : "Выключен",
+            "state": liveEngine.outgoingOn ? "ready" : "idle"
+        }
+    ]
+
+    readonly property var telemetry: [
+        {
+            "label": "CPU",
+            "value": systemStats.cpuPercent.toFixed(0) + "%",
+            "values": page.cpuHistory,
+            "color": Theme.accentCyan
+        },
+        {
+            "label": "RAM",
+            "value": systemStats.ramTotalMb > 0
+                     ? (systemStats.ramUsedMb / 1024).toFixed(1) + " / "
+                       + (systemStats.ramTotalMb / 1024).toFixed(1) + " ГБ"
+                     : "нет данных",
+            "values": page.ramHistory,
+            "color": Theme.accentBlue
+        },
+        {
+            "label": "VRAM",
+            "value": appState.vramTotal > 0
+                     ? (appState.vramUsed / 1024).toFixed(1) + " / "
+                       + (appState.vramTotal / 1024).toFixed(1) + " ГБ"
+                     : "нет данных",
+            "values": page.vramHistory,
+            "color": Theme.accent
+        },
+        {
+            "label": "Задержка",
+            "value": liveEngine.lastMetrics["total_ms"] !== undefined
+                     ? liveEngine.lastMetrics["total_ms"] + " мс" : "нет данных",
+            "values": page.latencyHistory,
+            "color": Theme.success
+        },
+        {
+            "label": "Очередь",
+            "value": liveEngine.lastMetrics["queue"] !== undefined
+                     ? String(liveEngine.lastMetrics["queue"]) : "нет данных",
+            "values": page.queueHistory,
+            "color": Theme.warning
+        }
+    ]
+
     readonly property var uiLangItems: [{ "label": "Русский", "value": "ru" }]
     readonly property var bankLangItems: [
         { "label": "Испанский (es)", "value": "es" },
@@ -34,6 +135,25 @@ Item {
         { "label": "Quality — максимум качества", "value": "quality" },
         { "label": "Manual — ручной выбор", "value": "manual" }
     ]
+    readonly property var motionModeItems: [
+        { "label": "Авто (по железу)", "value": "auto" },
+        { "label": "Full Motion", "value": "full" },
+        { "label": "Balanced Motion", "value": "balanced" },
+        { "label": "Reduced Motion", "value": "reduced" }
+    ]
+
+    function motionIndex() {
+        for (var i = 0; i < motionModeItems.length; i++)
+            if (motionModeItems[i].value === appState.motionMode) return i
+        return 0
+    }
+
+    function motionWord(code) {
+        if (code === "reduced") return "уменьшенный"
+        if (code === "balanced") return "сбалансированный"
+        if (code === "full") return "полный"
+        return code
+    }
 
     function modeIndex() {
         for (var i = 0; i < modeItems.length; i++)
@@ -100,6 +220,9 @@ Item {
         target: appState
         function onDevicesChanged() { page.refreshDevices() }
         function onSettingsChanged() { }
+        function onVramChanged() {
+            page.vramHistory = page.pushSample(page.vramHistory, appState.vramUsed)
+        }
     }
 
     Column {
@@ -263,6 +386,127 @@ Item {
                         }
                     }
 
+                    // ---------- интерфейс и звук ----------
+                    Card {
+                        objectName: "motionSoundCard"
+                        width: parent.width
+                        implicitHeight: look.implicitHeight + 32
+                        padding: 16
+
+                        Column {
+                            id: look
+                            width: parent.width
+                            spacing: 10
+
+                            Text {
+                                text: "Интерфейс и звук"
+                                color: Theme.textPrimary
+                                font.family: Theme.fontFamilyText
+                                font.pixelSize: 15
+                                font.weight: Theme.weightSemiBold
+                            }
+
+                            Row {
+                                width: parent.width; spacing: 10
+                                Icon { source: "icons/sparkles.svg"; color: Theme.textMuted; size: 16; anchors.verticalCenter: parent.verticalCenter }
+                                Text { text: "Анимации интерфейса"; width: 180; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                                AppSwitch { checked: appState.motionEnabled; onToggled: (on) => appState.setMotionEnabled(on) }
+                                Text { text: "всё работает и без них"; color: Theme.textMuted; font.family: Theme.fontFamilyText; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
+                            }
+
+                            Row {
+                                width: parent.width; spacing: 10
+                                Icon { source: "icons/cpu.svg"; color: Theme.textMuted; size: 16; anchors.verticalCenter: parent.verticalCenter }
+                                Text { text: "Режим движения"; width: 180; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                                AppCombo {
+                                    width: parent.width - 320
+                                    model: page.motionModeItems
+                                    currentIndex: page.motionIndex()
+                                    currentText: page.motionModeItems[page.motionIndex()].label
+                                    onActivated: (i) => appState.setMotionMode(page.motionModeItems[i].value)
+                                }
+                                StatusPill {
+                                    pillHeight: 22
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: appState.motionEnabled
+                                          ? "сейчас: " + page.motionWord(appState.effectiveMotionMode) : "выключено"
+                                    pillState: appState.motionEnabled ? "ready" : "idle"
+                                }
+                            }
+
+                            Row {
+                                width: parent.width; spacing: 10
+                                Icon { source: "icons/wave.svg"; color: Theme.textMuted; size: 16; anchors.verticalCenter: parent.verticalCenter }
+                                Text { text: "Скорость переходов"; width: 180; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                                AppSlider {
+                                    width: parent.width - 206
+                                    from: 50; to: 200
+                                    value: appState.motionSpeed
+                                    suffix: "%"
+                                    onMoved: (v) => appState.setMotionSpeed(Math.round(v))
+                                }
+                            }
+
+                            Row {
+                                width: parent.width; spacing: 10
+                                Icon { source: "icons/layers.svg"; color: Theme.textMuted; size: 16; anchors.verticalCenter: parent.verticalCenter }
+                                Text { text: "Фоновые эффекты"; width: 180; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                                AppSwitch { checked: appState.backgroundEffects; onToggled: (on) => appState.setBackgroundEffects(on) }
+                                Text { text: "волны и свечение (Full Motion)"; color: Theme.textMuted; font.family: Theme.fontFamilyText; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
+                            }
+
+                            Rectangle { width: parent.width; height: 1; color: Theme.border }
+
+                            Row {
+                                width: parent.width; spacing: 10
+                                Icon { source: "icons/volume.svg"; color: Theme.textMuted; size: 16; anchors.verticalCenter: parent.verticalCenter }
+                                Text { text: "Звуки интерфейса"; width: 180; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                                AppSwitch { checked: appState.uiSounds; onToggled: (on) => appState.setUiSounds(on) }
+                                Text { text: "запуск, запись, синтез, установка"; color: Theme.textMuted; font.family: Theme.fontFamilyText; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
+                            }
+
+                            Row {
+                                width: parent.width; spacing: 10
+                                Icon { source: "icons/volume.svg"; color: Theme.textMuted; size: 16; anchors.verticalCenter: parent.verticalCenter }
+                                Text { text: "Громкость звуков"; width: 180; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                                AppSlider {
+                                    width: parent.width - 300
+                                    from: 0; to: 100
+                                    value: appState.uiSoundVolume
+                                    suffix: "%"
+                                    onMoved: (v) => appState.setUiSoundVolume(Math.round(v))
+                                }
+                                AppButton {
+                                    width: 84
+                                    controlHeight: 26
+                                    flat: true
+                                    fontSize: Theme.fontTinyPx
+                                    text: "Проверить"
+                                    onClicked: uiSound.play("modelInstalled")
+                                }
+                            }
+
+                            Row {
+                                width: parent.width; spacing: 10
+                                Icon { source: "icons/stop.svg"; color: Theme.textMuted; size: 16; anchors.verticalCenter: parent.verticalCenter }
+                                Text { text: "Выключить звук"; width: 180; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                                AppSwitch { checked: appState.uiSoundsMuted; onToggled: (on) => appState.setUiSoundsMuted(on) }
+                                Text { text: "без потери громкости"; color: Theme.textMuted; font.family: Theme.fontFamilyText; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: "Звуки идут только в обычный выход: "
+                                      + (uiSound.deviceName !== "" ? uiSound.deviceName : "устройство не найдено")
+                                      + ". VB-CABLE и виртуальные кабели исключены."
+                                color: Theme.textMuted
+                                font.family: Theme.fontFamilyText
+                                font.pixelSize: 10
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+                    }
+
                     // ---------- перевод и модели ----------
                     Card {
                         width: parent.width
@@ -412,6 +656,7 @@ Item {
 
                     // ---------- диагностика ----------
                     Card {
+                        objectName: "diagnosticsCard"
                         width: parent.width
                         implicitHeight: diag.implicitHeight + 32
                         padding: 16
@@ -454,6 +699,92 @@ Item {
                                 font.family: Theme.fontFamilyText
                                 font.pixelSize: 10
                                 wrapMode: Text.WordWrap
+                            }
+
+                            // Сессии: Selected → Loading → Ready → Active по
+                            // реальному состоянию движка, без декоративных фаз.
+                            Flow {
+                                width: parent.width
+                                spacing: 8
+
+                                Repeater {
+                                    model: page.sessions
+                                    delegate: StatusPill {
+                                        text: modelData.name + ": " + modelData.text
+                                        pillState: modelData.state
+                                        pillHeight: 24
+                                    }
+                                }
+                            }
+
+                            // Живые графики: только измеренные значения.
+                            // Пустая история честно пишет «нет данных».
+                            Column {
+                                width: parent.width
+                                spacing: 4
+
+                                Repeater {
+                                    model: page.telemetry
+                                    delegate: Row {
+                                        width: parent.width
+                                        spacing: 8
+
+                                        Text {
+                                            text: modelData.label
+                                            width: 66
+                                            color: Theme.textSecondary
+                                            font.family: Theme.fontFamilyText
+                                            font.pixelSize: 10
+                                            anchors.verticalCenter: parent.verticalCenter
+                                        }
+                                        StatSpark {
+                                            width: Math.max(80, parent.width - 200)
+                                            height: 22
+                                            values: modelData.values
+                                            lineColor: modelData.color
+                                            anchors.verticalCenter: parent.verticalCenter
+                                        }
+                                        Text {
+                                            width: 118
+                                            text: modelData.values.length >= 2
+                                                  ? modelData.value : "нет данных"
+                                            color: Theme.textMuted
+                                            font.family: Theme.fontFamilyMono
+                                            font.pixelSize: 9
+                                            elide: Text.ElideRight
+                                            anchors.verticalCenter: parent.verticalCenter
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Ошибка и восстановление: причина + реальное действие
+                            Row {
+                                width: parent.width
+                                spacing: 8
+                                visible: appState.engineState === "ERROR"
+                                         || liveEngine.downloadError !== ""
+
+                                Text {
+                                    width: parent.width - 170
+                                    text: appState.engineState === "ERROR"
+                                          ? (appState.engineError || "движок: ошибка")
+                                          : liveEngine.downloadError
+                                    color: Theme.danger
+                                    font.family: Theme.fontFamilyText
+                                    font.pixelSize: 10
+                                    wrapMode: Text.WordWrap
+                                }
+                                AppButton {
+                                    width: 160
+                                    controlHeight: 28
+                                    flat: true
+                                    text: appState.engineState === "ERROR"
+                                          ? "Перезапустить движок" : "Обновить каталог"
+                                    onClicked: appState.engineState === "ERROR"
+                                               ? appState.startEngine()
+                                               : liveEngine.refreshCatalog()
+                                }
                             }
 
                             Rectangle { width: parent.width; height: 1; color: Theme.border }
@@ -767,6 +1098,27 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    // Истории телеметрии копятся из фактических измерений (не из таймера
+    // «красоты»): CPU/RAM раз в 2 с, задержка и очередь — по событиям метрик.
+    Connections {
+        target: systemStats
+        function onSampleChanged() {
+            page.cpuHistory = page.pushSample(page.cpuHistory, systemStats.cpuPercent)
+            page.ramHistory = page.pushSample(page.ramHistory, systemStats.ramUsedMb)
+        }
+    }
+
+    Connections {
+        target: liveEngine
+        function onMetricsChanged() {
+            var m = liveEngine.lastMetrics
+            if (m["total_ms"] !== undefined)
+                page.latencyHistory = page.pushSample(page.latencyHistory, m["total_ms"])
+            if (m["queue"] !== undefined)
+                page.queueHistory = page.pushSample(page.queueHistory, m["queue"])
         }
     }
 }

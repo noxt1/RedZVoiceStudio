@@ -41,6 +41,8 @@ import branding  # noqa: E402
 from app_state import AppState  # noqa: E402
 from live_engine import LiveEngine  # noqa: E402
 from models import PromptModel, TakeModel, SampleModel, HistoryModel  # noqa: E402
+from system_stats import SystemStats  # noqa: E402
+from ui_sound import UiSound  # noqa: E402
 from voice_controller import VoiceController  # noqa: E402
 
 OUT = os.path.join(ROOT, "shots", "rc3")
@@ -58,6 +60,13 @@ def snap(win, name: str) -> str:
     path = os.path.join(OUT, name + ".png")
     img.save(path)
     return path
+
+
+class _MutedSoundState:
+    """Заглушка настроек: в тестовом прогоне звук всегда выключен."""
+
+    uiSoundActive = False
+    uiSoundVolume = 0
 
 
 def main() -> int:
@@ -81,6 +90,9 @@ def main() -> int:
     ctx.setContextProperty("appState", state)
     ctx.setContextProperty("liveEngine", live)
     ctx.setContextProperty("voiceController", voices)
+    # звук в прогоне заглушен: тест не должен звучать
+    ctx.setContextProperty("uiSound", UiSound(_MutedSoundState()))
+    ctx.setContextProperty("systemStats", SystemStats())
     ctx.setContextProperty("promptModel", PromptModel())
     ctx.setContextProperty("takeModel", TakeModel())
     ctx.setContextProperty("sampleModel", SampleModel())

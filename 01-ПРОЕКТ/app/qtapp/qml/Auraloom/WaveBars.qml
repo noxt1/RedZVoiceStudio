@@ -24,7 +24,7 @@ Item {
     // сглаженный уровень и бегущая фаза
     property real smoothLevel: root.level
     Behavior on smoothLevel {
-        NumberAnimation { duration: 120; easing.type: Easing.OutQuad }
+        NumberAnimation { duration: Motion.dur(120); easing.type: Easing.OutQuad }
     }
 
     readonly property real energy: {
@@ -34,9 +34,11 @@ Item {
 
     property real phase: 0.0
     Timer {
-        interval: 33
+        // Частота ниже в Reduced Motion и ноль при выключенных анимациях:
+        // форма волны остаётся, но кадры не тратятся.
+        interval: Motion.mode === "reduced" ? 66 : 33
         repeat: true
-        running: true
+        running: root.visible && Motion.enabled
         onTriggered: root.phase += 0.055
     }
 

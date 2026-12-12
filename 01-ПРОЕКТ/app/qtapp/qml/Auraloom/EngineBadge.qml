@@ -38,7 +38,7 @@ Item {
                          : (appState.engineState === "LOADING" ? Theme.warning : Theme.textMuted)
 
                     SequentialAnimation on opacity {
-                        running: appState.engineState === "LOADING"
+                        running: appState.engineState === "LOADING" && Motion.enabled
                         loops: Animation.Infinite
                         NumberAnimation { to: 0.3; duration: 600 }
                         NumberAnimation { to: 1.0; duration: 600 }

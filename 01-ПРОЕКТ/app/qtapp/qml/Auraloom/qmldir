@@ -1,7 +1,9 @@
 module Auraloom
 
 singleton Theme 1.0 Theme.qml
+singleton Motion 1.0 Motion.qml
 
+MotionReveal 1.0 MotionReveal.qml
 Card 1.0 Card.qml
 Glow 1.0 Glow.qml
 PageTitle 1.0 PageTitle.qml
@@ -36,3 +38,5 @@ ModeSegment 1.0 ModeSegment.qml
 StatusBar 1.0 StatusBar.qml
 StatSpark 1.0 StatSpark.qml
 StepProgress 1.0 StepProgress.qml
+StartupVeil 1.0 StartupVeil.qml
+ModelPipelineCard 1.0 ModelPipelineCard.qml
