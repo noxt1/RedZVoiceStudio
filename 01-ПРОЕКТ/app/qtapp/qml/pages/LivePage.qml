@@ -254,6 +254,63 @@ Item {
                     }
                 }
 
+                // Входящий поток: реальный уровень собеседника (не рисунок).
+                Row {
+                    width: parent.width
+                    spacing: 10
+
+                    Icon {
+                        source: "icons/volume.svg"
+                        color: Theme.textMuted
+                        size: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Text {
+                        text: "УРОВЕНЬ ВХОДЯЩЕГО"
+                        color: Theme.textMuted
+                        font.family: Theme.fontFamilyText
+                        font.pixelSize: Theme.fontTinyPx
+                        font.weight: Theme.weightBold
+                        font.letterSpacing: 1.0
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    WaveBars {
+                        id: peerWave
+                        width: Math.max(120, parent.width - 470)
+                        height: 40
+                        level: liveEngine.peerLevel
+                        active: liveEngine.incomingActive
+                        colorFrom: Theme.incoming
+                        colorTo: Theme.accentCyan
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Text {
+                        text: Math.round(Math.min(1, liveEngine.peerLevel) * 100) + "%"
+                        width: 40
+                        horizontalAlignment: Text.AlignRight
+                        color: liveEngine.peerLevel > 0.05 ? Theme.incoming : Theme.textMuted
+                        font.family: Theme.fontFamilyMono
+                        font.pixelSize: Theme.fontTinyPx
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    // Full или Prefix — по фактическому режиму движка, а не по
+                    // декорации: prefix показывается только если он реализован.
+                    StatusPill {
+                        anchors.verticalCenter: parent.verticalCenter
+                        pillHeight: 22
+                        text: "TTS " + (liveEngine.ttsMode === "prefix" ? "Prefix" : "Full")
+                              + (liveEngine.ttsReadyEngine !== "" ? " · готов"
+                                 : " · " + liveEngine.ttsState)
+                        pillState: liveEngine.ttsState === "READY" ? "ready"
+                                 : (liveEngine.ttsState === "LOADING"
+                                    || liveEngine.ttsState === "WARMING" ? "loading"
+                                    : (liveEngine.ttsState === "ERROR"
+                                       || liveEngine.ttsState === "MODEL_MISSING"
+                                       ? "error" : "idle"))
+                    }
+                }
+
             }
         }
 

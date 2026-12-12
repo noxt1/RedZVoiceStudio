@@ -35,6 +35,45 @@ STATE_READY = "READY"
 STATE_ERROR = "ERROR"
 
 
+def recommend_motion_mode() -> str:
+    """Режим анимаций «авто» по возможностям машины: full/balanced/reduced.
+
+    Слабые машины (мало ядер или памяти) получают более короткие и простые
+    анимации автоматически, чтобы интерфейс не отнимал кадры у моделей.
+    Это эвристика по железу, а не замер FPS: значение честно помечается
+    как автоматическое в настройках.
+    """
+    cores = os.cpu_count() or 4
+    ram_gb = 0.0
+    try:
+        import ctypes
+
+        class _MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_ulong),
+                ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong),
+                ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong),
+                ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong),
+                ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+            ]
+
+        stat = _MEMORYSTATUSEX()
+        stat.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+            ram_gb = stat.ullTotalPhys / (1024.0 ** 3)
+    except Exception:  # noqa: BLE001 — не Windows/нет ctypes: считаем по ядрам
+        ram_gb = 0.0
+    if cores <= 4 or (ram_gb and ram_gb < 8.5):
+        return "reduced"
+    if cores < 8 or (ram_gb and ram_gb < 15.5):
+        return "balanced"
+    return "full"
+
+
 class AppState(QObject):
     """Состояние приложения для QML."""
 
@@ -66,6 +105,9 @@ class AppState(QObject):
     componentRunningChanged = Signal()
     componentSummaryChanged = Signal()
     micLevelChanged = Signal()                # уровень микрофона в мастере
+    # Оформление движения и звуков интерфейса (см. Motion.qml / ui_sound.py)
+    motionSettingsChanged = Signal()
+    soundSettingsChanged = Signal()
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -245,6 +287,26 @@ class AppState(QObject):
         mode = str(cfg.get("mode", "balanced") or "balanced")
         self._mode = mode if mode in ("fast", "balanced", "quality", "manual") \
             else "balanced"
+        # --- оформление движения и звуки интерфейса ---
+        # «auto» разрешается по железу один раз на запуск (recommend_motion_mode).
+        self._motion_enabled = bool(cfg.get("motion_enabled", True))
+        motion_mode = str(cfg.get("motion_mode", "auto") or "auto")
+        self._motion_mode = (motion_mode if motion_mode in
+                             ("auto", "full", "balanced", "reduced") else "auto")
+        try:
+            self._motion_speed = max(50, min(200, int(
+                cfg.get("motion_speed", 100) or 100)))
+        except (TypeError, ValueError):
+            self._motion_speed = 100
+        self._background_effects = bool(cfg.get("background_effects", True))
+        self._ui_sounds = bool(cfg.get("ui_sounds", True))
+        try:
+            self._ui_sound_volume = max(0, min(100, int(
+                cfg.get("ui_sound_volume", 70) or 70)))
+        except (TypeError, ValueError):
+            self._ui_sound_volume = 70
+        self._ui_sounds_muted = bool(cfg.get("ui_sounds_muted", False))
+        self._auto_motion_mode = recommend_motion_mode()
         # языки: источник (язык пользователя), вывод (ru -> X) и язык собеседника
         self._src_lang = str(cfg.get("src_lang", "ru"))
         self._target_lang = str(cfg.get("target_lang", "es"))
@@ -791,6 +853,110 @@ class AppState(QObject):
     def voiceVolume(self) -> int:
         """Громкость перевода в кабель, проценты (0..150)."""
         return self._voice_volume
+
+    # ------------------------------------------------------------------
+    # Движение интерфейса и звуки (сохраняются в ui_settings.json)
+    # ------------------------------------------------------------------
+    @Property(bool, notify=motionSettingsChanged)
+    def motionEnabled(self) -> bool:
+        """Анимации интерфейса включены (полная функциональность без них)."""
+        return self._motion_enabled
+
+    @Slot(bool)
+    def setMotionEnabled(self, on: bool) -> None:
+        self._motion_enabled = bool(on)
+        self._save_settings()
+        self.motionSettingsChanged.emit()
+
+    @Property(str, notify=motionSettingsChanged)
+    def motionMode(self) -> str:
+        """Выбор пользователя: auto / full / balanced / reduced."""
+        return self._motion_mode
+
+    @Slot(str)
+    def setMotionMode(self, code: str) -> None:
+        code = (code or "").strip().lower()
+        if code not in ("auto", "full", "balanced", "reduced"):
+            return
+        self._motion_mode = code
+        self._save_settings()
+        self.motionSettingsChanged.emit()
+
+    @Property(str, notify=motionSettingsChanged)
+    def effectiveMotionMode(self) -> str:
+        """Фактический режим: «auto» разрешается по железу."""
+        if self._motion_mode == "auto":
+            return self._auto_motion_mode
+        return self._motion_mode
+
+    @Property(int, notify=motionSettingsChanged)
+    def motionSpeed(self) -> int:
+        """Скорость переходов, проценты (50..200; 100 = штатная)."""
+        return self._motion_speed
+
+    @Slot(int)
+    def setMotionSpeed(self, value: int) -> None:
+        try:
+            value = max(50, min(200, int(value)))
+        except (TypeError, ValueError):
+            return
+        self._motion_speed = value
+        self._save_settings()
+        self.motionSettingsChanged.emit()
+
+    @Property(bool, notify=motionSettingsChanged)
+    def backgroundEffects(self) -> bool:
+        """Фоновая анимация (волны, дрейф свечения) разрешена."""
+        return self._background_effects
+
+    @Slot(bool)
+    def setBackgroundEffects(self, on: bool) -> None:
+        self._background_effects = bool(on)
+        self._save_settings()
+        self.motionSettingsChanged.emit()
+
+    @Property(bool, notify=soundSettingsChanged)
+    def uiSounds(self) -> bool:
+        """Звуки интерфейса включены."""
+        return self._ui_sounds
+
+    @Slot(bool)
+    def setUiSounds(self, on: bool) -> None:
+        self._ui_sounds = bool(on)
+        self._save_settings()
+        self.soundSettingsChanged.emit()
+
+    @Property(int, notify=soundSettingsChanged)
+    def uiSoundVolume(self) -> int:
+        """Громкость звуков интерфейса, проценты (0..100)."""
+        return self._ui_sound_volume
+
+    @Slot(int)
+    def setUiSoundVolume(self, value: int) -> None:
+        try:
+            value = max(0, min(100, int(value)))
+        except (TypeError, ValueError):
+            return
+        self._ui_sound_volume = value
+        self._save_settings()
+        self.soundSettingsChanged.emit()
+
+    @Property(bool, notify=soundSettingsChanged)
+    def uiSoundsMuted(self) -> bool:
+        """Отдельное «выключить звук» без потери громкости."""
+        return self._ui_sounds_muted
+
+    @Slot(bool)
+    def setUiSoundsMuted(self, on: bool) -> None:
+        self._ui_sounds_muted = bool(on)
+        self._save_settings()
+        self.soundSettingsChanged.emit()
+
+    @Property(bool, notify=soundSettingsChanged)
+    def uiSoundActive(self) -> bool:
+        """Итог: звук реально будет слышен."""
+        return (self._ui_sounds and not self._ui_sounds_muted
+                and self._ui_sound_volume > 0)
 
     @Property(bool, notify=settingsChanged)
     def cableMicOn(self) -> bool:
@@ -2167,6 +2333,14 @@ class AppState(QObject):
                     "tts_engine": self._tts_engine,
                     "hardware_profile": self._hardware_profile,
                     "setup_done": self._setup_done,
+                    # оформление движения и звуки интерфейса
+                    "motion_enabled": self._motion_enabled,
+                    "motion_mode": self._motion_mode,
+                    "motion_speed": self._motion_speed,
+                    "background_effects": self._background_effects,
+                    "ui_sounds": self._ui_sounds,
+                    "ui_sound_volume": self._ui_sound_volume,
+                    "ui_sounds_muted": self._ui_sounds_muted,
                 })
         except Exception:
             pass

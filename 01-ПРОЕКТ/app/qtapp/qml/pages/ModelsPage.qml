@@ -15,6 +15,8 @@ Item {
     property string query: ""
     // растёт при каждом обновлении каталога: заставляет пересчитать списки
     property int revision: 0
+    // краткое подтверждение установки в карточке (4 с), затем гаснет
+    property string lastInstalledId: ""
 
     readonly property var typeItems: [
         { "key": "asr", "label": "Распознавание речи", "sub": "ASR", "icon": "icons/wave.svg" },
@@ -233,7 +235,9 @@ Item {
 
         function onCatalogChanged() { page.revision++ }
         function onPacksChanged() { page.revision++ }
-        function onDownloadsChanged() { page.revision++ }
+        // Загрузки НЕ пересоздают список: карточки сами подписаны на
+        // liveEngine.downloads. Иначе каждый процент прогресса уничтожал и
+        // создавал все делегаты заново (микрофризы и потеря состояния этапов).
     }
 
     Column {
@@ -445,12 +449,19 @@ Item {
                     }
 
                     Repeater {
+                        objectName: "modelRepeater"
                         model: page.tab === "packs" ? [] : page.items()
 
-                        delegate: Card {
+                        delegate: Column {
+                            objectName: "modelCardDelegate"
                             width: listColumn.width
-                            height: modelData.license_blocked === true ? 188 : 156
-                            padding: 16
+                            spacing: 8
+
+                            Card {
+                                objectName: "modelCard"
+                                width: parent.width
+                                height: modelData.license_blocked === true ? 188 : 156
+                                padding: 16
 
                             Row {
                                 anchors.fill: parent
@@ -647,7 +658,9 @@ Item {
                                     readonly property bool dlActive: !!dl
                                         && (dl.state === "CONNECTING"
                                             || dl.state === "DOWNLOADING"
-                                            || dl.state === "INSTALLING")
+                                            || dl.state === "INSTALLING"
+                                            || dl.state === "VERIFYING"
+                                            || dl.state === "REGISTERING")
                                     AppButton {
                                         width: parent.width
                                         controlHeight: 32
@@ -668,6 +681,25 @@ Item {
                                         text: "Отменить"
                                         iconSource: "icons/close.svg"
                                         onClicked: liveEngine.cancelDownload(modelData.id)
+                                    }
+                                    AppButton {
+                                        width: parent.width
+                                        controlHeight: 32
+                                        flat: true
+                                        visible: dlActive
+                                        text: "Пауза"
+                                        iconSource: "icons/pause.svg"
+                                        onClicked: liveEngine.pauseDownload(
+                                            dl && dl.request ? dl.request : modelData.id)
+                                    }
+                                    AppButton {
+                                        width: parent.width
+                                        controlHeight: 32
+                                        flat: true
+                                        visible: !!dl && dl.state === "PAUSED"
+                                        text: "Продолжить"
+                                        iconSource: "icons/play.svg"
+                                        onClicked: liveEngine.downloadModel(modelData.id)
                                     }
                                     AppButton {
                                         width: parent.width
@@ -709,6 +741,25 @@ Item {
                                 }
                             }
                         }
+
+                            // Полный техпроцесс установки: 10 этапов из реальных
+                            // событий движка. Кнопки — в карточке модели выше.
+                            ModelPipelineCard {
+                                objectName: "modelPipeline"
+                                width: parent.width
+                                title: modelData.name
+                                modelId: modelData.id
+                                entry: page.downloadOf(modelData.id)
+                                inMemory: modelData.state === "READY"
+                                          || (modelData.type === "tts"
+                                              && liveEngine.ttsReadyEngine === modelData.id)
+                                loadState: modelData.type === "tts"
+                                           && liveEngine.ttsEngine === modelData.id
+                                           ? liveEngine.ttsState : ""
+                                recentlyInstalled: page.lastInstalledId === modelData.id
+                                showActions: false
+                            }
+                        }
                     }
 
                     // ---------- языковые пакеты ----------
@@ -727,12 +778,16 @@ Item {
                     Repeater {
                         model: page.tab === "packs" ? liveEngine.packs : []
 
-                        delegate: Card {
-                            id: packCard
-                            readonly property var info: page.packInfo(modelData.code)
+                        delegate: Column {
                             width: listColumn.width
-                            height: packCard.info !== null ? 188 : 156
-                            padding: 16
+                            spacing: 8
+
+                            Card {
+                                id: packCard
+                                readonly property var info: page.packInfo(modelData.code)
+                                width: parent.width
+                                height: packCard.info !== null ? 188 : 156
+                                padding: 16
 
                             Row {
                                 anchors.fill: parent
@@ -883,6 +938,20 @@ Item {
                                         onClicked: liveEngine.removePack(modelData.code)
                                     }
                                 }
+                            }
+                            }
+
+                            // Тот же техпроцесс для языкового пакета: состояния
+                            // берутся из packProgress, без выдуманных шагов.
+                            ModelPipelineCard {
+                                width: parent.width
+                                title: modelData.title
+                                modelId: "pack:" + modelData.code
+                                packMode: true
+                                packCode: modelData.code
+                                entry: page.packInfo(modelData.code)
+                                inMemory: false
+                                showActions: false
                             }
                         }
                     }
@@ -1084,6 +1153,37 @@ Item {
                             font.pixelSize: 10
                         }
 
+                        // Очередь загрузок: реальный общий прогресс из событий
+                        // download_run (модели качаются по очереди).
+                        Row {
+                            width: parent.width
+                            visible: liveEngine.downloadBusy
+                            spacing: 6
+                            Text {
+                                text: "Очередь"
+                                color: Theme.accentCyan
+                                font.family: Theme.fontFamilyText
+                                font.pixelSize: 10
+                                font.weight: Theme.weightSemiBold
+                            }
+                            Text {
+                                text: liveEngine.downloadPercent + "%"
+                                color: Theme.textPrimary
+                                font.family: Theme.fontFamilyMono
+                                font.pixelSize: 10
+                            }
+                        }
+
+                        Text {
+                            width: parent.width
+                            visible: liveEngine.downloadBusy
+                            text: liveEngine.downloadText
+                            color: Theme.textMuted
+                            font.family: Theme.fontFamilyText
+                            font.pixelSize: 9
+                            wrapMode: Text.WordWrap
+                        }
+
                         Item { width: 1; height: 2 }
 
                         AppButton {
@@ -1106,5 +1206,20 @@ Item {
                 }
             }
         }
+    }
+
+    // Подтверждение установки: коротко подсвечивает карточку, не выдумывая
+    // прогресс. Сбрасывается через 4 секунды.
+    Connections {
+        target: liveEngine
+        function onModelInstalled(id) {
+            page.lastInstalledId = id
+            installedClear.restart()
+        }
+    }
+    Timer {
+        id: installedClear
+        interval: 4000
+        onTriggered: page.lastInstalledId = ""
     }
 }

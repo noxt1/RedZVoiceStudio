@@ -47,8 +47,11 @@ Item {
     }
 
     Behavior on opacity {
-        NumberAnimation { duration: Theme.motionBase; easing: Theme.eOutCubic }
+        NumberAnimation { duration: Motion.reveal(Theme.motionBase); easing: Theme.eOutCubic }
     }
+
+    // мягкий подъём снизу вместе с появлением
+    transform: Translate { y: (1.0 - root.opacity) * 12 }
 
     Timer {
         id: hideTimer

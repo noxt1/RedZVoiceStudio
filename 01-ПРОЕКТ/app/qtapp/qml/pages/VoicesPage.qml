@@ -238,7 +238,7 @@ Item {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     width: Math.min(parent.width, parent.height - 40)
                                     height: width
-                                    level: voiceController.recording ? Math.max(0.12, page.micLevel) : 0.0
+                                    level: voiceController.recording ? page.micLevel : 0.0
                                     active: voiceController.recording
                                     pressBoost: page.pressBoost
                                 }
@@ -268,8 +268,11 @@ Item {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     width: Math.min(parent.width, parent.height - 40)
                                     height: width
-                                    level: liveEngine.busy ? 0.35 : 0.0
-                                    active: liveEngine.busy
+                                    // Уровень воспроизведения не измеряется: не
+                                    // рисуем выдуманную амплитуду, только реальное
+                                    // состояние «звучит».
+                                    level: 0.0
+                                    active: liveEngine.busy || liveEngine.incomingActive
                                     pressBoost: page.pressBoost
                                     iconSource: "icons/volume.svg"
                                     ringColor: Theme.accentCyan
@@ -291,7 +294,7 @@ Item {
                     WaveBars {
                         width: parent.width
                         height: 40
-                        level: voiceController.recording ? Math.max(0.12, page.micLevel) : 0.0
+                        level: voiceController.recording ? page.micLevel : 0.0
                         active: voiceController.recording
                         pressBoost: page.pressBoost
                     }

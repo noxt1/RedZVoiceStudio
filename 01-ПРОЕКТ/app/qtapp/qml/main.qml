@@ -23,6 +23,17 @@ Window {
     property string section: "home"
     // текущая страница в Loader (для проверок/диагностики)
     readonly property var currentPage: pageLoader.item
+    // направление перехода по разделам (для слайда влево/вправо)
+    property int lastNavIndex: 0
+    // предыдущие состояния для коротких звуков интерфейса
+    property string prevEngineState: appState.engineState
+    property string prevTtsState: liveEngine.ttsState
+
+    readonly property int navIndex: {
+        for (var i = 0; i < navItems.length; i++)
+            if (navItems[i].key === window.section) return i
+        return 0
+    }
 
     readonly property var navItems: [
         { "key": "home",     "icon": "icons/home.svg",      "label": "Главная" },
@@ -101,11 +112,38 @@ Window {
             }
 
             // ---------- навигация ----------
-            Column {
-                id: navColumn
+            Item {
+                id: navHost
                 x: 12
                 width: parent.width - 24
-                spacing: 6
+                height: navColumn.height
+
+                readonly property int activeIndex: window.navIndex
+
+                // неоновый указатель активного раздела: плавно переезжает
+                Rectangle {
+                    id: navIndicator
+                    objectName: "navIndicator"
+                    width: parent.width
+                    height: 46
+                    radius: Theme.radiusControl
+                    gradient: Theme.gradNavActive
+                    y: navHost.activeIndex * 52
+                    opacity: Motion.enabled ? 0.92 : 0.85
+                    border.color: Theme.accent
+                    border.width: 0
+                    Behavior on y {
+                        NumberAnimation {
+                            duration: Motion.dur(Theme.motionBase)
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                }
+
+                Column {
+                    id: navColumn
+                    width: parent.width
+                    spacing: 6
 
                 Repeater {
                     id: navRepeater
@@ -134,22 +172,24 @@ Window {
                         Keys.onEnterPressed: window.section = modelData.key
                         Keys.onSpacePressed: window.section = modelData.key
 
-                                                Rectangle {
+                        Rectangle {
                             anchors.fill: parent
                             radius: Theme.radiusControl
-                            color: navItem.active ? "transparent"
-                                 : ((navItem.hovered || navItem.activeFocus) ? Theme.surface1 : "transparent")
-                            gradient: navItem.active ? Theme.gradNavActive : null
-                            border.color: (navItem.active || navItem.activeFocus) ? Theme.accent : "transparent"
-                            border.width: (navItem.active || navItem.activeFocus) ? 1 : 0
+                            color: (navItem.hovered || navItem.activeFocus)
+                                   && !navItem.active ? Theme.surface1 : "transparent"
+                            border.color: navItem.activeFocus ? Theme.accent : "transparent"
+                            border.width: navItem.activeFocus ? 1 : 0
 
-                            Behavior on color { ColorAnimation { duration: Theme.motionFast } }
+                            Behavior on color { ColorAnimation { duration: Motion.dur(Theme.motionFast) } }
 
+                            // Свечение только у активного пункта и только в Full:
+                            // MultiEffect на каждый пункт зря грузил GPU.
                             Glow {
                                 anchors.fill: parent
                                 glowColor: Theme.accent
-                                intensity: navItem.active ? 0.5 : 0.0
+                                intensity: 0.5
                                 cornerRadius: Theme.radiusControl
+                                visible: navItem.active && Motion.glowOn
                             }
                         }
 
@@ -183,6 +223,7 @@ Window {
                             onClicked: window.section = modelData.key
                         }
                     }
+                }
                 }
             }
 
@@ -238,8 +279,11 @@ Window {
     // Содержимое
     // ==================================================================
     function enterPage() {
+        var idx = window.navIndex
+        var direction = idx >= window.lastNavIndex ? 1 : -1
+        window.lastNavIndex = idx
         pageLoader.opacity = 0
-        pageShift.y = 10
+        pageShift.x = Motion.enabled ? 16 * direction : 0
         pageEnter.restart()
     }
 
@@ -249,14 +293,14 @@ Window {
             target: pageLoader
             property: "opacity"
             to: 1
-            duration: Theme.motionBase
+            duration: Motion.reveal(Theme.motionBase)
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: pageShift
-            property: "y"
+            property: "x"
             to: 0
-            duration: Theme.motionSlow
+            duration: Motion.reveal(Theme.motionSlow)
             easing.type: Easing.OutCubic
         }
     }
@@ -269,20 +313,33 @@ Window {
         clip: true
 
         Rectangle {
+            id: ambientOrb
             width: 520
             height: 520
             radius: width / 2
             x: parent.width - 260
-            y: -300
             color: Theme.accent
             opacity: 0.16
+            // Медленный дрейф только в Full Motion: в остальных режимах
+            // свечение статично и не тратит кадры.
+            y: -300
+            NumberAnimation on y {
+                running: Motion.backgroundOn
+                loops: Animation.Infinite
+                from: -300
+                to: -270
+                duration: 9000
+                easing.type: Easing.InOutSine
+            }
         }
 
         NeonWave {
+            id: ambientWave
             anchors.right: parent.right
             anchors.top: parent.top
             width: Math.min(760, parent.width * 0.7)
             height: 230
+            animated: Motion.backgroundOn
         }
     }
 
@@ -309,7 +366,7 @@ Window {
         onSourceChanged: window.enterPage()
         Component.onCompleted: window.enterPage()
 
-        transform: Translate { id: pageShift; y: 0 }
+        transform: Translate { id: pageShift; x: 0 }
     }
 
     // Мастер первого запуска: полностью перекрывает интерфейс, пока не
@@ -335,19 +392,58 @@ Window {
             // настройка «Показывать подсказки»: информационные тосты можно выключить
             if (kind === "info" && !appState.hintsOn) return
             toast.show(text, kind)
+            if (kind === "err") uiSound.play("error")
+            else if (kind === "warn") uiSound.play("warning")
         }
+        function onEngineStateChanged() {
+            var now = appState.engineState
+            if (now === "READY" && window.prevEngineState !== "READY")
+                uiSound.play("engineReady")
+            else if (now === "ERROR" && window.prevEngineState !== "ERROR")
+                uiSound.play("error")
+            window.prevEngineState = now
+        }
+        // Устройства могли подключить/отключить: заново выбираем обычный
+        // выход для звуков (никогда не кабель).
+        function onDevicesChanged() { uiSound.refreshDevices() }
     }
 
     Connections {
         target: voiceController
         function onStatusMessage(text, kind) { toast.show(text, kind) }
+        function onRecordingChanged(on) {
+            uiSound.play(on ? "recordStart" : "recordEnd")
+        }
     }
 
     Connections {
         target: liveEngine
-        function onErrorMessage(msg) { toast.show(msg, "err") }        // Служебные строки движка (torch/warnings с путями) пишутся в лог,
+        function onErrorMessage(msg) {
+            toast.show(msg, "err")
+            uiSound.play("error")
+        }
+        // Служебные строки движка (torch/warnings с путями) пишутся в лог,
         // а не всплывают поверх интерфейса — раньше они закрывали страницу.
         function onLogLine(line) { console.debug(line) }
+        function onTtsStateChanged() {
+            var now = liveEngine.ttsState
+            if (now === "LOADING" && window.prevTtsState === "READY")
+                uiSound.play("engineSwitch")
+            else if (now === "READY" && window.prevTtsState === "WARMING")
+                uiSound.play("engineReady")
+            window.prevTtsState = now
+        }
+        function onTranslationStarted() { uiSound.play("synthStart") }
+        function onTranslationFinished() { uiSound.play("synthEnd") }
+        function onModelInstalled(id) { uiSound.play("modelInstalled") }
+    }
+
+    // Один короткий звук запуска; при выключенных звуках UiSound молчит сам.
+    Timer {
+        interval: 400
+        running: true
+        repeat: false
+        onTriggered: uiSound.play("launch")
     }
 
     // ==================================================================
@@ -366,5 +462,51 @@ Window {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: statusbar.top
         anchors.bottomMargin: Theme.spaceLG
+    }
+
+    // Стартовая заставка: только показ, без ожидания моделей.
+    StartupVeil {
+        id: startupVeil
+        objectName: "startupVeil"
+        z: 150
+        onFinished: visible = false
+    }
+
+    Keys.onPressed: (event) => {
+        if (!startupVeil.done)
+            startupVeil.skip()
+    }
+
+    // Единая система движения: настройки из AppState действуют на весь UI.
+    Binding {
+        target: Motion
+        property: "enabled"
+        value: appState.motionEnabled
+    }
+    Binding {
+        target: Motion
+        property: "mode"
+        value: appState.effectiveMotionMode
+    }
+    Binding {
+        target: Motion
+        property: "speed"
+        value: appState.motionSpeed
+    }
+    Binding {
+        target: Motion
+        property: "backgroundOn"
+        value: appState.motionEnabled && appState.backgroundEffects
+               && appState.effectiveMotionMode === "full"
+    }
+    Binding {
+        target: Motion
+        property: "glowOn"
+        value: appState.motionEnabled && appState.effectiveMotionMode !== "reduced"
+    }
+    Binding {
+        target: Motion
+        property: "chartsOn"
+        value: appState.motionEnabled
     }
 }

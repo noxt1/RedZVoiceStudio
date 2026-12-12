@@ -24,7 +24,7 @@ Item {
     // сглаженный уровень: стрелка не дёргается на каждом отсчёте
     property real smoothLevel: root.level
     Behavior on smoothLevel {
-        NumberAnimation { duration: 130; easing.type: Easing.OutQuad }
+        NumberAnimation { duration: Motion.dur(130); easing.type: Easing.OutQuad }
     }
 
     // energy — «насколько громко сейчас»: 0 в тишине, 1 на пике
@@ -35,12 +35,12 @@ Item {
         return Math.max(0.0, e * 0.7)
     }
 
-    // фаза анимации: двигает жидкость и кольца (~30 кадров в секунду)
+    // фаза анимации: двигает жидкость и кольца; в Reduced реже, без анимаций — стоп
     property real phase: 0.0
     Timer {
-        interval: 33
+        interval: Motion.mode === "reduced" ? 66 : 33
         repeat: true
-        running: true
+        running: root.visible && Motion.enabled
         onTriggered: root.phase += 0.038
     }
 

@@ -12,6 +12,19 @@ Item {
     property color colorFrom: "#A855F7"
     property color colorMid: "#7C4DFF"
     property color colorTo: "#22D3EE"
+    // Мягкое движение линий: только когда разрешено настройками движения.
+    property bool animated: false
+    property real phase: 0.0
+
+    Timer {
+        interval: 50           // 20 кадров/с: фон, а не игра
+        repeat: true
+        running: root.animated && root.visible
+        onTriggered: {
+            root.phase += 0.02
+            wave.requestPaint()
+        }
+    }
 
     Canvas {
         id: wave
@@ -48,8 +61,8 @@ Item {
                     var t = i / steps
                     var x = t * w
                     var y = h * l.y
-                        + Math.sin(t * Math.PI * 2.1 + k * 0.9) * h * l.amp * 0.5
-                        + Math.sin(t * Math.PI * 5.3 + k) * h * l.amp * 0.16
+                        + Math.sin(t * Math.PI * 2.1 + k * 0.9 + root.phase) * h * l.amp * 0.5
+                        + Math.sin(t * Math.PI * 5.3 + k - root.phase * 0.7) * h * l.amp * 0.16
                     if (i === 0) ctx.moveTo(x, y)
                     else ctx.lineTo(x, y)
                 }
@@ -59,5 +72,6 @@ Item {
 
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
+        // статичный фон перерисовывается только при смене фазы (Timer выше)
     }
 }

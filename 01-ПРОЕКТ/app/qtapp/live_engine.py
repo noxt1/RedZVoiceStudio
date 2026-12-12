@@ -173,6 +173,7 @@ class LiveEngine(QObject):
     catalogStatusChanged = Signal()          # текст «обновляю/обновлён»
     packsChanged = Signal()                  # языковые пакеты
     downloadsChanged = Signal()              # прогресс загрузок
+    modelInstalled = Signal(str)             # модель установлена (id) — для звука/подтверждения
     modelsLoadedChanged = Signal()           # модели в памяти движка
     ttsChanged = Signal()                    # выбранный TTS-движок
     ttsStateChanged = Signal()               # TTS: STOPPED/LOADING/WARMING/READY/ERROR
@@ -415,6 +416,9 @@ class LiveEngine(QObject):
         self._catalog_status: str = ""
         self._packs: list = []
         self._downloads: dict = {}
+        # Запросы, остановленные кнопкой «Пауза»: движок присылает CANCELLED,
+        # но карточка должна остаться в «Пауза» с кнопкой «Продолжить».
+        self._paused: set = set()
         self._download_error = ""
         # Прогресс всей загрузки (события download_run): без него процент
         # считался только по «живым» моделям и падал в ноль между ними.
@@ -776,6 +780,8 @@ class LiveEngine(QObject):
         if not model_id:
             return
         self._download_error = ""
+        # «Продолжить» после паузы: HF докачает недокачанное из кэша.
+        self._paused.discard(model_id)
         # Карточка реагирует сразу: до первого события движка показываем
         # подключение. Иначе клик по «Скачать» выглядит как «ничего не
         # произошло» — именно так владелец и воспринял RC1.
@@ -795,6 +801,29 @@ class LiveEngine(QObject):
             self.downloadsChanged.emit()
 
     @Slot(str)
+    def pauseDownload(self, request: str) -> None:
+        """Приостановить загрузку модели.
+
+        Движок не умеет «паузу»: передача останавливается (model_cancel), а
+        «Продолжить» запускает её снова. HuggingFace хранит .incomplete-файлы
+        и докачивает их при следующем запуске (tools/download_model.py), так
+        что скачанное не теряется. Состояние честно называется PAUSED.
+        """
+        if not request:
+            return
+        self._paused.add(request)
+        self._send_cmd({"cmd": "model_cancel", "request": request})
+        item = self._downloads.get(request)
+        if item and item.get("state") in ("CONNECTING", "DOWNLOADING",
+                                          "INSTALLING", "VERIFYING",
+                                          "REGISTERING"):
+            updated = dict(item)
+            updated.update({"state": "PAUSED", "speed_mbps": 0, "eta_sec": 0,
+                            "message": "приостановлено; скачанное сохранено"})
+            self._downloads[request] = updated
+            self.downloadsChanged.emit()
+
+    @Slot(str)
     def cancelDownload(self, request: str) -> None:
         """Отменить загрузку и сразу выйти из состояния «Загрузка».
 
@@ -802,10 +831,11 @@ class LiveEngine(QObject):
         движка; если процесс уже завершился, «Отменить» ничего не делала
         и модель вечно выглядела скачивающейся.
         """
+        self._paused.discard(request)
         self._send_cmd({"cmd": "model_cancel", "request": request})
         item = self._downloads.get(request)
         if item and item.get("state") in ("CONNECTING", "DOWNLOADING",
-                                          "INSTALLING"):
+                                          "INSTALLING", "PAUSED"):
             updated = dict(item)
             updated.update({"state": "CANCELLED", "percent": 0,
                             "message": "отменено пользователем"})
@@ -4580,9 +4610,20 @@ class LiveEngine(QObject):
                 self._dl_done += 1
         elif state in ("DOWNLOADING", "INSTALLING"):
             self._dl_seen[model_id] = int(data.get("percent", 0) or 0)
+        # Пауза: движок отвечает CANCELLED, но карточка остаётся в «Пауза».
+        if state == "CANCELLED" and request in self._paused:
+            item = self._downloads.get(request) or {}
+            updated = dict(item)
+            updated.update({"state": "PAUSED", "speed_mbps": 0, "eta_sec": 0,
+                            "message": "приостановлено; скачанное сохранено"})
+            self._downloads[request] = updated
+            self.downloadsChanged.emit()
+            return
         self.downloadsChanged.emit()
         if state == "READY":
+            self._paused.discard(request)
             self.logLine.emit(f"модель установлена: {model_id}")
+            self.modelInstalled.emit(model_id)
             self.requestCatalog()
             self.requestPacks()
             for key in keys:
@@ -4593,6 +4634,7 @@ class LiveEngine(QObject):
             # и кнопка повторной загрузки, а не пустой прогресс.
             self.logLine.emit(f"загрузка {model_id} отменена")
         elif state == "ERROR":
+            self._paused.discard(request)
             self._download_error = (
                 f"загрузка {model_id}: "
                 f"{entry['message'] or 'неизвестная ошибка'}")

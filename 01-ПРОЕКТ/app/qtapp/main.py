@@ -37,6 +37,8 @@ from app_state import AppState
 from live_engine import LiveEngine
 from voice_controller import VoiceController
 from models import (PromptModel, TakeModel, SampleModel, HistoryModel)
+from ui_sound import UiSound
+from system_stats import SystemStats
 import branding
 
 QML_DIR = os.path.join(_HERE, "qml")
@@ -88,6 +90,11 @@ def main() -> int:
     live = LiveEngine()
     # запись дублей идёт с того же микрофона, что выбран в настройках
     voices = VoiceController(mic_provider=lambda: state.inDevice)
+    # Звуки интерфейса идут в обычный выход (не в кабель) и не блокируют UI.
+    ui_sound = UiSound(state)
+    # Перечисление аудиоустройств — после показа окна, не на старте.
+    QTimer.singleShot(1500, ui_sound.refreshDevices)
+    system_stats = SystemStats()
 
     # связываем
     live.attach(state)
@@ -123,6 +130,8 @@ def main() -> int:
     ctx.setContextProperty("appState", state)
     ctx.setContextProperty("liveEngine", live)
     ctx.setContextProperty("voiceController", voices)
+    ctx.setContextProperty("uiSound", ui_sound)
+    ctx.setContextProperty("systemStats", system_stats)
     ctx.setContextProperty("promptModel", prompt_model)
     ctx.setContextProperty("takeModel", take_model)
     ctx.setContextProperty("sampleModel", sample_model)

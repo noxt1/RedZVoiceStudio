@@ -34,5 +34,7 @@ Item {
         blur: 1.0
         blurMax: 48
         opacity: root.intensity
+        // Reduced Motion / «без анимаций»: дорогое размытие не рисуется.
+        visible: Motion.glowOn
     }
 }

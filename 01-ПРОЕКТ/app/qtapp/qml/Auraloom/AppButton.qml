@@ -42,8 +42,9 @@ Item {
         border.color: root.flat ? (root.highlighted ? Theme.accent : Theme.borderStrong) : "transparent"
         border.width: root.flat ? 1.2 : 0
         opacity: root.enabled ? 1.0 : 0.55
-        Behavior on color { ColorAnimation { duration: Theme.motionFast } }
-        Behavior on opacity { NumberAnimation { duration: Theme.motionFast } }
+        Behavior on color { ColorAnimation { duration: Motion.dur(Theme.motionFast) } }
+        Behavior on opacity { NumberAnimation { duration: Motion.dur(Theme.motionFast) } }
+        Behavior on scale { NumberAnimation { duration: Motion.dur(Theme.motionFast); easing.type: Easing.OutCubic } }
     }
 
     Row {
