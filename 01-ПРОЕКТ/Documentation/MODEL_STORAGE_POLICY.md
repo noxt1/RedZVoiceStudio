@@ -63,7 +63,6 @@ revision) usable; UNUSED = present but no usable weights.
 | Model ID | Revision | Role | State | Consumers |
 |---|---|---|---|---|
 | mobiuslabsgmbh/faster-whisper-large-v3-turbo | 0a363e9161cb | ASR | ACTIVE | live_translate ASR (primary) |
-| dropbox-dash/faster-whisper-large-v3-turbo | 0a363e9161cb | ASR | UNUSED (no weights) | none |
 | Helsinki-NLP/opus-mt-en-ru | bb09c99d1800 | MT | ACTIVE | ru->en routes |
 | Helsinki-NLP/opus-mt-ru-en | fbd6dc73284f | MT | ACTIVE | en->ru routes |
 | Helsinki-NLP/opus-mt-es-ru | e49a0dcda47b | MT | ACTIVE | es->ru |
@@ -73,19 +72,17 @@ revision) usable; UNUSED = present but no usable weights.
 | Helsinki-NLP/opus-mt-es-it | fceafc8047ea | MT | ACTIVE | es->it |
 | Helsinki-NLP/opus-mt-de-en | 1a922f3b32a8 | MT | ACTIVE | de->en |
 | Helsinki-NLP/opus-mt-en-de | 6183067f769a | MT | ACTIVE | en->de |
-| Helsinki-NLP/opus-mt-fr-ru | 9e4e5772eccf | MT | UNUSED (no weights) | fr->ru (must re-download) |
 | Zyphra/ZONOS3-Mini-hf | e39d30df5601 (pinned) | TTS | ACTIVE | default engine `zonos3-mini` |
 | Qwen/Qwen3-TTS-12Hz-0.6B-Base | 5d83992436ea | TTS | ACTIVE | `qwen3-tts-0.6b` |
 | Qwen/Qwen3-TTS-12Hz-1.7B-Base | fd4b25438912 | TTS | ACTIVE | `qwen3-tts-1.7b` |
 | Qwen/Qwen3-TTS-Tokenizer-12Hz | 7dd38ad4e9ba | TTS | ACTIVE | Qwen TTS codec |
 | OpenMOSS-Team/MOSS-TTS-Realtime | 75682787d8e2 | TTS | ACTIVE | `moss-tts-realtime` (research) |
 | OpenMOSS-Team/MOSS-Audio-Tokenizer | 3cd226ba2947 | TTS | ACTIVE | MOSS codec |
-| speechbrain/spkrec-ecapa-voxceleb | 0f99f2d0ebe8 | VOICE-ID | ACTIVE | voice verification |
-| unsloth/bge-small-en-v1.5 | 7382f1122c10 | EMBED | UNUSED (config only) | none |
+| speechbrain/spkrec-ecapa-voxceleb | 0f99f2d0ebe8 | VOICE-ID | ACTIVE (speechbrain layout) | voice verification |
 
-Physical size of the store after migration: **33.55 GiB unique bytes**
-(hardlink/symlink aware), measured 2026-12-12. No second HF cache remains on
-C: for these models.
+Physical size of the store after migration: **33.54 GiB unique bytes**
+(hardlink/symlink aware), measured 2026-12-12 after the clean-up below. No
+second HF cache remains on C: for these models.
 
 ## 4. Deduplication record (2026-12-12)
 
@@ -103,6 +100,22 @@ from its upstream repo by the exact revision SHA):
 
 The working revision (`refs/main`) was never changed. Stale `refs/pr/*`
 entries that pointed at these revisions are metadata only.
+
+Also removed on 2026-12-12 (all re-downloadable from upstream):
+
+| Item | Reason |
+|---|---|
+| `dropbox-dash/faster-whisper-large-v3-turbo` | unused mirror of the Whisper model, no weights of its own (metadata only) |
+| `Helsinki-NLP/opus-mt-fr-ru` cache | incomplete download (tokenizer/config only, no weights) - Model Manager re-downloads when fr->ru is needed |
+| `unsloth/bge-small-en-v1.5` cache | config-only leftover, no code references |
+| old non-main snapshots of 6 opus-mt models | obsolete revisions, recorded above |
+
+During this clean-up the huggingface_hub cache API removed a shared Whisper
+blob that the active ASR snapshot used; this was detected immediately and the
+model was re-downloaded from upstream at the pinned revision `0a363e9161cb`
+(verified `installed=True`). Lesson recorded: only the library's own
+`delete_revisions` is used, and the ASR/TTS models are re-verified after any
+cache deletion.
 
 ## 5. Rules for Model Manager
 

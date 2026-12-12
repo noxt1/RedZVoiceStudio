@@ -1,0 +1,16 @@
+#!/bin/sh
+# Auraloom pre-commit gate (installed via core.hooksPath=.githooks).
+#
+# Blocks accidental commits of:
+#   - model weights / HF caches (.safetensors, .bin, .pth, .onnx, ...)
+#   - secrets (.env, *.key, *.pem, credentials ...)
+#   - builds and archives (.exe, .msi, .zip, .7z ...)
+#   - forbidden temp paths (.local/, dist/, build/, node_modules/, *.log ...)
+# and oversized files. Exit code 1 aborts the commit.
+#
+# Bypass is possible only with --no-verify, which AGENTS.md forbids for
+# these categories. See 01-ПРОЕКТ/tools/governance/check_project_policy.py.
+set -e
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+exec python "01-ПРОЕКТ/tools/governance/check_project_policy.py" --staged
