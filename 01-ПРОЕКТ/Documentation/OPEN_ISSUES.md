@@ -56,3 +56,5 @@ none dropped or merged. Priority is the reviewer's P2 (non-blocking polish).
 
 - An issue is closed only with evidence (test, run, measurement, owner acceptance), never by saying it is fixed.
 - Do not delete evidence or test user data to "close" I3/I4 - the owner decides.
+
+| UI-P2-18 | В неинтерактивной сессии Windows live-обновление ShaderEffectSource останавливается после любого изменения структуры сцены (воспроизведено и на обычном Rectangle, не только на стекле); переармирование - сменой режима движения. В интерактивной сессии не проверено | P2 | OPEN (documented) | Владелец проверяет на интерактивном рабочем столе; если подтверждается - пересмотр архитектуры захвата или фиксация как ограничения окружения |

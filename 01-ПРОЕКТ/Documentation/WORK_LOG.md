@@ -131,3 +131,35 @@ journal starts with the 2026-12-12 publication cycle; it does not rewrite histor
 - **Published to GitHub:** no.
 - **Decisions added:** AD-17, AD-18.
 - **Next actions:** owner acceptance of O1-O5 and O6 check; remaining P2 backlog.
+
+---
+
+## WL-2026-12-13-01 - Liquid Glass Lab prototype
+
+- **Date:** 2026-12-13
+- **Goal:** one high-quality Liquid Glass material prototype for Auraloom
+  (PySide6/QML) with real backdrop capture, interaction states, scaling,
+  performance evidence and no change to the normal user screens.
+- **Changes:** new GlassSurface + GlassBackdropSource in qml/Auraloom;
+  new isolated qml/lab/LiquidGlassLab.qml; developer launcher
+  pp/qtapp/glass_lab.py; precompiled shaders/liquidglass.frag.qsb;
+  screenshot/evidence harness 	ests/qml_glass_lab_shots.py; report
+  REPORTS/LIQUID_GLASS_LAB_2026-12-13.md.
+- **Files:** pp/qtapp/qml/Auraloom/{GlassSurface,GlassBackdropSource}.qml,
+  pp/qtapp/qml/Auraloom/shaders/liquidglass.frag(.qsb),
+  pp/qtapp/qml/Auraloom/qmldir, pp/qtapp/qml/lab/LiquidGlassLab.qml,
+  pp/qtapp/glass_lab.py, 	ests/qml_glass_lab_shots.py, docs.
+- **Verified:** 	ests/qml_glass_lab_shots.py PASS at 100 % and 200 %
+  (D3D11): moving content under stationary glass 4.20/3.88 mean abs diff
+  inside vs 0.0 outside; blur detail 1.96 vs 35.84 sharp; controlled
+  blurScale A/B 2.90 -> 1.96; sheen top > bottom; Balanced/Reduced/Off
+  states. Frame cost 2.2 ms (100 %) / 4.3-4.8 ms (200 %). main.qml still
+  loads and renders after the qmldir change.
+- **Not verified:** owner visual acceptance; the Apple HIG page returned only
+  its title (JS-rendered), so principles come from the owner's brief;
+  interactive-desktop behaviour of the ShaderEffectSource limitation.
+- **Commit SHA:** this commit.
+- **Published to GitHub:** no.
+- **Decisions added:** AD-19.
+- **Next actions:** owner visual acceptance of the material; if accepted,
+  decide whether to replace the Card/Panel glass on the real screens.

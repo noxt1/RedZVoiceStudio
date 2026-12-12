@@ -75,3 +75,14 @@ The next UI stage must not start before consolidation is closed.
 4. UI P2 backlog UI-P2-01…17 in `OPEN_ISSUES.md` (the ones marked FIXED IN CODE need owner confirmation).
 5. Real-hardware audio route (O7) and T7 human listening (O8).
 6. Commercial licensing decisions remain blocked outside the UI work.
+
+## Liquid Glass prototype (2026-12-13)
+
+GlassSurface + GlassBackdropSource (qml/Auraloom) и изолированный
+LiquidGlassLab (python app/qtapp/glass_lab.py, не в пользовательской
+навигации): настоящий захват сцены, локальное размытие в шейдере, тонировка по
+фону, кромка/блик/тёмный контур/тень/умеренное преломление, состояния
+hover/press/focus, режимы Full/Balanced/Reduced/Off, 100/200 %.
+	ests/qml_glass_lab_shots.py PASS на обоих масштабах. Визуальная приёмка
+владельца - **PENDING** (O1/O2 не закрыты автоматическими метриками).
+Подробности: REPORTS/LIQUID_GLASS_LAB_2026-12-13.md, AD-19.

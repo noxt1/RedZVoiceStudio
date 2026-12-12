@@ -1,0 +1,82 @@
+{
+  "scale": 200,
+  "platform": "windows",
+  "graphics": "GraphicsApi.Direct3D11",
+  "checks": {
+    "controlled_blur": {
+      "detail_blur_off": 2.26,
+      "detail_blur_on": 1.05
+    },
+    "sheen_top_vs_bottom": {
+      "top_luma": 128.1,
+      "bottom_luma": 107.4
+    },
+    "blur": {
+      "glass": 1.05,
+      "sharp": 2.17
+    },
+    "moving_content_under_glass": {
+      "mean_abs_diff_inside_glass": 3.884,
+      "mean_abs_diff_outside_glass": 0.0
+    },
+    "hover": {
+      "captured": true
+    },
+    "mode_balanced": {
+      "backdrop_mode": "balanced",
+      "shader_active": true,
+      "live_updates": false
+    },
+    "mode_reduced": {
+      "backdrop_mode": "reduced",
+      "shader_active": true,
+      "live_updates": false
+    },
+    "mode_off": {
+      "backdrop_mode": "off",
+      "shader_active": false,
+      "live_updates": false
+    }
+  },
+  "frames": {
+    "full_live": {
+      "grabs": 9,
+      "mean_ms": 6.5,
+      "max_ms": 7.2
+    },
+    "full_frozen": {
+      "grabs": 9,
+      "mean_ms": 6.5,
+      "max_ms": 7.7
+    },
+    "reduced": {
+      "grabs": 9,
+      "mean_ms": 6.7,
+      "max_ms": 8.2
+    },
+    "off": {
+      "grabs": 9,
+      "mean_ms": 6.4,
+      "max_ms": 7.5
+    }
+  },
+  "screenshots": [
+    "15_blur_off.png",
+    "16_blur_on.png",
+    "scale-200\\01_default_full.png",
+    "10_moving_a.png",
+    "10_moving_b.png",
+    "scale-200\\02_nav_hover.png",
+    "scale-200\\03_trigger_pressed.png",
+    "scale-200\\04_nav_focus_keyboard.png",
+    "scale-200\\05_section_switch_live.png",
+    "scale-200\\06_popover_open.png",
+    "scale-200\\07_button_hover.png",
+    "scale-200\\08_scene_changed_under_glass.png",
+    "scale-200\\09_popover_closed.png",
+    "scale-200\\11_mode_balanced.png",
+    "scale-200\\12_mode_reduced.png",
+    "scale-200\\13_mode_off_fallback.png",
+    "scale-200\\14_resized_1280x720.png"
+  ]
+}
