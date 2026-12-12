@@ -11,6 +11,26 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-12 (интеграция Stage 6.1 + UI-Motion — финальная сборка)
+
+- Ветка `integration/stage6-1-ui-motion-final-2026-12-12` от `3270e4f`
+  (Stage 6.1); локально слит `6d3e4f4` (UI-Motion), merge-коммит `e247d94`.
+  `main` не тронут (`9fc19e4`), push не выполнялся.
+- Текстовых конфликтов нет (`ort`); общие файлы `app_state.py`,
+  `live_engine.py`, `ModelsPage.qml`, `SettingsPage.qml` изменены в
+  непересекающихся местах — проверено, что правки обеих сторон сохранены
+  (Stage 6.1: переключение TTS, реестр компонентов, профили, Selected/Active;
+  UI-Motion: движение, звуки, ModelPipelineCard).
+- Проверки: полный набор **1617 OK, 1 skip** (exit 0); motion/sound 18 OK;
+  offscreen QML (7 разделов, режимы движения, 1280×840/1600×960, масштаб
+  1.25/1.5/2.0) PASS; запуск ONEDIR `Auraloom.exe` — окно, отзывчивость,
+  WM_CLOSE exit 0.
+- Финальный ONEDIR:
+  `B:\Auraloom-Stage6.1-UI-Motion-Final-ONEDIR-2026-12-12\package\Auraloom`;
+  SHA-256 `0e668183ef70746f1995493a7481ca9bc78a29cf04161c82d3917dd3fbebf581`.
+  Отчёт: `REPORTS/STAGE6_1_UI_INTEGRATION_REPORT.md`. Предыдущие сборки
+  сохранены, очистка хранилища не начата.
+
 ## 2026-12-12 (Stage 6.1: ONEDIR remediation — P0-1, P0-2, P1-3)
 
 - Ветка `fix/stage6-1-onedir-remediation-2026-12-12` от приёмочного HEAD
