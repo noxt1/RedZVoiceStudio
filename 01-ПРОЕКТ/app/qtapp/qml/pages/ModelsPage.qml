@@ -329,7 +329,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.radiusInner
-                        gradient: active ? Theme.gradAccent : null
+                        gradient: active ? Theme.gradAccentChip : null
                         color: active ? "transparent" : Theme.surface1
                         border.width: 1
                         border.color: active ? Theme.accent : Theme.border
@@ -345,7 +345,7 @@ Item {
                         Icon {
                             anchors.verticalCenter: parent.verticalCenter
                             source: modelData.icon
-                            color: active ? Theme.textPrimary : Theme.accentCyan
+                            color: active ? Theme.accentInk : Theme.accentCyan
                             size: 18
                         }
 
@@ -355,14 +355,14 @@ Item {
 
                             Text {
                                 text: modelData.label
-                                color: active ? Theme.textPrimary : Theme.textPrimary
+                                color: active ? Theme.accentInk : Theme.textPrimary
                                 font.family: Theme.fontFamilyText
                                 font.pixelSize: 13
                                 font.weight: Theme.weightSemiBold
                             }
                             Text {
                                 text: modelData.sub
-                                color: active ? Theme.textSecondary : Theme.textMuted
+                                color: active ? Theme.accentInk : Theme.textMuted
                                 font.family: Theme.fontFamilyText
                                 font.pixelSize: 10
                             }

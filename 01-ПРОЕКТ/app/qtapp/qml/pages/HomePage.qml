@@ -298,7 +298,7 @@ Item {
                                 width: Math.max(150, Math.min(190, parent.width * 0.22))
                                 height: Theme.buttonHeight
                                 radius: Theme.radiusControl
-                                gradient: Theme.gradAccent
+                                gradient: Theme.gradAccentChip
 
                                 Glow {
                                     anchors.fill: parent
@@ -315,13 +315,13 @@ Item {
                                     Icon {
                                         anchors.verticalCenter: parent.verticalCenter
                                         source: page.listening ? "icons/stop.svg" : "icons/mic.svg"
-                                        color: Theme.textPrimary
+                                        color: Theme.accentInk
                                         size: 16
                                     }
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: page.listening ? "Остановить" : "Начать слушать"
-                                        color: Theme.textPrimary
+                                        color: Theme.accentInk
                                         font.family: Theme.fontFamilyText
                                         font.pixelSize: 13
                                         font.weight: Theme.weightSemiBold
@@ -1083,7 +1083,7 @@ Item {
                                 width: (parent.width - 8) / 2
                                 height: 32
                                 radius: Theme.radiusControl
-                                gradient: page.ready ? null : Theme.gradAccent
+                                gradient: page.ready ? null : Theme.gradAccentChip
                                 color: page.ready ? Theme.surface1 : "transparent"
                                 border.width: page.ready ? 1 : 0
                                 border.color: Theme.border
@@ -1095,13 +1095,13 @@ Item {
                                     Icon {
                                         anchors.verticalCenter: parent.verticalCenter
                                         source: "icons/play.svg"
-                                        color: page.ready ? Theme.textSecondary : Theme.textPrimary
+                                        color: page.ready ? Theme.textSecondary : Theme.accentInk
                                         size: 13
                                     }
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: "Запустить"
-                                        color: page.ready ? Theme.textSecondary : Theme.textPrimary
+                                        color: page.ready ? Theme.textSecondary : Theme.accentInk
                                         font.family: Theme.fontFamilyText
                                         font.pixelSize: 11
                                     }

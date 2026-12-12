@@ -10,6 +10,7 @@ Item {
     implicitHeight: 108
 
     readonly property bool ready: appState.engineState === "READY"
+    readonly property bool engineError: appState.engineState === "ERROR"
     readonly property real load: appState.vramTotal > 0
                                   ? Math.min(1, appState.vramUsed / appState.vramTotal)
                                   : 0
@@ -19,7 +20,8 @@ Item {
         radius: Theme.radiusInner
         color: Theme.surface1
         border.width: 1
-        border.color: root.ready ? Theme.successDeep : Theme.border
+        border.color: root.ready ? Theme.successDeep
+                      : root.engineError ? Theme.dangerDeep : Theme.border
         Behavior on border.color { ColorAnimation { duration: Motion.dur(Motion.cardState) } }
 
         // верхняя кромка стекла
@@ -53,11 +55,13 @@ Item {
                     radius: 4
                     anchors.verticalCenter: parent.verticalCenter
                     color: root.ready ? Theme.success
-                         : (appState.engineState === "LOADING" ? Theme.warning : Theme.textMuted)
+                         : (appState.engineState === "LOADING" ? Theme.warning
+                            : (root.engineError ? Theme.danger : Theme.textMuted))
 
                     SequentialAnimation on opacity {
                         running: appState.engineState === "LOADING" && Motion.enabled
                         loops: Animation.Infinite
+                        alwaysRunToEnd: true
                         NumberAnimation { to: 0.3; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
                         NumberAnimation { to: 1.0; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
                     }
@@ -66,8 +70,7 @@ Item {
                 Text {
                     text: root.ready ? "Движок: готов"
                          : (appState.engineState === "LOADING" ? "Загрузка моделей…"
-                            : (appState.engineState === "ERROR" && liveEngine.error !== ""
-                               ? "Ошибка" : "Остановлен"))
+                            : (root.engineError ? "Ошибка" : "Остановлен"))
                     color: Theme.textPrimary
                     font.family: Theme.fontFamilyText
                     font.pixelSize: 12

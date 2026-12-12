@@ -8,7 +8,7 @@ Item {
 
     property string text: ""
     property string iconSource: ""
-    property color baseColor: Theme.accent
+    property color baseColor: Theme.accentPrimaryFill
     property color textColor: Theme.textOnAccent
     property bool flat: false
     property bool highlighted: false

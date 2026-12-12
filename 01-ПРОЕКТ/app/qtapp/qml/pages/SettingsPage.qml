@@ -626,7 +626,7 @@ Item {
                                     flat: false
                                     objectName: "hotkeysToggle"
                                     text: appState.hotkeysOn ? "Выключить" : "Включить"
-                                    baseColor: appState.hotkeysOn ? Theme.surface3 : Theme.accent
+                                    baseColor: appState.hotkeysOn ? Theme.surface3 : Theme.accentPrimaryFill
                                     textColor: appState.hotkeysOn ? Theme.textPrimary : Theme.textOnAccent
                                     onClicked: appState.toggleHotkeys()
                                 }

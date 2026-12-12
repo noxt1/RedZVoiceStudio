@@ -482,36 +482,14 @@ Window {
             startupVeil.skip()
     }
 
-    // Единая система движения: настройки из AppState действуют на весь UI.
-    Binding {
-        target: Motion
-        property: "enabled"
-        value: appState.motionEnabled
-    }
-    Binding {
-        target: Motion
-        property: "mode"
-        value: appState.effectiveMotionMode
-    }
-    Binding {
-        target: Motion
-        property: "speed"
-        value: appState.motionSpeed
-    }
-    Binding {
-        target: Motion
-        property: "backgroundOn"
-        value: appState.motionEnabled && appState.backgroundEffects
-               && appState.effectiveMotionMode === "full"
-    }
-    Binding {
-        target: Motion
-        property: "glowOn"
-        value: appState.motionEnabled && appState.effectiveMotionMode !== "reduced"
-    }
-    Binding {
-        target: Motion
-        property: "chartsOn"
-        value: appState.motionEnabled
-    }
+    // Единая система движения: единственная реализация вывода флагов —
+    // Motion.apply(appState). Список ниже перезапускает её при изменениях.
+    readonly property var motionInputs: [
+        appState.motionEnabled,
+        appState.effectiveMotionMode,
+        appState.motionSpeed,
+        appState.backgroundEffects
+    ]
+    onMotionInputsChanged: Motion.apply(appState)
+    Component.onCompleted: Motion.apply(appState)
 }

@@ -327,7 +327,7 @@ Card {
                     readonly property string st: root.stageStatus(index)
                     opacity: st === "pending" ? 0.45 : 1.0
                     Behavior on opacity {
-                        NumberAnimation { duration: Motion.dur(Theme.motionBase) }
+                        NumberAnimation { duration: Motion.dur(Motion.base) }
                     }
 
                     Rectangle {
@@ -365,6 +365,7 @@ Card {
                             SequentialAnimation on opacity {
                                 running: stageRow.st === "active" && Motion.enabled
                                 loops: Animation.Infinite
+                                alwaysRunToEnd: true
                                 NumberAnimation { to: 0.25; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
                                 NumberAnimation { to: 1.0; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
                             }

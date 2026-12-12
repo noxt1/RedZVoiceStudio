@@ -12,8 +12,10 @@ Item {
 
     readonly property bool engineReady: appState.engineState === "READY"
     readonly property bool engineLoading: appState.engineState === "LOADING"
+    readonly property bool engineError: appState.engineState === "ERROR"
     readonly property color stateColor: root.engineReady ? Theme.success
                                        : root.engineLoading ? Theme.warning
+                                       : root.engineError ? Theme.danger
                                        : Theme.textMuted
 
     Rectangle {
@@ -130,6 +132,7 @@ Item {
                     SequentialAnimation on opacity {
                         running: root.engineLoading && Motion.enabled
                         loops: Animation.Infinite
+                        alwaysRunToEnd: true
                         NumberAnimation { to: 0.3; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
                         NumberAnimation { to: 1.0; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
                     }
@@ -137,7 +140,8 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.engineReady ? "Готов к работе"
-                         : (root.engineLoading ? "Загрузка…" : "Остановлен")
+                         : (root.engineLoading ? "Загрузка…"
+                            : (root.engineError ? "Ошибка" : "Остановлен"))
                     color: Theme.textPrimary
                     font.family: Theme.fontFamilyText
                     font.pixelSize: Theme.fontSmallPx

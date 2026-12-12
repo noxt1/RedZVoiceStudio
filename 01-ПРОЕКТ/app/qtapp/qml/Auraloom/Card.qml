@@ -20,7 +20,9 @@ Item {
     property real borderWidth: 1
 
     // ---- Liquid Glass state API (опционально; состояние приходит извне) ----
-    property bool interactive: false
+    /// Hover-отклик включён по умолчанию: это реальное положение курсора,
+    /// а не имитация клика. Статичную карточку можно отключить interactive: false.
+    property bool interactive: true
     property bool hovered: false
     property bool selected: false
     /// "" | "loading" | "success" | "error" — только реальное состояние.
@@ -67,6 +69,8 @@ Item {
         loops: Animation.Infinite
         NumberAnimation { to: 1.0; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
         NumberAnimation { to: 0.35; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
+        // сброс к нейтральному значению, чтобы пульс не застыл на 0.35
+        onStopped: root.loadingPulse = 0.5
     }
 
     // ---- стеклянная подложка ----

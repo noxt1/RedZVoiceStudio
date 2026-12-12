@@ -65,13 +65,13 @@ Item {
         visible: false
         layer.enabled: true
         Behavior on scale {
-            NumberAnimation { duration: Motion.dur(Theme.motionBase); easing.type: Easing.OutQuad }
+            NumberAnimation { duration: Motion.dur(Motion.base); easing.type: Easing.OutQuad }
         }
         Behavior on opacity {
-            NumberAnimation { duration: Motion.dur(Theme.motionFast); easing.type: Easing.OutQuad }
+            NumberAnimation { duration: Motion.dur(Motion.fast); easing.type: Easing.OutQuad }
         }
         Behavior on color {
-            ColorAnimation { duration: Motion.dur(Theme.motionBase) }
+            ColorAnimation { duration: Motion.dur(Motion.base) }
         }
     }
 
@@ -166,7 +166,7 @@ Item {
         radius: width / 2
         color: Theme.bgDeep
         opacity: 0.10 + root.energy * 0.45
-        Behavior on opacity { NumberAnimation { duration: Motion.dur(Theme.motionFast) } }
+        Behavior on opacity { NumberAnimation { duration: Motion.dur(Motion.fast) } }
     }
 
     Icon {

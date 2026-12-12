@@ -79,6 +79,8 @@ Item {
         SequentialAnimation on opacity {
             running: root.pillState === "loading" && Motion.enabled
             loops: Animation.Infinite
+            // доигрывает цикл до opacity 1.0, чтобы точка не застыла на 0.25
+            alwaysRunToEnd: true
             NumberAnimation { to: 0.25; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
             NumberAnimation { to: 1.0; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
         }

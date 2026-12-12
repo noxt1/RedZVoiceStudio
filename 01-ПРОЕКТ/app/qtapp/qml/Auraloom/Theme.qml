@@ -42,6 +42,7 @@ QtObject {
     // Палитра: синий primary, фиолетовый secondary, cyan/mint — аудио
     // ------------------------------------------------------------------
     readonly property color accent:        "#4F6BF0"
+    readonly property color accentPrimaryFill: "#5E78FF"  // AA 5.31:1 с accentInk
     readonly property color accentBright:  "#7A8DFF"
     readonly property color accentDeep:    "#1E2C74"
     readonly property color accentInk:     "#05081A"
@@ -215,21 +216,6 @@ QtObject {
     readonly property int glowBlurMax: 48
 
     // ------------------------------------------------------------------
-    // Движение (legacy-алиасы; канон — Motion.qml)
-    // ------------------------------------------------------------------
-    readonly property int motionFast:   110
-    readonly property int motionBase:   180
-    readonly property int motionSlow:   280
-    readonly property int motionReveal: 420
-    readonly property int motionHover:  120
-
-    readonly property int eOutCubic:  Easing.OutCubic
-    readonly property int eInOutCubic: Easing.InOutCubic
-    readonly property int eOutBack:  Easing.OutBack
-    readonly property int eOutQuad:  Easing.OutQuad
-    readonly property int eInCubic:  Easing.InCubic
-
-    // ------------------------------------------------------------------
     // Готовые градиенты
     // ------------------------------------------------------------------
     // основной акцент: синий -> фиолетовый -> циан
@@ -237,6 +223,14 @@ QtObject {
         GradientStop { position: 0.0; color: theme.accent }
         GradientStop { position: 0.55; color: theme.accentPurple }
         GradientStop { position: 1.0; color: theme.accentCyan }
+    }
+
+    // активные сегменты/чипы: светлее основного градиента, чтобы тёмная
+    // подпись accentInk держала AA на каждом стопе (6.03 / 5.72 / 13.36:1)
+    readonly property var gradAccentChip: Gradient {
+        GradientStop { position: 0.0; color: "#6B84FF" }
+        GradientStop { position: 0.55; color: "#A06BFF" }
+        GradientStop { position: 1.0; color: "#6FE3FF" }
     }
 
     // логотип: светлее к левому краю

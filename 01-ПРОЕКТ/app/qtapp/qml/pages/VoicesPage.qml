@@ -309,7 +309,7 @@ Item {
                                   ? "Собрать из выбранных (" + voiceController.selectedCount + ")"
                                   : "Собрать из всех записей"
                             iconSource: "icons/sparkles.svg"
-                            baseColor: Theme.accent
+                            baseColor: Theme.accentPrimaryFill
                             onClicked: voiceController.buildReference()
                         }
 
@@ -669,7 +669,7 @@ Item {
                         controlHeight: 56
                         text: voiceController.recording ? "Остановить" : "Записать"
                         iconSource: voiceController.recording ? "icons/stop.svg" : "icons/record.svg"
-                        baseColor: voiceController.recording ? Theme.danger : Theme.accent
+                        baseColor: voiceController.recording ? Theme.danger : Theme.accentPrimaryFill
                         onClicked: {
                             page.micPulse()
                             voiceController.toggleRecording()

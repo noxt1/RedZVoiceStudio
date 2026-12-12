@@ -199,11 +199,12 @@ Item {
                         SequentialAnimation on opacity {
                             running: statusRow.rowState === "loading" && Motion.enabled
                             loops: Animation.Infinite
+                            alwaysRunToEnd: true
                             NumberAnimation { to: 0.25; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
                             NumberAnimation { to: 1.0; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
                         }
                         Behavior on color {
-                            ColorAnimation { duration: Motion.dur(Theme.motionBase) }
+                            ColorAnimation { duration: Motion.dur(Motion.base) }
                         }
                     }
 
@@ -223,7 +224,7 @@ Item {
                         font.pixelSize: 12
                         font.weight: statusRow.ready ? Theme.weightMedium : Theme.weightRegular
                         Behavior on color {
-                            ColorAnimation { duration: Motion.dur(Theme.motionBase) }
+                            ColorAnimation { duration: Motion.dur(Motion.base) }
                         }
                     }
                 }
@@ -243,7 +244,7 @@ Item {
             font.family: Theme.fontFamilyText
             font.pixelSize: 11
             opacity: visible ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Motion.dur(Theme.motionBase) } }
+            Behavior on opacity { NumberAnimation { duration: Motion.dur(Motion.base) } }
         }
 
         Item { width: 1; height: 10 }

@@ -44,13 +44,15 @@ Rectangle {
             radius: 4
             anchors.verticalCenter: parent.verticalCenter
             color: appState.engineState === "READY" ? Theme.success
-                 : (appState.engineState === "LOADING" ? Theme.warning : Theme.textMuted)
+                 : (appState.engineState === "LOADING" ? Theme.warning
+                    : (appState.engineState === "ERROR" ? Theme.danger : Theme.textMuted))
             Behavior on color { ColorAnimation { duration: Motion.dur(Motion.cardState) } }
 
             // Пульс только при реальной загрузке движка.
             SequentialAnimation on opacity {
                 running: appState.engineState === "LOADING" && Motion.enabled
                 loops: Animation.Infinite
+                alwaysRunToEnd: true
                 NumberAnimation { to: 0.3; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
                 NumberAnimation { to: 1.0; duration: Motion.dur(Motion.pulse); easing.type: Easing.InOutSine }
             }
@@ -58,7 +60,8 @@ Rectangle {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: appState.engineState === "READY" ? "Все системы в порядке"
-                 : (appState.engineState === "LOADING" ? "Загрузка моделей…" : "Движок остановлен")
+                 : (appState.engineState === "LOADING" ? "Загрузка моделей…"
+                    : (appState.engineState === "ERROR" ? "Ошибка движка" : "Движок остановлен"))
             color: Theme.textSecondary
             font.family: Theme.fontFamilyText
             font.pixelSize: Theme.fontTinyPx

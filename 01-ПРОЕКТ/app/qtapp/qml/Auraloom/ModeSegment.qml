@@ -63,7 +63,7 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     radius: Theme.radiusControl
-                    gradient: Theme.gradAccent
+                    gradient: Theme.gradAccentChip
                     opacity: modeItem.active ? 1.0 : 0.0
                     Behavior on opacity {
                         NumberAnimation {
@@ -90,7 +90,7 @@ Item {
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
                         source: modelData.icon
-                        color: modeItem.active ? Theme.textPrimary : Theme.textSecondary
+                        color: modeItem.active ? Theme.accentInk : Theme.textSecondary
                         size: 15
                         Behavior on color { ColorAnimation { duration: Motion.dur(Motion.indicator) } }
                     }
@@ -98,7 +98,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.label
                         visible: root.vertical || !root.compact
-                        color: modeItem.active ? Theme.textPrimary : Theme.textSecondary
+                        color: modeItem.active ? Theme.accentInk : Theme.textSecondary
                         font.family: Theme.fontFamilyText
                         font.pixelSize: Theme.fontTinyPx
                         font.weight: modeItem.active ? Theme.weightSemiBold : Theme.weightRegular

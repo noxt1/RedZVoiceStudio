@@ -7,16 +7,19 @@ Item {
 
     property string text: ""
     property string kind: "info"
+    /// Направление перехода: true = показывается, false = скрывается.
+    /// Behavior читает флаг в момент старта, поэтому fade-in/out не путаются.
+    property bool shown: false
 
     width: toastBg.implicitWidth + Theme.spaceXL
     height: toastBg.implicitHeight
-    opacity: 0
+    opacity: shown ? 1.0 : 0.0
     visible: opacity > 0.01
 
     function show(msg: string, messageKind: string) {
         root.text = msg
         root.kind = messageKind || "info"
-        root.opacity = 1.0
+        root.shown = true
         hideTimer.restart()
     }
 
@@ -66,9 +69,9 @@ Item {
 
     Behavior on opacity {
         NumberAnimation {
-            duration: root.opacity > 0.5 ? Motion.reveal(Motion.toastIn)
-                                        : Motion.reveal(Motion.toastOut)
-            easing.type: root.opacity > 0.5 ? Motion.easeEnter : Motion.easeExit
+            duration: root.shown ? Motion.reveal(Motion.toastIn)
+                                 : Motion.reveal(Motion.toastOut)
+            easing.type: root.shown ? Motion.easeEnter : Motion.easeExit
         }
     }
 
@@ -78,6 +81,6 @@ Item {
     Timer {
         id: hideTimer
         interval: 3200
-        onTriggered: root.opacity = 0.0
+        onTriggered: root.shown = false
     }
 }
