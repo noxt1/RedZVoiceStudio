@@ -1563,6 +1563,15 @@ class AppState(QObject):
             self.engineStateChanged.emit()
         self.engineErrorChanged.emit()
 
+    @Slot(str)
+    def syncTtsError(self, message: str) -> None:
+        """Ошибка озвучки: показать пользователю, движок не объявлять мёртвым.
+
+        TTS-модель может не загрузиться, пока ASR/MT продолжают работать:
+        общий статус движка от этого не становится ERROR.
+        """
+        self.statusMessage.emit(message or "TTS: ошибка", "warn")
+
     @Slot()
     def startEngine(self) -> None:
         """Запустить движок — делегируется LiveEngine (см. live_engine.py)."""

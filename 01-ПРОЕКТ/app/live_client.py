@@ -210,18 +210,28 @@ class LiveTranslator:
             pass
 
     def _read_loop(self, gen: int = 0) -> None:
-        assert self.proc and self.proc.stdout
-        for line in self.proc.stdout:
-            text = line.rstrip()
+        # Процесс захватывается один раз: иначе после перезапуска старый
+        # поток дочитывал бы stdout НОВОГО процесса и помечал его строки
+        # своим поколением (их отбросил бы poll()).
+        proc = self.proc
+        assert proc and proc.stdout
+        for line in proc.stdout:
+            # Только перевод строки: пустая строка движка ("\n") не должна
+            # становиться признаком EOF. Именно это ломало смену TTS:
+            # Qwen печатает пустую строку, GUI считал её концом процесса,
+            # выбрасывал proc и уходил в ERROR, а движок продолжал жить.
+            text = line.rstrip("\r\n")
             # чанки аудио большие — в лог не пишем, но очередь получают целиком
             if not text.startswith('{"event":"chunk"'):
                 self._diag_log(f"[engine>] {text[:300]}")
             self._lines.put((gen, text))
         self._diag_log("[engine] поток вывода закрыт")
-        self._lines.put((gen, ""))  # признак конца потока
+        # EOF помечается None: отличимо от пустой строки.
+        self._lines.put((gen, None))
 
     def _read_err(self, gen: int = 0) -> None:
-        assert self.proc and self.proc.stderr
+        proc = self.proc
+        assert proc and proc.stderr
         # stderr движка пишем в ОТДЕЛЬНЫЙ файл: сам движок уже ведёт
         # свой лог (live_engine.log), иначе строки дублируются
         log_path = None
@@ -233,7 +243,7 @@ class LiveTranslator:
             log_path = None
         fh = open(log_path, "a", encoding="utf-8") if log_path else None
         try:
-            for line in self.proc.stderr:
+            for line in proc.stderr:
                 text = line.rstrip()
                 if fh:
                     fh.write(text + "\n")
@@ -275,7 +285,7 @@ class LiveTranslator:
             if gen != self._proc_gen:
                 # остаток вывода старого процесса — не наш, игнорируем
                 continue
-            if not line:
+            if line is None:
                 if self._stopping:
                     # поток уже закрыт штатно (stop()) — не повторяем ошибку
                     self.exit_code = self._exit_code()
@@ -283,8 +293,17 @@ class LiveTranslator:
                     continue
                 code = self._exit_code()
                 self.exit_code = code
-                self.error = ("движок остановился" if code in (None, 0)
-                              else f"движок завершился с кодом {code}")
+                if code is None:
+                    # stdout закрылся, а процесс ещё жив: канал мёртв,
+                    # живой осиротевший движок держал бы модели в памяти.
+                    try:
+                        self.proc.terminate()
+                    except Exception:
+                        pass
+                    self.error = "канал вывода движка закрыт"
+                else:
+                    self.error = ("движок остановился" if code == 0
+                                  else f"движок завершился с кодом {code}")
                 self.ready = False
                 self.loading = False
                 self.proc = None      # иначе перезапуск считает процесс живым
@@ -365,7 +384,7 @@ class LiveTranslator:
                           "peer_lang_detected", "incoming_lang",
                           "unloaded", "mode", "peer_partial", "metrics",
                           "stats", "reference", "tts_state", "tts_ready",
-                          "tts_error"):
+                          "tts_error", "tts_switch_failed"):
                 # управление моделями и языковые пакеты
                 self.on_event(kind, msg)
             elif kind == "src_lang":

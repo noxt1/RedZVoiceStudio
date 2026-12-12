@@ -1333,6 +1333,9 @@ class Engine:
         # Поколение попытки загрузки TTS: смена движка увеличивает его,
         # чтобы устаревшая загрузка не объявила себя готовой.
         self._tts_seq = 0
+        # Один switch_tts за раз: два быстрых клика иначе грузили две модели
+        # одновременно (CUDA OOM / перемешанное состояние).
+        self._tts_switch_lock = threading.Lock()
         self.gpt_latent = None
         self.spk_emb = None
         # Одна TTS-модель на оба направления; замок с приоритетом, чтобы
@@ -1719,7 +1722,15 @@ class Engine:
             "tts": tts,
             "tts_current": tts_backends.engine_spec(
                 self.tts_engine)["title"],
-            "tts_engine": self.tts_engine,
+            # Активный движок = реально загруженный, а не цель выбора:
+            # после неудачной загрузки tts_engine уже цель, backend пуст.
+            "tts_active": (self.tts_engine
+                           if self.tts_backend is not None
+                           and self.tts_backend.loaded else ""),
+            "tts_selected": self.tts_engine,
+            "tts_engine": (self.tts_engine
+                           if self.tts_backend is not None
+                           and self.tts_backend.loaded else ""),
             "tts_state": self.tts_state,
             "mt": mt,
             "auto_download": self.auto_download,
@@ -3322,24 +3333,68 @@ class Engine:
                 "MODEL_MISSING",
                 "озвучка включится после записи голоса (вкладка «Голос»)")
             return False
-        # Старые чанки/очереди входящей озвучки относятся к прежнему голосу.
-        self._bump_gen(f"смена TTS на {spec['title']}")
-        # Метка попытки: два быстрых переключения не должны оставить
-        # READY от той модели, которую уже сменили.
-        self._tts_seq += 1
-        seq = self._tts_seq
+        # Один переключатель за раз: два быстрых клика иначе грузили две
+        # модели одновременно. Ждём завершения предыдущего, не плодим потоки.
+        if not self._tts_switch_lock.acquire(timeout=180):
+            self._emit_tts_state(
+                "ERROR", "предыдущее переключение TTS не завершилось")
+            return False
         try:
-            with self.lock:
-                self._load_tts_backend(engine_id, self.reference, seq=seq)
-            if seq == self._tts_seq:
+            # Пока ждали замок, другой поток мог уже загрузить цель.
+            if (engine_id == self.tts_engine and self.tts_backend is not None
+                    and self.tts_backend.loaded):
                 self._apply_tts_mode(mode)
-            return seq == self._tts_seq
+                self._emit_tts_state("READY")
+                return True
+            previous = (self.tts_engine
+                        if self.tts_backend is not None
+                        and self.tts_backend.loaded else "")
+            # Старые чанки/очереди входящей озвучки относятся к прежнему голосу.
+            self._bump_gen(f"смена TTS на {spec['title']}")
+            # Метка попытки: два быстрых переключения не должны оставить
+            # READY от той модели, которую уже сменили.
+            self._tts_seq += 1
+            seq = self._tts_seq
+            try:
+                with self.lock:
+                    self._load_tts_backend(engine_id, self.reference, seq=seq)
+                if seq == self._tts_seq:
+                    self._apply_tts_mode(mode)
+                return seq == self._tts_seq
+            except Exception as exc:  # noqa: BLE001
+                message = f"{type(exc).__name__}: {exc}"
+                log(f"[engine] не удалось переключить TTS: {message}")
+                restored = self._restore_tts_after_failure(previous)
+                emit({"event": "tts_switch_failed", "engine": engine_id,
+                      "restored": previous if restored else "",
+                      "error": message})
+                if not restored:
+                    self.tts_backend = None
+                    self.tts = None
+                    self._emit_tts_state("ERROR", message)
+                return False
+        finally:
+            self._tts_switch_lock.release()
+
+    def _restore_tts_after_failure(self, previous: str) -> bool:
+        """Вернуть предыдущий рабочий провайдер после неудачной смены.
+
+        Выбор пользователя не перезаписывается: восстанавливается РАБОТАЮЩИЙ
+        движок, а tts_engine остаётся целью выбора.
+        """
+        if not previous or tts_backends is None:
+            return False
+        if previous not in tts_backends.ENGINE_IDS:
+            return False
+        try:
+            self._tts_seq += 1
+            with self.lock:
+                self._load_tts_backend(previous, self.reference)
+            log(f"[engine] предыдущий TTS восстановлен: {previous}")
+            return True
         except Exception as exc:  # noqa: BLE001
-            message = f"{type(exc).__name__}: {exc}"
-            log(f"[engine] не удалось переключить TTS: {message}")
-            self.tts_backend = None
-            self.tts = None
-            self._emit_tts_state("ERROR", message)
+            log(f"[engine] не удалось восстановить {previous}: "
+                f"{type(exc).__name__}: {exc}")
             return False
 
     def _warmup_tts(self, backend=None) -> bool:
@@ -5639,13 +5694,26 @@ def main() -> None:
                 # Переключение TTS в один клик: тяжёлое — в отдельном
                 # потоке, чтобы IPC не блокировался на 10–20 с.
                 # mode: full | prefix (prefix only if the backend really has it).
-                threading.Thread(
-                    target=engine.switch_tts,
-                    args=(msg.get("id",
-                                  getattr(policy, "DEFAULT_ENGINE",
-                                          "zonos3-mini")),),
-                    kwargs={"mode": msg.get("mode")},
-                    daemon=True).start()
+                # cmd_done отправляет РАБОЧИЙ в конце: иначе GUI считал
+                # команду завершённой сразу и мог решить, что цикл завис.
+                _target = msg.get(
+                    "id", getattr(policy, "DEFAULT_ENGINE", "zonos3-mini"))
+                _mode = msg.get("mode")
+                _cid = _cmd_id
+                _t0 = _cmd_t0
+
+                def _switch_worker(target=_target, mode=_mode, cid=_cid,
+                                   t0=_t0):
+                    try:
+                        engine.switch_tts(target, mode)
+                    finally:
+                        emit({"event": "cmd_done", "cmd": "set_tts",
+                              "id": cid, "ts": time.time(),
+                              "duration_ms": int((time.time() - t0) * 1000),
+                              "run_id": _diag_run_id()})
+
+                threading.Thread(target=_switch_worker, daemon=True).start()
+                deferred = True
             elif cmd == "tts_status":
                 emit({"event": "tts_state", "engine": engine.tts_engine,
                       "title": tts_backends.engine_spec(

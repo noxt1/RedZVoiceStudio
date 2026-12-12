@@ -300,6 +300,50 @@ class TtsReadyTests(unittest.TestCase):
         self.assertIs(self.eng.tts, newer.model)
 
     # 8. Два быстрых переключения: побеждает последний выбранный движок.
+    def test_failed_target_restores_previous_provider(self):
+        """Смена TTS провалилась -> прежний рабочий движок возвращён."""
+        previous = self.backend(True, title="ZONOS3")
+        self.eng.tts_backend = previous
+        self.eng.tts = previous.model
+        self.eng.tts_engine = "zonos3-mini"
+        self.eng.reference = self.ref
+        self.eng.loaded = True
+
+        broken = self.backend(True, title="Qwen")
+        broken.load = mock.Mock(side_effect=RuntimeError("CUDA OOM"))
+        module = FakeTtsModule(backends={"zonos3-mini": previous,
+                                         "qwen3-tts-1.7b": broken})
+        with mock.patch.object(lt, "tts_backends", module), \
+                mock.patch.object(lt, "policy", None), \
+                mock.patch.object(lt, "log"):
+            self.assertFalse(self.eng.switch_tts("qwen3-tts-1.7b"))
+
+        # Работает прежний движок, выбор цели не выдаётся за работу.
+        self.assertIs(self.eng.tts_backend, previous)
+        self.assertEqual(self.eng.tts_engine, "zonos3-mini")
+        ready = [e for e in self.ready_events()
+                 if e.get("engine") == "zonos3-mini"]
+        self.assertTrue(ready)
+        failed = [e for e in self.emitted
+                  if e.get("event") == "tts_switch_failed"]
+        self.assertTrue(failed)
+        self.assertEqual(failed[-1]["restored"], "zonos3-mini")
+        self.assertEqual(failed[-1]["engine"], "qwen3-tts-1.7b")
+
+    def test_failed_target_without_previous_is_error(self):
+        self.eng.tts_backend = None
+        self.eng.reference = self.ref
+        self.eng.loaded = True
+        broken = self.backend(True, title="Qwen")
+        broken.load = mock.Mock(side_effect=RuntimeError("нет весов"))
+        module = FakeTtsModule(backends={"qwen3-tts-1.7b": broken})
+        with mock.patch.object(lt, "tts_backends", module), \
+                mock.patch.object(lt, "policy", None), \
+                mock.patch.object(lt, "log"):
+            self.assertFalse(self.eng.switch_tts("qwen3-tts-1.7b"))
+        self.assertIn("ERROR", self.states())
+        self.assertIsNone(self.eng.tts_backend)
+
     def test_two_quick_switches_end_with_last_engine(self):
         first = self.backend(True, title="ZONOS3")
         second = self.backend(True, title="Qwen")
