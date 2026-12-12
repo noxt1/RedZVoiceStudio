@@ -167,6 +167,33 @@ class CompatibilityValidator:
             report.errors.append(
                 f"python version {python_version} is outside {manifest.python_requires}")
 
+        # Platform / architecture of the module (Stage 6 manifest extension).
+        current_platform = sys.platform
+        required_platform = str(getattr(manifest, "platform", "any") or "any").lower()
+        if required_platform not in ("any", "*", ""):
+            aliases = {"windows": "win32", "win": "win32", "linux": "linux",
+                       "darwin": "darwin", "mac": "darwin"}
+            if not (current_platform.startswith(required_platform)
+                    or required_platform == aliases.get(current_platform, "")):
+                report.platform_ok = False
+                report.ok = False
+                report.errors.append(
+                    f"platform {current_platform!r} does not match required "
+                    f"{manifest.platform!r}")
+        import platform as _platform_module
+
+        current_arch = _platform_module.machine().lower()
+        required_arch = str(getattr(manifest, "arch", "any") or "any").lower()
+        if required_arch not in ("any", "*", ""):
+            aliases = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64"}
+            if required_arch not in (current_arch,
+                                     aliases.get(current_arch, current_arch)):
+                report.platform_ok = False
+                report.ok = False
+                report.errors.append(
+                    f"arch {current_arch!r} does not match required "
+                    f"{manifest.arch!r}")
+
         # Required API contracts (required interfaces) объявляются явно.
         metadata = manifest.metadata if isinstance(manifest.metadata, dict) else {}
         if manifest.metadata and not isinstance(manifest.metadata, dict):

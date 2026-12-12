@@ -446,10 +446,21 @@ class AppState(QObject):
     @Slot()
     def updateMtMarianComponent(self) -> None:
         """Запустить реальное обновление MT.Marian в фоне."""
+        self._start_component_update("mt_marian_integration.py", "MT.Marian")
+
+    @Slot()
+    def updateStreamingEngineComponent(self) -> None:
+        """Обновить модуль Streaming Engine через тот же Component Lifecycle."""
+        self._start_component_update(
+            "streaming_engine_integration.py", "Streaming Engine",
+            ["--mode", "update"])
+
+    def _start_component_update(self, script_name: str, label: str,
+                                arguments: list[str] | None = None) -> None:
         if self._component_running:
             return
         self._component_running = True
-        self._component_status = "Запуск обновления MT.Marian…"
+        self._component_status = f"Запуск обновления {label}…"
         self._component_log = []
         self._component_report_path = ""
         self.componentRunningChanged.emit()
@@ -462,7 +473,7 @@ class AppState(QObject):
             import tempfile as _tmp
             try:
                 python = sp.engine_python()
-                script = sp.tool_path("mt_marian_integration.py")
+                script = sp.tool_path(script_name)
                 root = _tmp.mkdtemp(prefix="auraloom-component-")
                 if not python or not os.path.isfile(script):
                     raise RuntimeError("не найден интерпретатор или скрипт интеграции")
@@ -470,9 +481,10 @@ class AppState(QObject):
                 # и попадают в PYTHONPATH только через engine_env(). Без него
                 # health:import компонента падает с «No module named 'numpy'».
                 proc = _sp.run(
-                    [python, script, "--component-root", root, "--json"],
+                    [python, script, "--component-root", root]
+                    + list(arguments or []) + ["--json"],
                     capture_output=True, text=True, encoding="utf-8",
-                    errors="replace", timeout=600, check=False,
+                    errors="replace", timeout=900, check=False,
                     env=sp.engine_env())
                 data = None
                 for line in reversed((proc.stdout or "").splitlines()):
@@ -511,7 +523,7 @@ class AppState(QObject):
                 lines.append(f"после: {after.get('version')} {after.get('state')}")
                 self._component_log = lines
                 self._component_status = (
-                    "Успешно: MT.Marian обновлён и проверен"
+                    f"Успешно: {label} обновлён и проверен"
                     if ok else f"Обновление не завершено: {status} {error}".strip())
             except Exception as exc:  # noqa: BLE001
                 self._component_log = [f"{type(exc).__name__}: {exc}"]

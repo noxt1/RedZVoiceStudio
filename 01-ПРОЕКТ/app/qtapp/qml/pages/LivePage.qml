@@ -181,6 +181,21 @@ Item {
                             appState.ttsEngineItems[i].value)
                     }
 
+                    // Режим показывается только если движок реально умеет
+                    // больше одного: prefix без настоящего декодера не появится.
+                    AppCombo {
+                        visible: liveEngine.ttsModes.length > 1
+                        label: "РЕЖИМ TTS"
+                        width: 200
+                        model: liveEngine.ttsModes
+                        currentIndex: Math.max(0, liveEngine.ttsModes.indexOf(
+                                                   liveEngine.ttsMode))
+                        currentText: liveEngine.ttsMode === "prefix"
+                                     ? "Prefix streaming" : "Full synthesis"
+                        onActivated: (i) => liveEngine.setTtsMode(
+                            liveEngine.ttsModes[i])
+                    }
+
                     Text {
                         width: Math.max(120, parent.width - 760)
                         text: liveEngine.ttsStatusText

@@ -77,6 +77,11 @@ class ComponentManifest:
     related_components: list[str] = field(default_factory=list)
     checks: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Extended identity (Stage 6): optional and backwards compatible.
+    platform: str = "any"
+    arch: str = "any"
+    update_channel: str = "stable"
+    resources: dict[str, Any] = field(default_factory=dict)
 
     def validate(self) -> list[str]:
         errors: list[str] = []
@@ -147,6 +152,10 @@ class ComponentRecord:
     related_components: list[str] = field(default_factory=list)
     failure: dict[str, Any] = field(default_factory=dict)
     metadata: dict[str, Any] = field(default_factory=dict)
+    platform: str = "any"
+    arch: str = "any"
+    update_channel: str = "stable"
+    resources: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -195,6 +204,7 @@ class CompatibilityReport:
     dependencies_ok: bool = True
     required_components_ok: bool = True
     api_contract_ok: bool = True
+    platform_ok: bool = True
     details: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
 

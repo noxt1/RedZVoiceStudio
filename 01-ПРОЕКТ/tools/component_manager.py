@@ -138,6 +138,10 @@ class ComponentManager:
                 record.python_range = manifest.python_requires
                 record.model_compat = list(manifest.model_compat)
                 record.related_components = list(manifest.related_components)
+                record.platform = str(manifest.platform or "any")
+                record.arch = str(manifest.arch or "any")
+                record.update_channel = str(manifest.update_channel or "stable")
+                record.resources = dict(manifest.resources or {})
                 record.checksum = manifest.artifact_sha256
                 if artifact_path is not None:
                     record.artifact_path = artifact_path

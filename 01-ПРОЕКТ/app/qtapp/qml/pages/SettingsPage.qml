@@ -728,18 +728,29 @@ Item {
             }
         }
 
-        // ---- Component Lifecycle (MT.Marian) ----
+        // ---- Component Lifecycle (independent software components) ----
         Card {
             width: parent.width
             Column {
                 width: parent.width
                 spacing: 8
-                Text { text: "Компоненты: MT.Marian"; color: Theme.textPrimary; font.family: Theme.fontFamilyText; font.pixelSize: 14; font.bold: true }
+                Text { text: "Компоненты: MT.Marian / Streaming Engine"; color: Theme.textPrimary; font.family: Theme.fontFamilyText; font.pixelSize: 14; font.bold: true }
                 Text { text: appState.componentStatus; color: Theme.textSecondary; font.family: Theme.fontFamilyText; font.pixelSize: 12; wrapMode: Text.WordWrap; width: parent.width }
-                AppButton {
-                    text: appState.componentRunning ? "Обновление…" : "Обновить MT.Marian"
-                    enabled: !appState.componentRunning
-                    onClicked: appState.updateMtMarianComponent()
+                Row {
+                    width: parent.width
+                    spacing: 8
+                    AppButton {
+                        width: (parent.width - 8) / 2
+                        text: appState.componentRunning ? "Обновление…" : "Обновить MT.Marian"
+                        enabled: !appState.componentRunning
+                        onClicked: appState.updateMtMarianComponent()
+                    }
+                    AppButton {
+                        width: (parent.width - 8) / 2
+                        text: appState.componentRunning ? "Обновление…" : "Обновить Streaming Engine"
+                        enabled: !appState.componentRunning
+                        onClicked: appState.updateStreamingEngineComponent()
+                    }
                 }
                 ListView {
                     width: parent.width

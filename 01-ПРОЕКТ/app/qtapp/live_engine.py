@@ -361,6 +361,10 @@ class LiveEngine(QObject):
         self._tts_active = ""
         self._tts_state = "STOPPED"
         self._tts_error = ""
+        # Режимы генерации, которые backend РЕАЛЬНО реализует (full, prefix).
+        # Источник - событие движка; без него честный минимум - full.
+        self._tts_mode = "full"
+        self._tts_modes: list[str] = ["full"]
         self._mt_info: list[dict] = []
         # Мастер первого запуска: что скачать, когда движок поднимется.
         # Моделей на диске ещё нет, поэтому команду нельзя отправить до boot.
@@ -1014,6 +1018,41 @@ class LiveEngine(QObject):
     @Property(str, notify=ttsStateChanged)
     def ttsState(self) -> str:
         return self._tts_state
+
+    @Property(str, notify=ttsStateChanged)
+    def ttsReadyEngine(self) -> str:
+        """Active only when actually READY: never shown before the runtime is."""
+        return self._tts_active if self._tts_state == "READY" else ""
+
+    @Property(str, notify=ttsChanged)
+    def ttsMode(self) -> str:
+        """Активный режим генерации: full или prefix (если реализован)."""
+        return self._tts_mode
+
+    @Property("QVariantList", notify=ttsChanged)
+    def ttsModes(self):
+        """Реализованные режимы; prefix появляется только по факту."""
+        return list(self._tts_modes)
+
+    @Slot(str)
+    def setTtsMode(self, mode: str) -> None:
+        mode = str(mode or "full").strip().lower()
+        if mode not in self._tts_modes:
+            self._tts_error = (f"режим {mode} не реализован: доступно "
+                               + ", ".join(self._tts_modes))
+            self.ttsStateChanged.emit()
+            return
+        running = (self._translator is not None
+                   and bool(getattr(self._translator, "ready", False)))
+        self._tts_mode = mode
+        self.ttsChanged.emit()
+        if not running:
+            return
+        self._tts_state = "LOADING"
+        self.ttsStateChanged.emit()
+        self._send_cmd({"cmd": "set_tts", "id": self._tts_engine,
+                        "mode": mode})
+        self.logLine.emit(f"TTS режим: {mode}")
 
     @Property(str, notify=ttsStateChanged)
     def ttsStatusText(self) -> str:
@@ -4009,6 +4048,10 @@ class LiveEngine(QObject):
             self._tts_active = str(data.get("engine") or self._tts_active)
             self._tts_state = str(data.get("state") or "STOPPED")
             self._tts_error = str(data.get("error") or "")
+            if data.get("mode"):
+                self._tts_mode = str(data.get("mode"))
+            if isinstance(data.get("modes"), list) and data["modes"]:
+                self._tts_modes = [str(m) for m in data["modes"]]
             self.ttsChanged.emit()
             self.ttsStateChanged.emit()
             title = str(data.get("title") or self._tts_engine)
@@ -4026,9 +4069,13 @@ class LiveEngine(QObject):
             self._tts_active = str(data.get("engine") or self._tts_active)
             self._tts_state = "READY"
             self._tts_error = ""
+            stats = data.get("stats") or {}
+            if stats.get("stream_mode"):
+                self._tts_mode = str(stats["stream_mode"])
+            if isinstance(stats.get("stream_modes"), list) and stats["stream_modes"]:
+                self._tts_modes = [str(m) for m in stats["stream_modes"]]
             self.ttsChanged.emit()
             self.ttsStateChanged.emit()
-            stats = data.get("stats") or {}
             self._metrics["tts"] = (
                 f"{data.get('title') or self._tts_engine}: "
                 f"load {data.get('load_ms')} мс, "
