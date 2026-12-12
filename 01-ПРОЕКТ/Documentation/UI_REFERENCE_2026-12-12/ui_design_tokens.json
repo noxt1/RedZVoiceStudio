@@ -1,0 +1,445 @@
+{
+  "$schema": "auraloom.ui-design-tokens/1",
+  "meta": {
+    "name": "Auraloom UI reference token set",
+    "date": "2026-12-12",
+    "branch": "ui/design-system-2026-12-12",
+    "base_commit": "2e292a8",
+    "status": "PROPOSED - reviewed against owner-approved references; not yet implemented in QML",
+    "references": [
+      {
+        "path": "C:\\Users\\cyril\\Downloads\\a_sleek_dark_modern_ui_mockup_of_the_auraloom_de.png",
+        "size_px": [1536, 1024],
+        "sha256": "350456491ca9143736e4e1793832fa4d151e5657ee316ad9ea473c6eddad8dc3",
+        "role": "primary reference: dashboard + models + settings composition"
+      },
+      {
+        "path": "C:\\Users\\cyril\\Downloads\\a_dark_glossy_modern_app_ui_mockup_collage_for.png",
+        "size_px": [1536, 1024],
+        "sha256": "9cde53029fe1a2e9eecc8077e59c0eaf1063aa11cb711ea8d18c28d254e79368",
+        "role": "collage: home/translation + voice + models + settings surfaces"
+      },
+      {
+        "path": "C:\\Users\\cyril\\Downloads\\a_sleek_dark_futuristic_desktop_app_ui_montage_for.png",
+        "size_px": [1536, 1024],
+        "sha256": "1ba38b42fbf9b682f99f2c04e3939e544bffe8cc88c61352ca2e71af8482eb5e",
+        "role": "montage: models, settings, live translation, voice and diagnostics"
+      }
+    ],
+    "reference_canvas": {
+      "width": 1536,
+      "height": 1024,
+      "aspect": 1.5,
+      "note": "References are 3:2 mockup boards; the app baseline is 1600x960. Relative geometry below is normalised per image, not stretched to the app window."
+    },
+    "analysis": {
+      "method": "Full-image colour quantisation (OpenCV k-means, k=10/16, 120k-sample), HSV hue-family segmentation of bright/saturated pixels, low-chroma luminance-band medians, Sobel/Hough geometry, and Windows.Media.Ocr text-line boxes. No hand-picked pixels.",
+      "tools": {
+        "python": "3.14.7",
+        "PySide6": "6.12.0",
+        "Qt": "6.12",
+        "Pillow": "12.3.0",
+        "NumPy": "2.5.3",
+        "OpenCV": "5.0.0"
+      },
+      "qml_modules_verified_installed": [
+        "QtQuick (incl. Window, Shapes)",
+        "QtQuick.Controls (Basic, Fusion, FluentWinUI3, Material, Universal, Imagine, Native, Windows styles)",
+        "QtQuick.Effects (MultiEffect)",
+        "QtQuick.Layouts",
+        "QtQuick.Dialogs",
+        "QtQuick.Particles",
+        "QtMultimedia",
+        "Qt5Compat.GraphicalEffects",
+        "QtCharts"
+      ],
+      "ocr_language": "ru",
+      "current_screenshots_inventory": {
+        "found": true,
+        "locations": [
+          "B:\\Auraloom-Preview-UI-2026-12-12\\shots\\1600x960\\ (15 PNGs: 7 pages + settings variants)",
+          "B:\\Auraloom-Preview-UI-2026-12-12\\shots\\1366x768\\ (15 PNGs)",
+          "B:\\Auraloom-UI-Motion\\01-ПРОЕКТ\\shots\\ui-motion\\ (11 PNGs)",
+          "01-ПРОЕКТ\\shots\\ui-motion\\ and 01-ПРОЕКТ\\shots\\rc3\\ in the main tree"
+        ],
+        "caveat": "The seven 1600x960 page shots share one identical palette and edge density (measured), consistent with a startup/setup overlay; they were NOT used as per-page visual evidence."
+      }
+    },
+    "provenance_legend": {
+      "MEASURED": "Extracted from the reference images by the analysis above.",
+      "DERIVED": "Computed from measured values (tint/luminance interpolation, WCAG checks) or chosen to complete a coherent set.",
+      "RETAINED": "Kept from the existing QML design system because the static references do not expose the value (motion, radii, font families).",
+      "UNVERIFIED": "Cannot be confirmed without human visual review."
+    }
+  },
+
+  "color": {
+    "surface": {
+      "canvas": { "value": "#060A18", "provenance": "DERIVED", "note": "darkest 40% median was #080D20/#060C20/#0A0F22" },
+      "canvasDeep": { "value": "#03050E", "provenance": "DERIVED" },
+      "canvasGlow": { "value": "#0B1230", "provenance": "MEASURED", "note": "upper ambient blue of the mockups" },
+      "sidebar": { "value": "#080D1F", "provenance": "DERIVED" },
+      "statusBar": { "value": "#070B1A", "provenance": "DERIVED" },
+      "surface0": { "value": "#0B1126", "provenance": "DERIVED", "note": "luminance ~17 of measured modes 12/19/27/32/45/57" },
+      "surface1": { "value": "#101830", "provenance": "DERIVED", "note": "glass card" },
+      "surface2": { "value": "#16203E", "provenance": "DERIVED", "note": "raised" },
+      "surface3": { "value": "#1D2A4E", "provenance": "DERIVED", "note": "active" },
+      "surfaceHover": { "value": "#24345C", "provenance": "DERIVED" },
+      "surfaceActive": { "value": "#2C3F6E", "provenance": "DERIVED" },
+      "overlayScrim": { "value": "#B3030612", "provenance": "DERIVED", "note": "Qt #AARRGGBB, 70% scrim" }
+    },
+    "border": {
+      "subtle": { "value": "#1E2A4A", "provenance": "MEASURED", "note": "low-chroma band 48-64 was #292A39" },
+      "strong": { "value": "#2C3D63", "provenance": "MEASURED", "note": "low-chroma band 64-80 was #343648" },
+      "focus": { "value": "#4F6BF0", "provenance": "DERIVED", "note": "primary blue" },
+      "glassTopHighlight": { "value": "#24FFFFFF", "provenance": "RETAINED", "note": "14% white top edge from Card.qml" },
+      "divider": { "value": "#1A2440", "provenance": "DERIVED" }
+    },
+    "text": {
+      "primary": { "value": "#E8ECFA", "provenance": "MEASURED", "note": "band 232-256 median #E2E3F7" },
+      "secondary": { "value": "#AAB2D0", "provenance": "MEASURED", "note": "band 176-208 median #AAACBD" },
+      "muted": { "value": "#737D9C", "provenance": "MEASURED", "note": "bands 112-144 #64687F and 144-176 #85899E" },
+      "faint": { "value": "#4A5472", "provenance": "MEASURED", "note": "band 80-112 #494B61" },
+      "disabled": { "value": "#4A5472", "provenance": "RETAINED" },
+      "inverse": { "value": "#060A18", "provenance": "DERIVED" },
+      "onAccent": { "value": "#05081A", "provenance": "DERIVED" }
+    },
+    "accent": {
+      "primary": { "value": "#4F6BF0", "provenance": "MEASURED", "note": "bright blue family #4661E9; k-means neon clusters #3876D7/#2789EF" },
+      "primaryBright": { "value": "#7A8DFF", "provenance": "MEASURED", "note": "light periwinkle cluster #7981F4/#6BA5F4" },
+      "primaryDeep": { "value": "#1E2C74", "provenance": "MEASURED", "note": "deep indigo cluster #192D85/#203680" },
+      "primaryFill": { "value": "#5E78FF", "provenance": "DERIVED", "note": "button fill; 5.31:1 with onAccent" },
+      "secondary": { "value": "#8B54EF", "provenance": "MEASURED", "note": "purple bright #8B54EF/#934EFC" },
+      "secondaryDeep": { "value": "#3B1F66", "provenance": "MEASURED", "note": "purple core #714AAA/#684189" },
+      "cyan": { "value": "#52DAFE", "provenance": "MEASURED", "note": "cyan bright #52DAFE/#45D9FE" },
+      "cyanDeep": { "value": "#0E5A73", "provenance": "DERIVED" },
+      "mint": { "value": "#28C67C", "provenance": "MEASURED", "note": "turquoise bright #28C67C/#2E846A" },
+      "mintDeep": { "value": "#0F5A3C", "provenance": "DERIVED" },
+      "incoming": { "value": "#52DAFE", "provenance": "MEASURED", "note": "same cyan family" },
+      "outgoing": { "value": "#8B54EF", "provenance": "MEASURED", "note": "same purple family" }
+    },
+    "status": {
+      "success": { "value": "#2AC45A", "provenance": "MEASURED", "note": "green bright #2AC45A/#52CC77" },
+      "successDeep": { "value": "#0E3D22", "provenance": "DERIVED" },
+      "warning": { "value": "#F09628", "provenance": "MEASURED", "note": "amber bright #F09628/#F69C27" },
+      "warningDeep": { "value": "#4A2A08", "provenance": "DERIVED" },
+      "danger": { "value": "#E06B5A", "provenance": "DERIVED", "note": "red family bright #D58C76; low confidence, likely partly illustration" },
+      "dangerDeep": { "value": "#4A1712", "provenance": "DERIVED" },
+      "info": { "value": "#52DAFE", "provenance": "MEASURED" },
+      "idle": { "value": "#737D9C", "provenance": "MEASURED" }
+    },
+    "contrast_verified": [
+      { "pair": "textPrimary on canvas", "ratio": 16.73, "wcag": "AAA" },
+      { "pair": "textPrimary on surface0", "ratio": 15.87, "wcag": "AAA" },
+      { "pair": "textSecondary on surface0", "ratio": 8.9, "wcag": "AAA" },
+      { "pair": "textMuted on surface0", "ratio": 4.58, "wcag": "AA" },
+      { "pair": "textMuted on surface1", "ratio": 4.3, "wcag": "AA (non-essential text only)" },
+      { "pair": "accentBright on canvas", "ratio": 6.65, "wcag": "AA" },
+      { "pair": "accent on canvas", "ratio": 4.41, "wcag": "AA large / UI" },
+      { "pair": "onAccent on accentFill", "ratio": 5.31, "wcag": "AA" },
+      { "pair": "cyan on canvas", "ratio": 12.04, "wcag": "AAA" },
+      { "pair": "mint on canvas", "ratio": 8.89, "wcag": "AAA" }
+    ]
+  },
+
+  "gradients": {
+    "appBackground": {
+      "stops": [
+        { "position": 0.0, "color": "#0B1230" },
+        { "position": 0.5, "color": "#070B1A" },
+        { "position": 1.0, "color": "#03050E" }
+      ],
+      "orientation": "vertical",
+      "provenance": "MEASURED"
+    },
+    "accent": {
+      "stops": [
+        { "position": 0.0, "color": "#4F6BF0" },
+        { "position": 0.55, "color": "#8B54EF" },
+        { "position": 1.0, "color": "#52DAFE" }
+      ],
+      "provenance": "MEASURED",
+      "note": "blue-dominant, purple mid, cyan end matches hue-family shares"
+    },
+    "brand": {
+      "stops": [
+        { "position": 0.0, "color": "#7A8DFF" },
+        { "position": 0.5, "color": "#8B54EF" },
+        { "position": 1.0, "color": "#52DAFE" }
+      ],
+      "provenance": "MEASURED"
+    },
+    "navActive": {
+      "stops": [
+        { "position": 0.0, "color": "#2A3A8F" },
+        { "position": 1.0, "color": "#1A2350" }
+      ],
+      "provenance": "DERIVED"
+    },
+    "card": {
+      "stops": [
+        { "position": 0.0, "color": "#101830" },
+        { "position": 1.0, "color": "#0B1126" }
+      ],
+      "provenance": "DERIVED"
+    },
+    "audio": {
+      "stops": [
+        { "position": 0.0, "color": "#52DAFE" },
+        { "position": 1.0, "color": "#28C67C" }
+      ],
+      "provenance": "MEASURED"
+    },
+    "success": {
+      "stops": [
+        { "position": 0.0, "color": "#2AC45A" },
+        { "position": 1.0, "color": "#0E3D22" }
+      ],
+      "provenance": "DERIVED"
+    },
+    "danger": {
+      "stops": [
+        { "position": 0.0, "color": "#E06B5A" },
+        { "position": 1.0, "color": "#4A1712" }
+      ],
+      "provenance": "DERIVED"
+    }
+  },
+
+  "opacity": {
+    "glassCard": { "value": 0.85, "provenance": "RETAINED" },
+    "glassPanel": { "value": 0.92, "provenance": "RETAINED" },
+    "borderSubtle": { "value": 0.1, "provenance": "MEASURED", "note": "white-on-dark hairline band" },
+    "borderGlassTop": { "value": 0.14, "provenance": "RETAINED" },
+    "hoverOverlay": { "value": 0.06, "provenance": "RETAINED" },
+    "pressedOverlay": { "value": 0.1, "provenance": "RETAINED" },
+    "disabled": { "value": 0.45, "provenance": "RETAINED" },
+    "glow": { "value": 0.5, "provenance": "RETAINED" },
+    "pill": { "value": 0.9, "provenance": "RETAINED" },
+    "scrim": { "value": 0.7, "provenance": "DERIVED" }
+  },
+
+  "surfaceLevels": [
+    { "level": 0, "name": "canvas", "token": "color.surface.canvas", "hex": "#060A18", "usage": "window background, under the ambient glow" },
+    { "level": 1, "name": "chrome", "token": "color.surface.sidebar", "hex": "#080D1F", "usage": "sidebar, status bar" },
+    { "level": 2, "name": "panel", "token": "color.surface.surface0", "hex": "#0B1126", "usage": "static cards and panels" },
+    { "level": 3, "name": "glass", "token": "color.surface.surface1", "hex": "#101830", "usage": "glass cards, input wells, list rows" },
+    { "level": 4, "name": "raised", "token": "color.surface.surface2", "hex": "#16203E", "usage": "popovers, hovered controls, progress tracks" },
+    { "level": 5, "name": "active", "token": "color.surface.surface3", "hex": "#1D2A4E", "usage": "active nav pill, selected tab, toggles" },
+    { "level": 6, "name": "hover", "token": "color.surface.surfaceHover", "hex": "#24345C", "usage": "row hover, secondary button hover" },
+    { "level": 7, "name": "pressed", "token": "color.surface.surfaceActive", "hex": "#2C3F6E", "usage": "pressed/focused fill" }
+  ],
+
+  "typography": {
+    "family": {
+      "display": { "value": "Segoe UI Variable Display", "provenance": "RETAINED" },
+      "text": { "value": "Segoe UI Variable Text", "provenance": "RETAINED" },
+      "mono": { "value": "Cascadia Mono", "provenance": "RETAINED" },
+      "brand": { "value": "Segoe UI Variable Display", "provenance": "RETAINED" }
+    },
+    "sizeLogical": {
+      "display": 34,
+      "title": 24,
+      "h1": 19,
+      "h2": 16,
+      "body": 14,
+      "small": 12,
+      "tiny": 11
+    },
+    "pixelFactor": 1.34,
+    "sizePx": {
+      "display": 45.6,
+      "title": 32.2,
+      "h1": 25.5,
+      "h2": 21.4,
+      "body": 18.8,
+      "small": 16.1,
+      "tiny": 14.7
+    },
+    "weight": { "regular": 400, "medium": 500, "semiBold": 600, "bold": 700 },
+    "lineHeight": {
+      "display": 1.08,
+      "title": 1.15,
+      "h1": 1.2,
+      "h2": 1.25,
+      "body": 1.4,
+      "small": 1.35,
+      "tiny": 1.3
+    },
+    "letterSpacing": {
+      "brand": 0.4,
+      "nav": 0.2,
+      "capsSection": 1.4,
+      "body": 0
+    },
+    "measuredOcrMapping": {
+      "source": "Windows OCR line heights on 1536x1024 references (n=389 lines)",
+      "p50_line_px": 11,
+      "p50_rel_height": 0.0107,
+      "p50_maps_to": "tiny",
+      "p90_line_px": 14,
+      "p90_rel_height": 0.0137,
+      "p90_maps_to": "body",
+      "p99_line_px": 22.2,
+      "p99_rel_height": 0.0217,
+      "p99_maps_to": "title",
+      "max_line_px": 38,
+      "max_rel_height": 0.0371,
+      "max_maps_to": "display"
+    }
+  },
+
+  "spacing": {
+    "xxs": { "value": 4, "provenance": "RETAINED" },
+    "xs": { "value": 8, "provenance": "RETAINED" },
+    "sm": { "value": 12, "provenance": "RETAINED" },
+    "md": { "value": 16, "provenance": "RETAINED" },
+    "lg": { "value": 24, "provenance": "RETAINED" },
+    "xl": { "value": 32, "provenance": "RETAINED" },
+    "xxl": { "value": 48, "provenance": "RETAINED" },
+    "pageGap": { "value": 14, "provenance": "RETAINED" },
+    "pageGapCompact": { "value": 10, "provenance": "RETAINED" },
+    "rowGap": { "value": 8, "provenance": "MEASURED", "note": "OCR row pitch 15-26 px at 1024 for dense setting rows" },
+    "sectionGap": { "value": 24, "provenance": "DERIVED" },
+    "cardPadding": { "value": 20, "provenance": "RETAINED" },
+    "cardPaddingCompact": { "value": 16, "provenance": "RETAINED" },
+    "innerPadding": { "value": 12, "provenance": "RETAINED" }
+  },
+
+  "radius": {
+    "window": { "value": 20, "provenance": "RETAINED" },
+    "card": { "value": 16, "provenance": "RETAINED" },
+    "inner": { "value": 12, "provenance": "RETAINED" },
+    "control": { "value": 10, "provenance": "RETAINED" },
+    "pill": { "value": 999, "provenance": "RETAINED" },
+    "orb": { "value": 999, "provenance": "RETAINED" },
+    "note": "Static mockups do not expose vector radii; values are retained from the existing design system and are visually consistent with the references."
+  },
+
+  "borderWidth": {
+    "hairline": { "value": 1, "provenance": "RETAINED" },
+    "standard": { "value": 1, "provenance": "RETAINED" },
+    "focus": { "value": 1.5, "provenance": "RETAINED" },
+    "strong": { "value": 2, "provenance": "DERIVED" }
+  },
+
+  "size": {
+    "window": {
+      "defaultWidth": 1600,
+      "defaultHeight": 960,
+      "minWidth": 1120,
+      "minHeight": 720,
+      "referenceCanvasWidth": 1536,
+      "referenceCanvasHeight": 1024
+    },
+    "sidebar": { "preferred": 208, "min": 196, "max": 224 },
+    "statusBarHeight": 36,
+    "navigation": {
+      "itemHeight": 36,
+      "itemSpacing": 4,
+      "iconSize": 20,
+      "horizontalPadding": 16,
+      "indicatorRadius": 10
+    },
+    "page": { "margin": 20, "marginCompact": 14 },
+    "controls": {
+      "buttonHeight": 42,
+      "buttonHeightCompact": 32,
+      "buttonHeightSmall": 28,
+      "pillHeight": 26,
+      "pillHeightCompact": 22,
+      "tabsHeight": 44,
+      "switchWidth": 44,
+      "switchHeight": 24,
+      "sliderTrackHeight": 6
+    },
+    "icons": { "xs": 14, "sm": 16, "md": 18, "lg": 20, "xl": 24, "hero": 58, "logo": 66 },
+    "heroHeight": 96,
+    "heroHeightCompact": 80,
+    "micOrbMax": 320,
+    "engineBadgeHeight": 104
+  },
+
+  "layoutRelative": {
+    "sidebarWidthRel": { "value": 0.13, "provenance": "MEASURED", "evidence": "vertical-edge cluster at x=0.1302 in 2 of 3 references; nav text column x=0.044-0.048" },
+    "sidebarWidthRelCurrentApp": { "value": 0.1475, "provenance": "MEASURED", "evidence": "main.qml sidebar max 236 px at 1600" },
+    "statusBarHeightRel": { "value": 0.0375, "provenance": "DERIVED", "evidence": "bottom bands ~0.95-1.0 of height; current app 38/960=0.0396" },
+    "navStartYRel": { "value": 0.108, "provenance": "MEASURED", "evidence": "first sidebar label y=111/1024" },
+    "navEndYRel": { "value": 0.344, "provenance": "MEASURED", "evidence": "last sidebar label y=352/1024" },
+    "navPitchRel": { "value": 0.038, "provenance": "MEASURED", "evidence": "37-38 px pitch in ref1, 40-41 px in ref2 at 1024 height" },
+    "pageTitleTopRel": { "value": 0.031, "provenance": "MEASURED", "evidence": "page titles at y=28-36/1024" },
+    "heroHeadingCapRel": { "value": 0.025, "provenance": "MEASURED", "evidence": "24-28 px cap at 1024" },
+    "bodyCapRel": { "value": 0.0117, "provenance": "MEASURED", "evidence": "OCR p50-p75" },
+    "contentLeftRel": { "value": 0.124, "provenance": "MEASURED", "evidence": "ref1 content heading x=190/1536" },
+    "rightColumnStartRel": { "value": 0.462, "provenance": "MEASURED", "evidence": "ref1 right column x=701-736/1536 (0.456-0.479)" },
+    "collageSplitRel": { "value": 0.5, "provenance": "MEASURED", "evidence": "panel grid split at 0.49-0.51 in refs 2 and 3" },
+    "contentEdgeDensity": { "value": [0.056, 0.115], "provenance": "MEASURED", "evidence": "Canny edge fraction per detected screen panel" },
+    "panelGrid": {
+      "reference3": { "columns": 2, "columnWidthRel": 0.5, "bandHeightsRel": [0.309, 0.196, 0.196, 0.202] },
+      "reference2": { "columns": 2, "columnWidthsRel": [0.596, 0.396], "bandHeightsRel": [0.317, 0.283, 0.16] },
+      "reference1": { "columns": 2, "columnWidthsRel": [0.391, 0.603], "bandHeightsRel": [0.257, 0.133, 0.227] }
+    },
+    "textCapHeightRelPercentiles": {
+      "p50": 0.0107,
+      "p75": 0.0117,
+      "p90": 0.0137,
+      "p95": 0.0156,
+      "p99": 0.0217,
+      "max": 0.0371
+    }
+  },
+
+  "shadow": {
+    "card": { "blur": 16, "offsetY": 4, "opacity": 0.35, "color": "#02030A", "provenance": "RETAINED" },
+    "popover": { "blur": 24, "offsetY": 8, "opacity": 0.45, "color": "#02030A", "provenance": "DERIVED" },
+    "none": { "blur": 0, "opacity": 0, "note": "flat glass panels use border + gradient, not shadow" }
+  },
+
+  "glow": {
+    "button": { "spread": 8, "intensity": 0.4, "intensityHighlighted": 0.7, "provenance": "RETAINED" },
+    "navigation": { "spread": 9, "intensity": 0.5, "cornerRadius": 10, "provenance": "RETAINED" },
+    "orb": { "intensity": 0.35, "haloOpacity": 0.35, "provenance": "RETAINED" },
+    "ambientOrb": { "size": 520, "opacity": 0.16, "driftMs": 9000, "provenance": "RETAINED" },
+    "blurMax": 48,
+    "gate": "Only render MultiEffect glow when Motion.glowOn; never one MultiEffect per list delegate."
+  },
+
+  "motion": {
+    "fast": { "value": 110, "provenance": "RETAINED" },
+    "base": { "value": 180, "provenance": "RETAINED" },
+    "slow": { "value": 280, "provenance": "RETAINED" },
+    "reveal": { "value": 420, "provenance": "RETAINED" },
+    "hover": { "value": 120, "provenance": "DERIVED" },
+    "pageFade": { "value": 180, "provenance": "RETAINED" },
+    "pageSlide": { "value": 280, "provenance": "RETAINED" },
+    "pageSlideDistance": { "value": 16, "provenance": "RETAINED" },
+    "navIndicator": { "value": 180, "provenance": "RETAINED" },
+    "ambientDrift": { "value": 9000, "provenance": "RETAINED" },
+    "wave": { "value": 1100, "provenance": "RETAINED" },
+    "pulse": { "value": 500, "provenance": "MEASURED", "note": "480-520 ms opacity pulses in existing components" },
+    "progressIndeterminate": { "value": 1100, "provenance": "RETAINED" },
+    "toastIn": { "value": 220, "provenance": "DERIVED" },
+    "toastOut": { "value": 160, "provenance": "DERIVED" },
+    "easing": {
+      "standard": "OutCubic",
+      "enter": "OutCubic",
+      "move": "InOutCubic",
+      "emphasis": "OutBack"
+    },
+    "modes": {
+      "fullFactor": 1.0,
+      "reducedFactor": 0.55,
+      "speedRange": [50, 200],
+      "speedDefault": 100,
+      "note": "matches Auraloom/Motion.qml dur() semantics"
+    },
+    "note": "Static references cannot measure motion; all timings are retained from Motion.qml/Theme.qml or derived to complete the set."
+  },
+
+  "provenanceSummary": {
+    "measured": ["background tint", "surface luminance modes", "text tone ladder", "accent hue families", "sidebar edge candidate", "nav pitch", "text cap-height percentiles", "panel grid"],
+    "derived": ["exact surface hex values", "mid-tone borders", "status deep tones", "danger hue", "opacity and shadow complements"],
+    "retained": ["font families and 7-step type scale", "spacing scale", "radii", "motion timings", "glass recipe"],
+    "unverified": ["human visual fidelity of the final UI vs the references", "per-page reading of the collages without a human", "colour accuracy of the mockups (AI-generated boards may contain artefacts)", "motion feel", "readability on real hardware"]
+  }
+}
