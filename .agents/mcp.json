@@ -1,12 +1,11 @@
 {
   "mcpServers": {
-    "obsidian-auraloom": {
+    "auraloom-docs": {
       "command": "npx",
       "args": [
         "-y",
         "@modelcontextprotocol/server-filesystem@2.4.2",
-        "--read-only",
-        "C:/Users/cyril/Documents/Obsidian/HermesVault/HermesVault/Projects/Auraloom"
+        "C:/Users/cyril/Downloads/123/Auraloom/01-ПРОЕКТ/Documentation"
       ],
       "env": {}
     }
