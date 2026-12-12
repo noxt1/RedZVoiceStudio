@@ -11,6 +11,34 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-12 (Консолидация: один каталог, единый model store, governance)
+
+- Каталог проекта переименован в `C:\Users\cyril\Downloads\123\Auraloom`;
+  `redz_mx_soundboard` больше не существует. worktree-ссылки восстановлены
+  (`git worktree repair`), затем 13 worktree удалены штатно.
+- `integration/ui-final-2026-12-12` - единственная рабочая ветка: 88 локальных
+  веток (Wave 1 A-D, GPT-handoff, Liquid Glass review и др.) влиты и удалены,
+  `main`=`origin/main`=`9fc19e4` не тронуты, push не выполнялся. Тег
+  предрелиза `prerel-stage6.1-2e292a8` на `2e292a8`.
+- Единый store моделей `Auraloom\.local\models` (`AURALOOM_MODEL_HOME`):
+  резолвер `tools/model_paths.py`, инвентарь/дедуп `tools/model_store.py`,
+  Model Manager показывает store/path/revision. 33.54 GiB, по одной копии
+  каждой модели; политика - `MODEL_STORAGE_POLICY.md`.
+- База знаний = `Documentation` (Obsidian/OpenCode/Git - один физический
+  набор): 16 AKB-заметок, архив старого HermesVault-зеркала (байт-в-байт),
+  старое зеркало удалено. MCP `auraloom-docs` (@2.4.2, scope Documentation,
+  read-write) проверен реальным round-trip.
+- Governance: конституция `AGENTS.md`, 4 skills, плагин
+  `auraloom-governance` (V1 hooks), `check_project_policy.py`,
+  `.githooks/pre-commit` через `core.hooksPath`. Тесты правил 7/7;
+  позитивный и негативный тест hook продемонстрированы.
+- Cleanup: B: свободно ~153 GiB (было ~42), C: ~104 GiB (было ~99).
+  Детали, сохранённое и отклонения - `CLEANUP_REPORT.md`.
+- Ограничение честно: полный unittest в engine-venv не даёт чистый PASS
+  (нет PySide6; 2 платформенных теста падают и на теге `2e292a8`); в
+  полном dev-окружении ранее 1617 OK. Живой аудио-тракт не принят, T7
+  `UNVERIFIED`, коммерческий выпуск `BLOCKED`.
+
 ## 2026-12-12 (UI-final: интеграция и приёмка ONEDIR)
 
 - Ветка `integration/ui-final-2026-12-12` от `2e292a8`; слиты локально

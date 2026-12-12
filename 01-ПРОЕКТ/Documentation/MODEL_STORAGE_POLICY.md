@@ -82,7 +82,8 @@ revision) usable; UNUSED = present but no usable weights.
 
 Physical size of the store after migration: **33.54 GiB unique bytes**
 (hardlink/symlink aware), measured 2026-12-12 after the clean-up below. No
-second HF cache remains on C: for these models.
+second HF cache remains on C: or B: (the research cache and the backup model
+mirror were removed under this policy - see `CLEANUP_REPORT.md`).
 
 ## 4. Deduplication record (2026-12-12)
 

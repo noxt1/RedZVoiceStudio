@@ -66,6 +66,17 @@ PySide6 6.12 + QML (app/qtapp)  ──►  ядро app/*.py (настройки
 |---|---|
 | [ROADMAP.md](ROADMAP.md) | **единственный стратегический план**: этапы 0–7, статусы, критерии завершения |
 | [PROJECT_STATUS.md](PROJECT_STATUS.md) | краткий статус: ветка/HEAD, тесты, блокеры, следующая задача |
+| [PROJECT_STATE.md](PROJECT_STATE.md) | состояние после консолидации 2026-12-12: каталог, ветка, тег, модели, KB, governance |
+| [DECISION_LOG.md](DECISION_LOG.md) | журнал решений консолидации AD-01…: ID, статус, обоснование, доказательства |
+| [OPEN_ISSUES.md](OPEN_ISSUES.md) | открытые проблемы: UI владельца, аудио-тракт, T7, лицензии, evidence |
+| [RELEASE_HISTORY.md](RELEASE_HISTORY.md) | линия версий, логические версии (ветка/тег), поставленные комплекты |
+| [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | модель ветки, защита main, тег, hooks, политика бэкапа |
+| [MODEL_STORAGE_POLICY.md](MODEL_STORAGE_POLICY.md) | единый store моделей, инвентарь, правила владельца |
+| [OPENCODE_WORKFLOW.md](OPENCODE_WORKFLOW.md) | OpenCode 1.18.31: MCP, skills, plugin, policy check |
+| [COMMERCIAL_COMPLIANCE.md](COMMERCIAL_COMPLIANCE.md) | коммерческий статус (BLOCKED) и что нужно |
+| [CLEANUP_REPORT.md](CLEANUP_REPORT.md) | что удалено/сохранено, место до/после |
+| [UI_OWNER_FEEDBACK_2026-12-12.md](UI_OWNER_FEEDBACK_2026-12-12.md) | отзыв владельца: плюсы и открытые проблемы UI |
+| [KNOWLEDGE_BASE/AKB - Index.md](KNOWLEDGE_BASE/AKB%20-%20Index.md) | навигационный слой Obsidian (AKB-заметки) |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | архитектура: что реализовано, что частично, что запланировано |
 | [TEST_RESULTS.md](TEST_RESULTS.md) | **реестр значимых тестов и бенчмарков** с источником и уверенностью |
 | [RESEARCH_INDEX.md](RESEARCH_INDEX.md) | индекс TTS-исследований (XTTS, Zonos, CosyVoice, Streaming Engine) с путями |

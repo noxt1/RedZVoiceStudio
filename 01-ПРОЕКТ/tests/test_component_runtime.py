@@ -32,6 +32,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 import packaging_rules  # noqa: E402
+import model_paths  # noqa: E402
 
 from component_runtime import (  # noqa: E402
     COMPONENT_ID,
@@ -229,7 +230,12 @@ class ComponentRuntimeTests(unittest.TestCase):
         app_data = os.path.join(self.base, "appdata")
         roots = default_user_data_roots(app_data)
         self.assertIn(os.path.join(app_data, "workspace"), roots)
-        self.assertTrue(any("huggingface" in root.lower() for root in roots))
+        # Кэш моделей теперь один и резолвится model_paths (AURALOOM_MODEL_HOME
+        # или стандартные HF-переменные), а не обязательно ~/.cache/huggingface.
+        hub = os.path.normcase(os.path.abspath(model_paths.hf_hub_dir()))
+        self.assertTrue(any(os.path.normcase(os.path.abspath(root)) == hub
+                            for root in roots),
+                        f"HF-кэш {hub} должен входить в user-data roots")
         assert_runtime_root_separate(self.runtime, [self.user_data])
         with self.assertRaises(RuntimeUserDataError):
             assert_runtime_root_separate(

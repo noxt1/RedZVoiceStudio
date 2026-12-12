@@ -214,7 +214,7 @@ def check_accepted_changes(rep: Report) -> None:
     if os.path.isfile(changelog):
         with open(changelog, encoding="utf-8", errors="replace") as fh:
             txt = fh.read()
-    markers = ("Stage 5.3", "Streaming Engine", "Stage 6", "UI Final",
+    markers = ("Stage 5.3", "Streaming Engine", "Stage 6", "UI-final",
                "OpenCode", "Wave 1")
     missing = [m for m in markers
                if m.lower() not in txt.lower()]
