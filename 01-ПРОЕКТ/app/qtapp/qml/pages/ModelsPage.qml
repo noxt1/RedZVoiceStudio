@@ -608,6 +608,22 @@ Item {
                                         font.pixelSize: 10
                                     }
 
+                                    // Единый Model Store и ревизия: «установлено»
+                                    // без пути нельзя проверить на копию.
+                                    Text {
+                                        objectName: "modelStoreLine"
+                                        width: parent.width
+                                        visible: modelData.installed === true
+                                        elide: Text.ElideMiddle
+                                        text: "Store: " + (modelData.store || "—")
+                                              + (modelData.revision
+                                                 ? "  ·  ревизия " + String(modelData.revision)
+                                                 : "")
+                                        color: Theme.textFaint
+                                        font.family: Theme.fontFamilyMono
+                                        font.pixelSize: 9
+                                    }
+
                                     Text {
                                         width: parent.width
                                         visible: modelData.license_blocked === true
@@ -636,6 +652,7 @@ Item {
 
                                 // действия
                                 Column {
+                                    id: modelActions
                                     width: 136
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: 6
@@ -665,11 +682,11 @@ Item {
                                     AppButton {
                                         width: parent.width
                                         controlHeight: 32
-                                        visible: !modelData.installed && dlIdle
+                                        visible: !modelData.installed && modelActions.dlIdle
                                                  && (modelData.license_blocked !== true
                                                      || appState.cpmlAccepted)
-                                        text: dl && dl.state === "ERROR" ? "Повторить"
-                                              : (dl && dl.state === "CANCELLED" ? "Скачать снова"
+                                        text: modelActions.dl && modelActions.dl.state === "ERROR" ? "Повторить"
+                                              : (modelActions.dl && modelActions.dl.state === "CANCELLED" ? "Скачать снова"
                                                                                 : "Скачать")
                                         iconSource: "icons/arrow-down.svg"
                                         onClicked: liveEngine.downloadModel(modelData.id)
@@ -678,7 +695,7 @@ Item {
                                         width: parent.width
                                         controlHeight: 32
                                         flat: true
-                                        visible: dlActive
+                                        visible: modelActions.dlActive
                                         text: "Отменить"
                                         iconSource: "icons/close.svg"
                                         onClicked: liveEngine.cancelDownload(modelData.id)
@@ -687,17 +704,19 @@ Item {
                                         width: parent.width
                                         controlHeight: 32
                                         flat: true
-                                        visible: dlActive
+                                        visible: modelActions.dlActive
                                         text: "Пауза"
                                         iconSource: "icons/pause.svg"
                                         onClicked: liveEngine.pauseDownload(
-                                            dl && dl.request ? dl.request : modelData.id)
+                                            modelActions.dl && modelActions.dl.request
+                                            ? modelActions.dl.request : modelData.id)
                                     }
                                     AppButton {
                                         width: parent.width
                                         controlHeight: 32
                                         flat: true
-                                        visible: !!dl && dl.state === "PAUSED"
+                                        visible: !!modelActions.dl
+                                                 && modelActions.dl.state === "PAUSED"
                                         text: "Продолжить"
                                         iconSource: "icons/play.svg"
                                         onClicked: liveEngine.downloadModel(modelData.id)

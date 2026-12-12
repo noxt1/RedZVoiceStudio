@@ -633,5 +633,172 @@ class ProfileStateCase(unittest.TestCase):
         self.assertEqual(self.state.activeProfile, "Beta")
 
 
+class ModelManagerChecklistCase(unittest.TestCase):
+    """O6: каталог, store/revision, состояния, отмена и повтор в UI.
+
+    Ничего не скачивается: каталог и события загрузки инжектируются, а
+    отправка команд движку подменена безопасной заглушкой.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from PySide6.QtGui import QGuiApplication  # noqa: F401
+        except Exception as exc:  # noqa: BLE001
+            raise unittest.SkipTest(f"нет PySide6: {exc}")
+        from PySide6.QtGui import QGuiApplication
+        cls.qapp = QGuiApplication.instance() or QGuiApplication([])
+
+    def setUp(self):
+        self.h = _Harness()
+        self.addCleanup(self.h.close)
+        self.live = self.h.live
+        self.sent = []
+        # Никаких реальных процессов/загрузок из теста.
+        self.live._send_cmd = lambda payload: self.sent.append(dict(payload)) or True
+        self.live._catalog = [{
+            "id": "check/installed-a", "type": "asr", "name": "Installed A",
+            "installed": True, "state": "READY", "size_mb": 100.0,
+            "disk_mb": 90.0, "ram_mb": 10.0, "vram_mb": 0.0,
+            "license": "test", "direction": "", "languages": ["ru"],
+            "store": "C:/models/hub",
+            "path": "C:/models/hub/models--check--installed-a/snapshots/abc",
+            "revision": "abcdef1234567890",
+        }, {
+            "id": "check/missing-b", "type": "asr", "name": "Missing B",
+            "installed": False, "state": "", "size_mb": 50.0,
+            "disk_mb": 0.0, "ram_mb": 5.0, "vram_mb": 0.0,
+            "license": "test", "direction": "", "languages": ["ru"],
+            "store": "C:/models/hub", "path": "", "revision": "",
+        }]
+        self.live._downloads["check/missing-b"] = {
+            "id": "check/missing-b", "request": "check/missing-b",
+            "state": "ERROR", "percent": 0, "mb": 0.0,
+            "expected_mb": 50.0, "message": "нет сети (тест)",
+        }
+        self.live.catalogChanged.emit()
+        self.live.downloadsChanged.emit()
+        self.h.go("models")
+        self.h.wait(120)
+
+    def items(self, predicate):
+        return _visual_all(self.h.window.contentItem(), predicate)
+
+    def texts(self):
+        return [it.property("text") for it in self.items(
+            lambda it: it.metaObject().className().startswith("QQuickText"))
+            if it.property("text") is not None]
+
+    def buttons(self):
+        return [it for it in self.items(
+            lambda it: it.metaObject().className().startswith("AppButton"))
+            if it.isVisible()]
+
+    def test_store_path_and_revision_are_shown(self):
+        lines = [it for it in self.items(
+            lambda it: it.objectName() == "modelStoreLine")
+            if it.isVisible()]
+        self.assertEqual(len(lines), 1,
+                         "строка Model Store должна быть у установленной модели")
+        text = lines[0].property("text")
+        self.assertIn("C:/models/hub", text)
+        self.assertIn("abcdef1234567890", text)
+
+    def test_error_state_and_retry_are_visible(self):
+        self.assertTrue(any("нет сети (тест)" in str(t) for t in self.texts()),
+                        "ошибка загрузки не показана")
+        retry = [b for b in self.buttons() if b.property("text") == "Повторить"]
+        self.assertEqual(len(retry), 1, "нет кнопки «Повторить» после ошибки")
+
+    def test_installed_model_offers_no_download(self):
+        # Установленную модель повторно не качают: в её карточке нет ни
+        # «Скачать», ни «Повторить».
+        def texts_of(item):
+            return [it.property("text") for it in _visual_all(
+                item, lambda x: x.metaObject().className().startswith("QQuickText"))
+                if it.property("text") is not None]
+
+        cards = [c for c in self.items(lambda it: it.objectName() == "modelCard")
+                 if any("Installed A" in str(t) for t in texts_of(c))]
+        self.assertEqual(len(cards), 1)
+        buttons = _visual_all(
+            cards[0],
+            lambda it: it.metaObject().className().startswith("AppButton")
+            and it.isVisible())
+        self.assertFalse(
+            [b.property("text") for b in buttons
+             if b.property("text") in ("Скачать", "Скачать снова", "Повторить")],
+            "установленной модели предлагают повторную загрузку")
+
+    def test_cancel_and_progress_events(self):
+        self.live._downloads["check/missing-b"] = {
+            "id": "check/missing-b", "request": "check/missing-b",
+            "state": "DOWNLOADING", "percent": 42, "mb": 21.0,
+            "expected_mb": 50.0, "message": "",
+        }
+        self.live.downloadsChanged.emit()
+        self.h.wait(80)
+        self.assertTrue(any("42%" in str(t) for t in self.texts()),
+                        "процент загрузки не отражён в UI")
+        cancel = [b for b in self.buttons() if b.property("text") == "Отменить"]
+        self.assertEqual(len(cancel), 1, "нет кнопки отмены во время загрузки")
+        self.h.click(cancel[0])
+        self.assertEqual(self.live._downloads["check/missing-b"]["state"],
+                         "CANCELLED")
+        self.assertTrue(any(p.get("cmd") == "model_cancel" for p in self.sent),
+                        "отмена не отправлена движку")
+        # Повтор после отмены: кнопка снова предлагает скачать и стартует.
+        again = [b for b in self.buttons()
+                 if b.property("text") in ("Скачать", "Скачать снова")]
+        self.assertTrue(again, "после отмены нет кнопки повтора")
+        self.h.click(again[0])
+        self.assertEqual(self.live._downloads["check/missing-b"]["state"],
+                         "CONNECTING")
+        self.assertTrue(any(p.get("cmd") == "model_download" for p in self.sent))
+
+
+class ModelStorePathCase(unittest.TestCase):
+    """O6: один Model Store и настоящая ревизия установленной модели."""
+
+    @classmethod
+    def setUpClass(cls):
+        tools = os.path.join(ROOT, "tools")
+        if tools not in sys.path:
+            sys.path.insert(0, tools)
+        try:
+            import model_paths as mp
+            import model_registry as mreg
+        except Exception as exc:  # noqa: BLE001
+            raise unittest.SkipTest(f"нет model registry: {exc}")
+        cls.mp = mp
+        cls.mreg = mreg
+
+    def test_registry_and_resolver_share_one_store(self):
+        self.assertEqual(self.mreg.hf_hub_dir(), self.mp.hf_hub_dir(),
+                         "реестр моделей и движок смотрят в разные store")
+        hub = self.mp.hf_hub_dir()
+        self.assertTrue(os.path.isdir(hub), f"store не создан: {hub}")
+
+    def test_installed_model_reports_revision_inside_store(self):
+        hub = self.mp.hf_hub_dir()
+        if not os.path.isdir(hub):
+            self.skipTest("store пуст")
+        repos = []
+        for entry in sorted(os.listdir(hub)):
+            if entry.startswith("models--"):
+                repos.append(entry[len("models--"):].replace("--", "/"))
+        installed = [r for r in repos if self.mreg.installed(r)]
+        if not installed:
+            self.skipTest("в store нет установленных моделей")
+        repo = installed[0]
+        revision = self.mreg.local_revision(repo)
+        self.assertTrue(revision, f"{repo}: ревизия не определена")
+        snap = self.mreg.snapshot_dir(repo)
+        self.assertTrue(snap and os.path.realpath(snap).lower().startswith(
+            os.path.realpath(hub).lower()),
+            f"{repo}: снапшот вне единого store")
+
+
+
 if __name__ == "__main__":
     unittest.main()
