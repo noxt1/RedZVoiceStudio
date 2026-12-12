@@ -424,6 +424,26 @@ Item {
                         wrapMode: Text.WordWrap
                     }
 
+                    // Выбрано и активно - разные факты: выбранная модель
+                    // может быть не загружена, а работать будет другая.
+                    Text {
+                        width: parent.width
+                        visible: page.tab !== "packs"
+                        text: page.tab === "asr"
+                              ? ("ASR · выбрано: " + (liveEngine.asrModel || "—")
+                                 + " · активно: " + (liveEngine.asrActiveModel || "не загружено"))
+                              : (page.tab === "mt"
+                                 ? ("MT · активно: " + (liveEngine.mtActivePair || "нет данных")
+                                    + " · " + liveEngine.mtSummary())
+                                 : ("TTS · выбрано: " + (liveEngine.ttsEngine || "—")
+                                    + " · активно: " + (liveEngine.ttsActiveEngine || "не загружено")
+                                    + " · " + liveEngine.ttsState))
+                        color: Theme.textSecondary
+                        font.family: Theme.fontFamilyText
+                        font.pixelSize: 12
+                        wrapMode: Text.WordWrap
+                    }
+
                     Repeater {
                         model: page.tab === "packs" ? [] : page.items()
 
