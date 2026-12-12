@@ -11,6 +11,30 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-12 (UI-final: интеграция и приёмка ONEDIR)
+
+- Ветка `integration/ui-final-2026-12-12` от `2e292a8`; слиты локально
+  `ui/liquid-glass-implementation-2026-12-12` (`ab544f8`),
+  `chore/opencode-skills-hooks-2026-12-12` (`c2b6936`) и
+  `docs/commercial-compliance-2026-12-12` (`9d84c20`). `main` (`9fc19e4`) не
+  тронут, push не выполнялся.
+- Конфликты: только `CHANGELOG.md` (дважды) - сохранены обе стороны;
+  `THIRD_PARTY_NOTICES.md` слит автоматически, оба вклада на месте.
+- Регрессия: `compileall` exit 0; `unittest discover` - 1617 тестов,
+  OK (skipped=1), 90,3 с, exit 0. qmllint: 51 файл, 0 ошибок, 824 warnings.
+  UI-gate `--full`: PASS (qt_qml_lint WARN 553). Offscreen-матрица
+  7×3×4×3 = 252 кадра: PASS на исходном QML и на QML из ONEDIR.
+- Исправлен матчер UI-gate (`218993f`): строки-выдержки исходников с
+  `Error:` больше не считаются ошибками qmllint.
+- Финальный ONEDIR: `B:\Auraloom-UI-Final-ONEDIR-2026-12-12\package\Auraloom`,
+  24 902 файла, aggregate SHA-256
+  `81835211fdbc9db9b6a682e5d8806d53e5bfdd5d28fbeeb3a6cb05772475ce02`;
+  после запуска хэш идентичен. Реальный запуск: окно через 6,1 с,
+  responsive, exit 0. Видео не записывалось.
+- Отчёт: `REPORTS/FINAL_UI_ONEDIR_ACCEPTANCE.md`. Вердикт: READY WITH
+  CONDITIONS (визуальная приёмка человеком, P2-список, физический аудиотракт,
+  T7 - UNVERIFIED).
+
 ## 2026-12-12 (Liquid Glass: QML-реализация эталонного дизайна)
 
 - Ветка `ui/liquid-glass-implementation-2026-12-12` от `b3d8a7a` (worktree
