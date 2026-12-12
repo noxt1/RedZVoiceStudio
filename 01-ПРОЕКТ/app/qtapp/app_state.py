@@ -1006,16 +1006,18 @@ class AppState(QObject):
         code = (code or "").strip().lower()
         if code not in ("fast", "balanced", "quality", "manual"):
             return
-        # Повторный клик по активному сегменту — не событие.
-        if code == self._mode:
-            return
+        changed = code != self._mode
         self._mode = code
+        # Движку режим передаём всегда: он мог перезапуститься и потерять его.
         eng = getattr(self, "_live_engine", None)
         if eng is not None:
             try:
                 eng.setMode(code)
             except Exception:
                 pass
+        # Повторный клик по активному сегменту не перестраивает UI.
+        if not changed:
+            return
         self._save_settings()
         self.settingsChanged.emit()
 

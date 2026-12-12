@@ -48,6 +48,42 @@ def _by_name(root, name):
     return found[0] if found else None
 
 
+# Живые QML-объекты до конца процесса: их удаление в этом окружении падает.
+_RETAINED_QML: list = []
+_SHARED = {"h": None}
+
+
+def _shared_harness():
+    """Одно окно на весь модуль: меньше памяти и никакого teardown-краша."""
+    if _SHARED["h"] is None:
+        _SHARED["h"] = _Harness()
+    return _SHARED["h"]
+
+
+def tearDownModule():
+    harness = _SHARED.get("h")
+    if harness is not None:
+        harness.close()
+        _SHARED["h"] = None
+
+
+def _require_gui_app() -> object:
+    """Гарантировать QGuiApplication для QQuickWindow.
+
+    Если в процессе уже есть QCoreApplication без GUI (его создают
+    не-Qt-тесты движка), заменить его нельзя - QML-тест честно пропускается
+    вместо нативного падения 0xC0000409.
+    """
+    from PySide6.QtGui import QGuiApplication
+    instance = QGuiApplication.instance()
+    if instance is None:
+        return QGuiApplication([])
+    if isinstance(instance, QGuiApplication):
+        return instance
+    raise unittest.SkipTest(
+        "в процессе есть QCoreApplication без GUI - QML-тест пропущен")
+
+
 class _Harness:
     """Одно окно main.qml с изолированными настройками."""
 
@@ -79,6 +115,9 @@ class _Harness:
                       encoding="utf-8") as fh:
                 fh.write(active)
 
+        # Патч только на время теста: иначе он утекает в соседние тесты
+        # того же процесса unittest.
+        self._saved_apply = app_state_module.AppState._apply_startup_defaults
         app_state_module.AppState._apply_startup_defaults = lambda self: None
         self.state = AppState()
         self.live = LiveEngine()
@@ -135,9 +174,16 @@ class _Harness:
 
     def close(self):
         try:
-            self.window.close()
-            self.engine.deleteLater()
+            # QML-окно и движок НЕ удаляем через deleteLater: в этом окружении
+            # их удаление даёт 0xC0000005 при выходе процесса (проверено).
+            # Держим их живыми до конца процесса, как qml_motion_shots.py;
+            # один общий harness ограничивает память одним окном.
+            self.window.setVisible(False)
             self.state.shutdown()
+            self.live.shutdown()
+            self.window.close()
+            _RETAINED_QML.append((self.engine, self.window))
+            type(self.state)._apply_startup_defaults = self._saved_apply
         finally:
             if self._old_lad is None:
                 os.environ.pop("LOCALAPPDATA", None)
@@ -210,13 +256,16 @@ class SliderInteractionCase(unittest.TestCase):
             from PySide6.QtGui import QGuiApplication  # noqa: F401
         except Exception as exc:  # noqa: BLE001
             raise unittest.SkipTest(f"нет PySide6: {exc}")
-        from PySide6.QtGui import QGuiApplication
-        cls.qapp = QGuiApplication.instance() or QGuiApplication([])
+        cls.qapp = _require_gui_app()
 
     def setUp(self):
-        self.h = _Harness()
-        self.addCleanup(self.h.close)
+        self.h = _shared_harness()
+        self.h.go("home")
+        self.h.wait(80)
         self.state = self.h.state
+        self.state.setIncomingVolume(100)
+        self.state.setVoiceVolume(100)
+        self.h.wait(20)
         sliders = self.h.sliders()
         self.assertTrue(sliders, "на Главной не найден AppSlider")
         # Обход дерева идёт стеком и потому в обратном порядке: выбираем
@@ -286,17 +335,14 @@ class SliderInteractionCase(unittest.TestCase):
         self.h.wait(20)
         self.h.press(self.area, 0.5)
         # уводим курсор далеко вправо за пределы слайдера, кнопка зажата
-        from PySide6.QtCore import QPoint
+        from PySide6.QtCore import QPoint, Qt
         from PySide6.QtTest import QTest
         far = self.h.point(self.area, 0.5) + QPoint(600, 0)
         QTest.mouseMove(self.h.window, far, 10)
         self.h.wait(20)
         self.assertEqual(self.state.incomingVolume, 150,
                          "при удержании за пределами значение не ограничилось максимумом")
-        QTest.mouseRelease(self.h.window, __import__("PySide6.QtCore",
-                                                     fromlist=["Qt"]).Qt.LeftButton,
-                           __import__("PySide6.QtCore",
-                                      fromlist=["Qt"]).Qt.NoModifier, far)
+        QTest.mouseRelease(self.h.window, Qt.LeftButton, Qt.NoModifier, far)
         self.h.wait(20)
         self.h.move(self.area, 0.2)
         self.assertEqual(self.state.incomingVolume, 150,
@@ -358,12 +404,12 @@ class NavigationInteractionCase(unittest.TestCase):
             from PySide6.QtGui import QGuiApplication  # noqa: F401
         except Exception as exc:  # noqa: BLE001
             raise unittest.SkipTest(f"нет PySide6: {exc}")
-        from PySide6.QtGui import QGuiApplication
-        cls.qapp = QGuiApplication.instance() or QGuiApplication([])
+        cls.qapp = _require_gui_app()
 
     def setUp(self):
-        self.h = _Harness()
-        self.addCleanup(self.h.close)
+        self.h = _shared_harness()
+        self.h.go("home")
+        self.h.wait(80)
         self.root = self.h.window.contentItem()
 
     def nav(self, key):
@@ -418,8 +464,7 @@ class ComboBindingCase(unittest.TestCase):
             from PySide6.QtGui import QGuiApplication  # noqa: F401
         except Exception as exc:  # noqa: BLE001
             raise unittest.SkipTest(f"нет PySide6: {exc}")
-        from PySide6.QtGui import QGuiApplication
-        cls.qapp = QGuiApplication.instance() or QGuiApplication([])
+        cls.qapp = _require_gui_app()
 
     def setUp(self):
         from PySide6.QtCore import QUrl
@@ -438,8 +483,12 @@ class ComboBindingCase(unittest.TestCase):
         self.assertIsNotNone(self.combo)
 
     def tearDown(self):
+        from PySide6.QtTest import QTest
+        self.window.setVisible(False)
         self.window.close()
+        self.window.deleteLater()
         self.engine.deleteLater()
+        QTest.qWait(30)
 
     def wait(self, ms=30):
         from PySide6.QtTest import QTest
@@ -510,12 +559,13 @@ class MotionCompositionCase(unittest.TestCase):
             from PySide6.QtGui import QGuiApplication  # noqa: F401
         except Exception as exc:  # noqa: BLE001
             raise unittest.SkipTest(f"нет PySide6: {exc}")
-        from PySide6.QtGui import QGuiApplication
-        cls.qapp = QGuiApplication.instance() or QGuiApplication([])
+        cls.qapp = _require_gui_app()
 
     def setUp(self):
-        self.h = _Harness()
-        self.addCleanup(self.h.close)
+        self.h = _shared_harness()
+        self.h.state.setMotionEnabled(True)
+        self.h.state.setMotionMode("full")
+        self.h.state.syncEngineState("STOPPED")
         self.h.go("home")
         self.h.wait(120)
         self.hero = next(it for it in _visual_all(
@@ -609,7 +659,10 @@ class ProfileStateCase(unittest.TestCase):
         import studio_paths as sp
         for name in ("Alpha", "Beta"):
             os.makedirs(sp.profile_dir(name), exist_ok=True)
+        saved = app_state.AppState._apply_startup_defaults
         app_state.AppState._apply_startup_defaults = lambda self: None
+        self.addCleanup(setattr, app_state.AppState,
+                        "_apply_startup_defaults", saved)
         self.state = app_state.AppState()
         self.addCleanup(self.state.shutdown)
 
@@ -646,16 +699,17 @@ class ModelManagerChecklistCase(unittest.TestCase):
             from PySide6.QtGui import QGuiApplication  # noqa: F401
         except Exception as exc:  # noqa: BLE001
             raise unittest.SkipTest(f"нет PySide6: {exc}")
-        from PySide6.QtGui import QGuiApplication
-        cls.qapp = QGuiApplication.instance() or QGuiApplication([])
+        cls.qapp = _require_gui_app()
 
     def setUp(self):
-        self.h = _Harness()
-        self.addCleanup(self.h.close)
+        self.h = _shared_harness()
         self.live = self.h.live
         self.sent = []
         # Никаких реальных процессов/загрузок из теста.
+        self._saved_send = self.live._send_cmd
         self.live._send_cmd = lambda payload: self.sent.append(dict(payload)) or True
+        self.addCleanup(self._cleanup_live)
+        self.live._downloads = {}
         self.live._catalog = [{
             "id": "check/installed-a", "type": "asr", "name": "Installed A",
             "installed": True, "state": "READY", "size_mb": 100.0,
@@ -680,6 +734,13 @@ class ModelManagerChecklistCase(unittest.TestCase):
         self.live.downloadsChanged.emit()
         self.h.go("models")
         self.h.wait(120)
+
+    def _cleanup_live(self):
+        self.live._send_cmd = self._saved_send
+        self.live._catalog = []
+        self.live._downloads = {}
+        self.live.catalogChanged.emit()
+        self.live.downloadsChanged.emit()
 
     def items(self, predicate):
         return _visual_all(self.h.window.contentItem(), predicate)
