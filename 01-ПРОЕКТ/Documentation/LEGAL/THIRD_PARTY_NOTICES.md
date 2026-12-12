@@ -192,8 +192,12 @@ the installer. VB-CABLE is not covered by the licence of this product.
 
 ## Icons, fonts, sounds
 
-- UI icons: SVG files in `app/qtapp/qml/icons/`, drawn for this project.
-- Application icon: `app/studio.ico`, created for this project.
+- UI icons: 30 SVG files in `app/qtapp/qml/icons/`, generated for this project
+  by `tools/gen_icons.py`.
+- Application icon: `app/studio.ico` / `app/studio.png`, created for this
+  project.
+- UI sounds: synthesised at run time by `app/qtapp/ui_sound.py`; no sound files
+  are distributed.
 - Voice prompt samples in `voices/prompts/`: pre-rendered speech used as
   pronunciation examples. Voice model: `es_MX-claude-high` from
   `rhasspy/piper-voices`. **Licence status: UNVERIFIED.** The voice's
@@ -217,7 +221,25 @@ the installer. VB-CABLE is not covered by the licence of this product.
   are removed/replaced.
 - The 132 MP3 phrases and the `tts_ref` reference are derivative voice
   recordings with the same `UNVERIFIED` rights status as the WAV prompts.
-- Fonts: system fonts only (Segoe UI); no font files are redistributed.
+- Fonts: system fonts only (Segoe UI; the UI may also request Segoe UI
+  Variable or Cascadia Mono when installed); no font files are redistributed.
+- Licence records for these assets: `Documentation/LEGAL/UI_ASSETS_LICENSES.md`.
+
+## Development tooling (not distributed)
+
+The following tools are used to develop and test Auraloom. They are **not**
+part of the product, the installer or the ONEDIR bundle, and they create no
+notice obligation for the distributed build. They are listed for completeness.
+
+- **Qt AI Skills** (`TheQtCompanyRnD/agent-skills`, commit
+  `6b14b705c2cda548cf7d40d0473320ffea5bb642`, plugin 1.9.0) - Copyright (c)
+  2026 The Qt Company Ltd. Offered under `LicenseRef-Qt-Commercial OR
+  BSD-3-Clause`; Auraloom uses the BSD-3-Clause option. Use of the skills is
+  subject to the Qt AI Services Terms & Conditions
+  (<https://www.qt.io/terms-conditions/ai-services-2025-06>).
+- **auraloom-liquid-glass** - project-owned UI skill (own content), covered by
+  the Auraloom code licence decision, which is still pending.
+- Details and transitive dependencies: `Documentation/LEGAL/UI_SKILLS_LICENSES.md`.
 
 ## Development tooling (not part of the product)
 
