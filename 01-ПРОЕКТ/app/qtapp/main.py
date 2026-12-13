@@ -61,6 +61,15 @@ if _FORCE_SOURCE_QML:
 _NO_STARTUP_VEIL = os.environ.get(
     "AURALOOM_DEBUG_NO_STARTUP_VEIL", "").strip().lower() in (
         "1", "true", "yes", "on")
+# D3D11: выделенный vblank-поток swapchain не сигналит на этой машине
+# (Windows 11, RTX 5080, Qt 6.12) - окно не получает ни одного кадра:
+# frameSwapped=0 за 10+ с, при этом PrintWindow отрисовывает содержимое,
+# а QML-анимации не продвигаются. Без vblank-потока D3D11 представляет
+# кадры непрерывно (замерено ~90 fps), OpenGL здесь даёт белое окно,
+# Vulkan и software работают. Только значение по умолчанию: явная
+# настройка окружения имеет приоритет.
+if os.name == "nt":
+    os.environ.setdefault("QT_D3D_NO_VBLANK_THREAD", "1")
 
 def _qml_import_paths() -> list[str]:
     """Каталог с модулем Auraloom (qmldir + компоненты)."""
