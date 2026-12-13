@@ -75,14 +75,23 @@ vec2 sdfNormal(vec2 p, vec2 b, float r) {
     return normalize(sign(p) * g);
 }
 
-vec3 sampleScene(vec2 px) {
+// ShaderEffectSource textures arrive vertically mirrored relative to the
+// item coordinate system (item Y grows down, texture V grows up). Without
+// this flip the glass shows the scene upside down: measured with a unique
+// coordinate-tile palette - the probe at y=762 sampled scene row 0 (y~138)
+// while X mapped correctly.
+vec2 backdropUV(vec2 px) {
     vec2 uv = (ubuf.backdropOrigin + px) / max(ubuf.backdropSize, vec2(1.0));
-    return texture(backdrop, clamp(uv, vec2(0.002), vec2(0.998))).rgb;
+    uv.y = 1.0 - uv.y;
+    return clamp(uv, vec2(0.002), vec2(0.998));
+}
+
+vec3 sampleScene(vec2 px) {
+    return texture(backdrop, backdropUV(px)).rgb;
 }
 
 vec3 sampleFrost(vec2 px) {
-    vec2 uv = (ubuf.backdropOrigin + px) / max(ubuf.backdropSize, vec2(1.0));
-    return texture(frostBackdrop, clamp(uv, vec2(0.002), vec2(0.998))).rgb;
+    return texture(frostBackdrop, backdropUV(px)).rgb;
 }
 
 void main() {
