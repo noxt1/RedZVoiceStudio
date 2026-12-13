@@ -192,3 +192,36 @@ journal starts with the 2026-12-12 publication cycle; it does not rewrite histor
 - **Decisions added:** AD-20.
 - **Next actions:** owner visual acceptance; only then consider spreading the
   material to the real screens.
+
+## WL-2026-12-13-03 - P0: frozen EXE startup (the veil never left the screen)
+
+- **Date:** 2026-12-13
+- **Goal:** find the concrete reason the same project shows the full UI from
+  source but the frozen ONEDIR never showed the main interface, prove the init
+  chain in the real frozen runtime and fix it in canonical code.
+- **Root cause (measured):** the Qt Quick render loop produces no autonomous
+  frames in this runtime (`frameSwapped` = 0; reproduced with a minimal QtQuick
+  window). QML animations never advance, so the StartupVeil intro never
+  finishes; the Python watchdog did run and set `done=true`/`visible=false`
+  (proved in `startup.log`), but no frame was rendered after that, so the last
+  presented frame - the veil - stayed on screen. `d2831a2` changed only the
+  scene graph.
+- **Changes:** `startup_trace.py` (dedicated `startup.log`); `main.py` (startup
+  events, frame counter, watchdog tick, explicit repaint after hiding,
+  gated `FIRST_INTERACTIVE_STATE`, diagnostic flags); `StartupVeil.qml` /
+  `main.qml` (trace hooks, `AURALOOM_DEBUG_NO_STARTUP_VEIL`).
+- **Files:** `app/qtapp/{main.py,startup_trace.py}`, `app/qtapp/qml/main.qml`,
+  `app/qtapp/qml/Auraloom/StartupVeil.qml`, docs.
+- **Verified:** source run and rebuilt ONEDIR EXE both reach
+  `FIRST_MAIN_CONTENT_FRAME frames=1` and `FIRST_INTERACTIVE_STATE`;
+  PrintWindow screenshot of the EXE shows the full UI; mouse navigation changed
+  all 7 sections; keyboard Tab/Down/Enter switches the section; the no-veil
+  diagnostic run reaches the same events; `qmllint` exit 0; `test_launch.py`
+  exit 0; `compileall` exit 0.
+- **Not verified:** why the D3D11 swapchain stops presenting in this desktop
+  session (environment); the owner's interactive desktop; animations in the
+  stalled environment stay static.
+- **Commit SHA:** this commit.
+- **Published to GitHub:** no (task forbids push).
+- **Decisions added:** AD-21.
+- **Next actions:** owner retest of the new LivePreview ONEDIR.

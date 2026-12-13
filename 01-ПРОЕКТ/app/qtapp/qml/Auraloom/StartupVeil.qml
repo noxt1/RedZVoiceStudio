@@ -24,7 +24,25 @@ Item {
     /// анимационный драйвер QML не продвигается, она висит навсегда.
     property bool forceFinish: false
     property string failureReason: ""
-    onForceFinishChanged: if (root.forceFinish) root.finishNow("forceFinish")
+    onForceFinishChanged: {
+        _trace("STARTUP_VEIL_FORCE_FINISH_SIGNAL", "forceFinish=" + root.forceFinish)
+        if (root.forceFinish) root.finishNow("forceFinish")
+    }
+    onDoneChanged: _trace("STARTUP_VEIL_DONE_CHANGED", "done=" + root.done)
+    Component.onCompleted: _trace("STARTUP_VEIL_CREATED", _describe())
+
+    // Диагностика в startup.log; молчит в тестовых QML-харнесах без моста.
+    function _describe() {
+        return String(root) + " objectName=" + root.objectName
+               + " visible=" + root.visible + " opacity=" + root.opacity
+               + " z=" + root.z + " done=" + root.done
+               + " parent=" + String(root.parent)
+    }
+
+    function _trace(name, detail) {
+        if (typeof startupTrace === "undefined" || !startupTrace) return
+        startupTrace.event_detail(name, String(detail || ""))
+    }
 
     // ----- реальные статусы: ничего заранее не считается готовым -----
     readonly property var rows: [
@@ -91,6 +109,7 @@ Item {
     function finishNow(reason) {
         if (root.done)
             return
+        _trace("STARTUP_VEIL_FINISH_NOW_ENTERED", "reason=" + reason + " " + _describe())
         root.failureReason = String(reason || "")
         intro.stop()
         outro.stop()
@@ -98,6 +117,11 @@ Item {
         veil.opacity = 0
         root.done = true
         root.visible = false
+        _trace("STARTUP_VEIL_FINISH_NOW_DONE",
+               "done=" + root.done + " visible=" + root.visible
+               + " veilOpacity=" + veil.opacity
+               + " centerOpacity=" + center.opacity
+               + " z=" + root.z + " " + _describe())
         root.finished()
     }
 

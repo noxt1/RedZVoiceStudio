@@ -41,8 +41,26 @@ from models import (PromptModel, TakeModel, SampleModel, HistoryModel)
 from ui_sound import UiSound
 from system_stats import SystemStats
 import branding
+import startup_trace as startup
 
 QML_DIR = os.path.join(_HERE, "qml")
+
+# Диагностика: загрузить QML из исходного дерева, а не из упакованного
+# ресурса. Никогда не включается по умолчанию; путь задаётся
+# AURALOOM_QML_DIR. Нужно, чтобы отличить «файл не тот» от «файл не
+# загрузился/не отрисовался».
+_FORCE_SOURCE_QML = os.environ.get(
+    "AURALOOM_DEBUG_FORCE_SOURCE_QML", "").strip().lower() in (
+        "1", "true", "yes", "on")
+if _FORCE_SOURCE_QML:
+    _qml_override = os.environ.get("AURALOOM_QML_DIR", "").strip()
+    if _qml_override:
+        QML_DIR = os.path.abspath(_qml_override)
+
+# Диагностика: полностью исключить заставку из старта.
+_NO_STARTUP_VEIL = os.environ.get(
+    "AURALOOM_DEBUG_NO_STARTUP_VEIL", "").strip().lower() in (
+        "1", "true", "yes", "on")
 
 def _qml_import_paths() -> list[str]:
     """Каталог с модулем Auraloom (qmldir + компоненты)."""
@@ -124,6 +142,17 @@ def _veil_details(veil: QObject) -> str:
     return "; ".join(parts) or "анимационных объектов нет"
 
 
+def _startup_veil_timeout_ms() -> int:
+    """Таймаут сторожа; AURALOOM_STARTUP_VEIL_TIMEOUT_MS - только диагностика."""
+    raw = os.environ.get("AURALOOM_STARTUP_VEIL_TIMEOUT_MS", "").strip()
+    if not raw:
+        return STARTUP_VEIL_TIMEOUT_MS
+    try:
+        return max(0, int(raw))
+    except ValueError:
+        return STARTUP_VEIL_TIMEOUT_MS
+
+
 def _watch_startup(win, log_path: str | None) -> None:
     """Страховка: скрыть заставку, если её QML-анимации не продвигаются.
 
@@ -132,37 +161,178 @@ def _watch_startup(win, log_path: str | None) -> None:
     окно не выдаёт ни одного кадра, QML Timer тоже молчит), заставка
     остаётся навсегда и закрывает интерфейс. Python QTimer работает
     независимо от анимаций.
+
+    Каждый шаг пишется в startup.log: событие, время, PID, поток,
+    состояние объекта заставки и окна, результат и исключение.
     """
+    if _NO_STARTUP_VEIL:
+        startup.trace("STARTUP_VEIL_EXCLUDED_BY_FLAG",
+                      window=startup.describe_window(win))
+        no_veil_frames = {"n": 0}
+
+        def _no_veil_frame() -> None:
+            no_veil_frames["n"] += 1
+            if no_veil_frames["n"] > 1:
+                return
+            startup.trace(
+                "FIRST_MAIN_CONTENT_FRAME", frames=1, mode="no_veil",
+                page=startup.describe_qobject(win.property("currentPage")),
+                window=startup.describe_window(win))
+            startup.trace(
+                "FIRST_INTERACTIVE_STATE", frames=1, mode="no_veil",
+                page=startup.describe_qobject(win.property("currentPage")),
+                window=startup.describe_window(win))
+
+        win.frameSwapped.connect(_no_veil_frame,
+                                 Qt.ConnectionType.QueuedConnection)
+        return
     veil = win.findChild(QObject, "startupVeil")
     if veil is None:
         _append_log(log_path, "старт: StartupVeil не найден в QML-дереве")
+        startup.trace("STARTUP_VEIL_MISSING",
+                      window=startup.describe_window(win))
         return
     started = time.monotonic()
+    timeout_ms = _startup_veil_timeout_ms()
+    frames = {"count": 0, "first_content": False, "interactive": False,
+              "at_hide": None, "repaints": 0}
+
+    def _elapsed_ms() -> int:
+        return int((time.monotonic() - started) * 1000)
+
+    def _request_repaint(reason: str) -> None:
+        """Явно попросить кадр: в этой среде render loop не тикает сам.
+
+        Замерено минимальным QtQuick-окном: без update() кадры не
+        производятся вовсе, update() даёт ровно один отрисованный кадр.
+        Смена свойств QML (visible=false) сама по себе кадр не гарантирует,
+        поэтому после скрытия заставки кадр запрашивается явно.
+        """
+        try:
+            frames["repaints"] += 1
+            win.update()
+            startup.trace("STARTUP_REPAINT_REQUESTED", reason=reason,
+                          request_no=frames["repaints"],
+                          frames=frames["count"],
+                          window=startup.describe_window(win))
+        except Exception as exc:  # noqa: BLE001
+            startup.trace("STARTUP_REPAINT_ERROR", error=repr(exc))
+
+    def _check_interactive(source: str) -> None:
+        try:
+            if frames["interactive"]:
+                return
+            page = win.property("currentPage")
+            if page is None or not bool(veil.property("done")):
+                return
+            if not frames["first_content"]:
+                # Кадр с уже скрытой заставкой ещё не отрисован: логическое
+                # visible=false не значит, что пользователь видит интерфейс.
+                return
+            if not win.isExposed():
+                return
+            frames["interactive"] = True
+            startup.trace(
+                "FIRST_INTERACTIVE_STATE", source=source,
+                frames=frames["count"],
+                page=startup.describe_qobject(page),
+                veil=startup.describe_qobject(veil),
+                window=startup.describe_window(win))
+        except Exception as exc:  # noqa: BLE001
+            startup.trace("INTERACTIVE_CHECK_ERROR", error=repr(exc))
+
+    def on_frame() -> None:
+        frames["count"] += 1
+        try:
+            if frames["count"] == 1:
+                startup.trace("FIRST_FRAME_SWAPPED",
+                              window=startup.describe_window(win))
+            if not frames["first_content"] and bool(veil.property("done")):
+                frames["first_content"] = True
+                startup.trace(
+                    "FIRST_MAIN_CONTENT_FRAME", frames=frames["count"],
+                    veil=startup.describe_qobject(veil),
+                    window=startup.describe_window(win))
+            _check_interactive("frame")
+        except Exception as exc:  # noqa: BLE001
+            startup.trace("FRAME_CALLBACK_ERROR", error=repr(exc))
+
+    # frameSwapped приходит из render-потока: queued connection доставляет
+    # его в GUI-поток, где безопасно читать свойства QML.
+    win.frameSwapped.connect(on_frame, Qt.ConnectionType.QueuedConnection)
+
+    startup.trace("PYTHON_WATCHDOG_STARTED", timeout_ms=timeout_ms,
+                  veil=startup.describe_qobject(veil),
+                  window=startup.describe_window(win))
+
+    ticks = {"n": 0}
+    tick_timer = QTimer(win)
+    tick_timer.setInterval(1000)
+
+    def tick() -> None:
+        ticks["n"] += 1
+        try:
+            if ticks["n"] <= 10 or startup.debug_enabled():
+                startup.trace(
+                    "PYTHON_WATCHDOG_TICK", tick=ticks["n"],
+                    elapsed_ms=_elapsed_ms(), frames=frames["count"],
+                    veil=startup.describe_qobject(veil),
+                    window=startup.describe_window(win))
+            if (frames["at_hide"] is not None
+                    and frames["count"] <= frames["at_hide"]
+                    and frames["repaints"] < 10):
+                _request_repaint("watchdog_tick")
+            _check_interactive("tick")
+        except Exception as exc:  # noqa: BLE001
+            startup.trace("WATCHDOG_TICK_ERROR", error=repr(exc))
+        if ticks["n"] >= 10 and not startup.debug_enabled():
+            tick_timer.stop()
+
+    tick_timer.timeout.connect(tick)
+    tick_timer.start()
 
     def check() -> None:
         try:
+            elapsed = _elapsed_ms()
             if bool(veil.property("done")):
-                elapsed = int((time.monotonic() - started) * 1000)
                 _append_log(log_path,
-                            f"старт: заставка завершилась штатно за {elapsed} мс")
+                            f"старт: заставка завершилась штатно за "
+                            f"{elapsed} мс")
+                startup.trace("STARTUP_VEIL_ALREADY_DONE",
+                              elapsed_ms=elapsed,
+                              veil=startup.describe_qobject(veil))
                 return
             details = _veil_details(veil)
             _append_log(log_path,
                         "старт: заставка НЕ завершилась - QML-анимации не "
                         "продвигаются; принудительное скрытие. " + details)
+            startup.trace(
+                "STARTUP_VEIL_FORCE_FINISH_ENTERED", elapsed_ms=elapsed,
+                frames=frames["count"], animations=details,
+                veil=startup.describe_qobject(veil),
+                window=startup.describe_window(win))
             veil.setProperty("failureReason", "animation driver stalled")
-            veil.setProperty("forceFinish", True)
-            if not bool(veil.property("done")):
+            set_ok = veil.setProperty("forceFinish", True)
+            done = bool(veil.property("done"))
+            if not done:
                 veil.setProperty("visible", False)
             win.setProperty(
                 "startupWarning",
                 "Стартовая заставка не завершилась (QML-анимации не "
                 "выполняются). Интерфейс открыт принудительно; подробности "
                 "в logs/qt_messages.log.")
+            startup.trace(
+                "STARTUP_VEIL_HIDDEN", force_finish_set=set_ok, done=done,
+                after=startup.describe_qobject(veil),
+                window=startup.describe_window(win))
+            frames["at_hide"] = frames["count"]
+            _request_repaint("veil_hidden")
         except Exception as exc:  # noqa: BLE001
             _append_log(log_path, f"старт: ошибка сторожевого таймера: {exc!r}")
+            startup.trace("STARTUP_VEIL_FORCE_FINISH_ERROR",
+                          error=repr(exc))
 
-    QTimer.singleShot(STARTUP_VEIL_TIMEOUT_MS, check)
+    QTimer.singleShot(timeout_ms, check)
 
 
 def _fatal_dialog(text: str, log_path: str | None) -> None:
@@ -182,6 +352,7 @@ def _fatal_dialog(text: str, log_path: str | None) -> None:
 
 
 def main() -> int:
+    startup.trace("PYTHON_ENTRYPOINT_STARTED", **startup.runtime_info())
     log_path = _install_message_handler()
     # Один кэш моделей на всю установку: GUI, движок и загрузчик должны
     # видеть один и тот же каталог (см. tools/model_paths.py).
@@ -213,6 +384,17 @@ def main() -> int:
     app.setApplicationName(branding.BRAND_NAME)
     app.setOrganizationName(branding.ORG_NAME)
     app.setApplicationDisplayName(branding.BRAND_NAME)
+    startup.trace(
+        "APPLICATION_CREATED", app=startup.describe_qobject(app),
+        argv=sys.argv)
+    startup.trace(
+        "QT_RUNTIME_INITIALIZED",
+        platform=app.platformName(),
+        library_paths=app.libraryPaths(),
+        application_dir=app.applicationDirPath(),
+        application_file=app.applicationFilePath(),
+        pyside6=startup.runtime_info().get("pyside6"),
+        qt=startup.runtime_info().get("qt"))
 
     # иконка окна
     ico = os.path.join(_APP_DIR, "studio.ico")
@@ -220,6 +402,10 @@ def main() -> int:
         app.setWindowIcon(QIcon(ico))
 
     engine = QQmlApplicationEngine()
+    startup.trace("QML_ENGINE_CREATED", engine=hex(id(engine)))
+    startup_bridge = startup.make_qml_bridge()
+    if startup_bridge is not None:
+        engine.rootContext().setContextProperty("startupTrace", startup_bridge)
 
     # --- контроллеры (один на приложение) ---
     state = AppState()
@@ -272,6 +458,8 @@ def main() -> int:
     ctx.setContextProperty("takeModel", take_model)
     ctx.setContextProperty("sampleModel", sample_model)
     ctx.setContextProperty("historyModel", history_model)
+    # Диагностический флаг: заставка исключается из старта целиком.
+    ctx.setContextProperty("startupVeilDisabled", _NO_STARTUP_VEIL)
 
     # стартовые данные
     state.refreshDevices()
@@ -282,7 +470,16 @@ def main() -> int:
         QTimer.singleShot(1500, state.startEngine)
 
     engine.addImportPath(os.path.join(QML_DIR))
-    engine.load(QUrl.fromLocalFile(os.path.join(QML_DIR, "main.qml")))
+    startup.trace("QML_IMPORT_PATHS_SET",
+                  paths=engine.importPathList(),
+                  qml_dir=QML_DIR,
+                  force_source_qml=_FORCE_SOURCE_QML,
+                  no_startup_veil=_NO_STARTUP_VEIL)
+    root_url = QUrl.fromLocalFile(os.path.join(QML_DIR, "main.qml"))
+    startup.trace("ROOT_QML_LOAD_STARTED", url=root_url.toString())
+    engine.load(root_url)
+    startup.trace("ROOT_QML_LOAD_FINISHED", url=root_url.toString(),
+                  root_objects=len(engine.rootObjects()))
 
     if not engine.rootObjects():
         _append_log(log_path, "старт: QML main.qml не загрузился")
@@ -293,8 +490,12 @@ def main() -> int:
     # окно — maximize (QML уже задаёт размер)
     for obj in engine.rootObjects():
         if isinstance(obj, QQuickWindow):
+            startup.trace("MAIN_WINDOW_CREATED",
+                          window=startup.describe_window(obj))
             obj.show()
             obj.requestActivate()
+            startup.trace("MAIN_WINDOW_SHOWN",
+                          window=startup.describe_window(obj))
             _watch_startup(obj, log_path)
             break
 

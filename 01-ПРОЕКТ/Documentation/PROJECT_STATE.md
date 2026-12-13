@@ -20,6 +20,7 @@
 | Live audio route | **NOT ACCEPTED** - real hardware end-to-end not accepted by the owner |
 | T7 (Zonos human listening) | **UNVERIFIED** |
 | Model Manager | functionality exists; 2026-12-12 checklist + QML tests delivered (store/revision shown, action bindings fixed); owner check **PENDING** |
+| Startup / frozen EXE | P0 fixed 2026-12-13: the watchdog hides the startup veil and explicitly requests a repaint; the startup chain is written to `workspace/logs/startup.log`. Verified on a real ONEDIR EXE (mouse + keyboard navigation); animations stay static in a desktop session where Qt produces no frames. **Owner retest pending.** |
 
 ## Tests (evidence, 2026-12-12)
 

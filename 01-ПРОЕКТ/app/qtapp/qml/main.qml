@@ -430,6 +430,11 @@ Window {
 
         onSourceChanged: window.enterPage()
         Component.onCompleted: window.enterPage()
+        onItemChanged: {
+            if (typeof startupTrace !== "undefined" && startupTrace)
+                startupTrace.event_detail("MAIN_CONTENT_INITIALIZED",
+                    "section=" + window.section + " item=" + String(item))
+        }
 
         transform: Translate { id: pageShift; x: 0 }
     }
@@ -530,15 +535,17 @@ Window {
     }
 
     // Стартовая заставка: только показ, без ожидания моделей.
+    // AURALOOM_DEBUG_NO_STARTUP_VEIL=1 (диагностика) исключает её.
     StartupVeil {
         id: startupVeil
         objectName: "startupVeil"
         z: 150
+        visible: !startupVeilDisabled
         onFinished: visible = false
     }
 
     Keys.onPressed: (event) => {
-        if (!startupVeil.done)
+        if (!startupVeilDisabled && !startupVeil.done)
             startupVeil.skip()
     }
 
@@ -588,5 +595,15 @@ Window {
         appState.backgroundEffects
     ]
     onMotionInputsChanged: Motion.apply(appState)
-    Component.onCompleted: Motion.apply(appState)
+    Component.onCompleted: {
+        Motion.apply(appState)
+        if (typeof startupTrace !== "undefined" && startupTrace)
+            startupTrace.event_detail("MAIN_WINDOW_QML_COMPLETED",
+                "section=" + window.section + " window=" + String(window)
+                + " visible=" + window.visible + " size=" + window.width + "x" + window.height)
+    }
+    onStartupWarningChanged: {
+        if (typeof startupTrace !== "undefined" && startupTrace)
+            startupTrace.event_detail("STARTUP_WARNING_SET", window.startupWarning)
+    }
 }
