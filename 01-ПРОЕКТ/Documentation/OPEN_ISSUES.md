@@ -25,7 +25,7 @@
 | I7 | Research HF central blobs (VD-03) | CLOSED (kept) | audit said unreferenced; chain-resolving check found real references - deleting would break research models. Kept. |
 | I8 | `speechbrain` ECAPA snapshot is not a transformers layout | CLOSED (by design) | `hyperparams.yaml` + `.ckpt` weights; policy check accepts weights for non-transformers layouts |
 | I9 | `dropbox-dash/faster-whisper` mirror revision shares the Whisper payload | CLOSED | removed as unused metadata-only mirror; the active ASR model was re-downloaded and verified afterwards |
-| I10 | Qt Quick render loop in this desktop session produces no autonomous frames (D3D11): QML animations do not advance | **MITIGATED IN CODE** / environment `UNVERIFIED` | `startup.log` 2026-12-13: `frameSwapped` = 0 for Auraloom and for a minimal QtQuick window; software backend 186 frames/3 s. Auraloom now force-finishes the veil and requests a repaint explicitly; the owner's interactive desktop is not checked from the agent session |
+| I10 | Qt Quick render loop in this desktop session produces no autonomous frames (D3D11): QML animations do not advance | **FIXED IN CODE** `6f51139` / OWNER VERIFICATION PENDING | `startup.log` 2026-12-13: `frameSwapped` = 0 for Auraloom and for a minimal QtQuick window; software backend 186 frames/3 s. Auraloom now force-finishes the veil and requests a repaint explicitly; the owner's interactive desktop is not checked from the agent session; 2026-12-13 (session 1, frozen EXE): D3D11/D3D12 0 frames, OpenGL white window, Vulkan/software OK, `QT_D3D_NO_VBLANK_THREAD=1` gives continuous D3D11 frames and the screen matches the window; r4 `CB0243EE...` presents the UI (frames 167..1239) |
 
 ## UI P2 backlog - independent QML review 2026-12-12
 

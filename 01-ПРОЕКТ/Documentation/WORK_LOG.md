@@ -225,3 +225,16 @@ journal starts with the 2026-12-12 publication cycle; it does not rewrite histor
 - **Published to GitHub:** no (task forbids push).
 - **Decisions added:** AD-21.
 - **Next actions:** owner retest of the new LivePreview ONEDIR.
+
+## WL-2026-12-13-02 - P0 startup: the owner's r3 retest still showed the veil
+
+- **Date:** 2026-12-13
+- **Goal:** explain why the owner still saw the dark-blue startup veil on r3 and fix the actual cause.
+- **Changes:** `app/qtapp/main.py`: on Windows `QT_D3D_NO_VBLANK_THREAD=1` via `setdefault` (`6f51139`); new r4 ONEDIR `B:\Auraloom-LivePreview-2026-12-13-r4`.
+- **Files:** `01-ПРОЕКТ/app/qtapp/main.py`, Documentation, evidence `B:\Auraloom-R3-Proof-2026-12-13`, r4 build.
+- **Verified:** in the owner's session 1 on the real frozen EXE: r3 got 0 frames for 12+ s while the Python timer ticked; `PrintWindow` content differed from the screen (19.0) and the screen switched to the main UI only after the forced frame; backend matrix D3D11/D3D12 0, OpenGL white, Vulkan/software OK; `QT_D3D_NO_VBLANK_THREAD=1` -> continuous frames, screen-vs-window diff 1.05; r4 EXE `CB0243EE...` -> frames 167..1239, veil done, marker `Auraloom R4 | 6f51139 | PID 26752`.
+- **Not verified:** other GPUs/drivers; subjective animation smoothness; owner acceptance.
+- **Commit SHA:** `6f51139` (docs commit follows).
+- **Published to GitHub:** no.
+- **Decisions added:** AD-22.
+- **Next actions:** owner retest of r4.
