@@ -37,6 +37,22 @@ Window {
     property real tintBoost: 1.0
     property real refractionScale: 1.0
     property real blurScale: 1.0
+    // Пресеты оптики: независимые frost / tint / преломление / дисперсия.
+    property string materialPreset: "regular"   // clear | regular | frosted
+    property bool diagnosticScene: false
+    property bool refractionEnabled: true
+
+    readonly property var presetValues: ({
+        clear:   { frost: 0.03, tint: 0.05, refract: 1.05, dispersion: 0.18 },
+        regular: { frost: 0.14, tint: 0.10, refract: 1.00, dispersion: 0.28 },
+        frosted: { frost: 0.32, tint: 0.14, refract: 0.95, dispersion: 0.22 }
+    })
+    readonly property var preset: presetValues[materialPreset] || presetValues.regular
+    readonly property real glassTint: preset.tint * tintBoost
+    readonly property real glassFrost: preset.frost
+    readonly property real glassRefraction: refractionEnabled
+                                            ? preset.refract * refractionScale : 0.0
+    readonly property real glassDispersion: preset.dispersion
 
     readonly property bool effectsOn: motionMode !== "off"
     readonly property bool contentAnimating: effectsOn && !freezeBackdrop
@@ -643,10 +659,18 @@ Window {
             font.family: Theme.fontFamilyMono
             font.pixelSize: 9
         }
+
+        // ---- диагностический фон: линии, сетка, полосы, текст, волна ----
+        DiagnosticBackdrop {
+            objectName: "labDiagnosticBackdrop"
+            anchors.fill: parent
+            visible: lab.diagnosticScene
+            z: 5
+        }
     }
 
     // ==================================================================
-    // Общий захват сцены для всех стеклянных поверхностей
+    // Общий захват сцены для всех стеклянных поверхностей (sharp + frost).
     // ==================================================================
     GlassBackdropSource {
         id: backdrop
@@ -655,9 +679,11 @@ Window {
         contentAnimating: lab.contentAnimating
     }
 
-    // Отдельный маленький захват для popover: как только новый видимый
-    // ShaderEffect начинает читать общую текстуру, Qt перестаёт обновлять
-    // её для всех (воспроизведено). Захват ограничен площадью popover.
+    // Маленький захват только для popover: как только второй видимый
+    // ShaderEffect начинает читать общую текстуру, Qt перестаёт обновлять её
+    // для остальных (воспроизведено в этой сессии: nav diff ~0 при открытом
+    // popover). Захват ограничен площадью popover, а не экраном, и делит ту
+    // же frost-ветку. Это не «полный захват на панель».
     GlassBackdropSource {
         id: popoverBackdrop
         objectName: "labPopoverBackdrop"
@@ -679,7 +705,10 @@ Window {
         material: "nav"
         radius: 22
         backdropSource: backdrop
-        tintStrength: 0.36 * lab.tintBoost
+        tintOpacity: lab.glassTint
+        frostAmount: lab.glassFrost
+        refractStrength: lab.glassRefraction
+        dispersion: lab.glassDispersion
         blurScale: lab.blurScale
         width: 216
         height: 430
@@ -700,7 +729,10 @@ Window {
             radius: 12
             material: "control"
             backdropSource: backdrop
-            tintStrength: 0.34 * lab.tintBoost
+            tintOpacity: Math.min(0.4, lab.glassTint * 1.1)
+            frostAmount: Math.min(0.4, lab.glassFrost * 1.1)
+            refractStrength: lab.glassRefraction
+            dispersion: lab.glassDispersion
             blurScale: lab.blurScale
             edgeLight: 0.8
             Behavior on y {
@@ -822,7 +854,10 @@ Window {
         material: "control"
         radius: 14
         backdropSource: backdrop
-        tintStrength: 0.30 * lab.tintBoost
+        tintOpacity: lab.glassTint
+        frostAmount: lab.glassFrost
+        refractStrength: lab.glassRefraction
+        dispersion: lab.glassDispersion
         blurScale: lab.blurScale
         x: 100
         anchors.bottom: parent.bottom
@@ -850,7 +885,10 @@ Window {
         material: "panel"
         radius: 18
         backdropSource: backdrop
-        tintStrength: 0.33 * lab.tintBoost
+        tintOpacity: lab.glassTint
+        frostAmount: lab.glassFrost
+        refractStrength: lab.glassRefraction
+        dispersion: lab.glassDispersion
         blurScale: lab.blurScale
         x: 272
         y: 20
@@ -928,7 +966,10 @@ Window {
                 radius: 11
                 material: "control"
                 backdropSource: backdrop
-                tintStrength: 0.34 * lab.tintBoost
+                tintOpacity: lab.glassTint
+                frostAmount: lab.glassFrost
+                refractStrength: lab.glassRefraction
+                dispersion: lab.glassDispersion
                 blurScale: lab.blurScale
                 interactive: true
                 onClicked: lab.popoverOpen = !lab.popoverOpen
@@ -954,12 +995,15 @@ Window {
         material: "popover"
         radius: 20
         backdropSource: popoverBackdrop
-        tintStrength: 0.46 * lab.tintBoost
+        tintOpacity: Math.min(0.4, lab.glassTint * 1.2)
+        frostAmount: Math.min(0.4, lab.glassFrost * 1.2)
+        refractStrength: lab.glassRefraction
+        dispersion: lab.glassDispersion
         blurScale: lab.blurScale
         x: 610
         y: 88
         width: 342
-        height: 386
+        height: 470
         transformOrigin: Item.Top
         visible: opacity > 0.01
         opacity: lab.popoverOpen ? 1 : 0
@@ -1015,11 +1059,58 @@ Window {
             }
             AppSlider {
                 width: parent.width
-                label: "Размытие"
+                label: "Размытие frost-ветки"
                 from: 0
                 to: 100
-                value: (lab.blurScale - 0.4) * 100
-                onMoved: (v) => lab.blurScale = 0.4 + v / 100
+                value: lab.blurScale * 100
+                onMoved: (v) => lab.blurScale = v / 100
+            }
+
+            Row {
+                width: parent.width
+                spacing: 6
+                Repeater {
+                    model: [
+                        { key: "clear", label: "Clear" },
+                        { key: "regular", label: "Regular" },
+                        { key: "frosted", label: "Frosted" }
+                    ]
+                    delegate: Rectangle {
+                        objectName: "labPreset_" + modelData.key
+                        width: (parent.width - 12) / 3
+                        height: 28
+                        radius: 8
+                        color: lab.materialPreset === modelData.key
+                               ? Theme.accent : Qt.rgba(1, 1, 1, 0.06)
+                        border.width: 1
+                        border.color: lab.materialPreset === modelData.key
+                                      ? Theme.accentBright : Theme.border
+                        Text {
+                            anchors.centerIn: parent
+                            text: modelData.label
+                            color: lab.materialPreset === modelData.key
+                                   ? Theme.textOnAccent : Theme.textSecondary
+                            font.family: Theme.fontFamilyText
+                            font.pixelSize: 11
+                        }
+                        TapHandler { onTapped: lab.materialPreset = modelData.key }
+                    }
+                }
+            }
+
+            Row {
+                width: parent.width
+                spacing: 8
+                AppSwitch {
+                    checked: lab.diagnosticScene
+                    label: "Диагностика"
+                    onToggled: (on) => lab.diagnosticScene = on
+                }
+                AppSwitch {
+                    checked: lab.refractionEnabled
+                    label: "Преломление"
+                    onToggled: (on) => lab.refractionEnabled = on
+                }
             }
 
             AppSwitch {
@@ -1041,7 +1132,10 @@ Window {
                     radius: 11
                     material: "control"
                     backdropSource: backdrop
-                    tintStrength: 0.36 * lab.tintBoost
+                    tintOpacity: lab.glassTint
+                    frostAmount: lab.glassFrost
+                    refractStrength: lab.glassRefraction
+                    dispersion: lab.glassDispersion
                     blurScale: lab.blurScale
                     interactive: true
                     onClicked: lab.sceneVariant = (lab.sceneVariant + 1) % lab.scenes.length
@@ -1062,7 +1156,10 @@ Window {
                     radius: 11
                     material: "control"
                     backdropSource: backdrop
-                    tintStrength: 0.36 * lab.tintBoost
+                    tintOpacity: lab.glassTint
+                    frostAmount: lab.glassFrost
+                    refractStrength: lab.glassRefraction
+                    dispersion: lab.glassDispersion
                     blurScale: lab.blurScale
                     interactive: true
                     onClicked: {

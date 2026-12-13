@@ -163,3 +163,32 @@ journal starts with the 2026-12-12 publication cycle; it does not rewrite histor
 - **Decisions added:** AD-19.
 - **Next actions:** owner visual acceptance of the material; if accepted,
   decide whether to replace the Card/Panel glass on the real screens.
+
+---
+
+## WL-2026-12-13-02 - Liquid Glass optical refinement (sharp/frost split)
+
+- **Date:** 2026-12-13
+- **Goal:** raise transparency and optical expressiveness of the accepted
+  material direction without losing its matte volume, light edges and shadows;
+  adopt V2's separation of the sharp backdrop from the frosting source.
+- **Changes:** one shared sharp capture (1.0) + shared frost branch from the
+  same capture (MultiEffect, 0.5); new two-sampler shader with Snell bevel,
+  dispersion and matte mix before the preserved tint/sheen/edge/rim/shadow
+  composition; independent parameters; Clear/Regular/Frosted presets;
+  diagnostic backdrop and refraction A/B; `backdropOrigin` 28 px bug fixed.
+- **Files:** `app/qtapp/qml/Auraloom/{GlassSurface,GlassBackdropSource}.qml`,
+  `.../shaders/liquidglass.frag(.qsb)`, `app/qtapp/qml/lab/LiquidGlassLab.qml`,
+  `app/qtapp/qml/lab/DiagnosticBackdrop.qml`,
+  `tests/{qml_glass_lab_shots,qml_glass_optics_shots,qml_glass_perf}.py`,
+  `REPORTS/LIQUID_GLASS_OPTICS_2026-12-13.md`, docs.
+- **Verified:** optics PASS (centre 0.0, edge 2.363, outside 0.0); presets
+  29.92/26.23/21.16; modes keep tint/frost identical; standard shots PASS
+  100/200; perf p50/p95 100/200; full suite 1623 OK, 7 skip; compileall exit 0.
+- **Not verified:** exact edge shift in px, DPR-aware capture at 2.0, owner
+  visual acceptance, interactive-desktop live-update behaviour, GPU profile.
+- **Commit SHA:** this commit.
+- **Published to GitHub:** no (task forbids push).
+- **Decisions added:** AD-20.
+- **Next actions:** owner visual acceptance; only then consider spreading the
+  material to the real screens.

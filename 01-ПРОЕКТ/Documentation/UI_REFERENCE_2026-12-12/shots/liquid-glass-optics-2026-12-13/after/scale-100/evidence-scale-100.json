@@ -1,0 +1,82 @@
+{
+  "scale": 100,
+  "platform": "windows",
+  "graphics": "GraphicsApi.Direct3D11",
+  "checks": {
+    "controlled_blur": {
+      "detail_blur_off": 12.14,
+      "detail_blur_on": 8.41
+    },
+    "sheen_edge_vs_inner": {
+      "edge_luma": 112.6,
+      "inner_luma": 109.7
+    },
+    "blur": {
+      "glass": 10.57,
+      "sharp": 35.84
+    },
+    "moving_content_under_glass": {
+      "mean_abs_diff_inside_glass": 17.715,
+      "mean_abs_diff_outside_glass": 0.0
+    },
+    "hover": {
+      "captured": true
+    },
+    "mode_balanced": {
+      "backdrop_mode": "balanced",
+      "shader_active": true,
+      "live_updates": false
+    },
+    "mode_reduced": {
+      "backdrop_mode": "reduced",
+      "shader_active": true,
+      "live_updates": false
+    },
+    "mode_off": {
+      "backdrop_mode": "off",
+      "shader_active": false,
+      "live_updates": false
+    }
+  },
+  "frames": {
+    "full_live": {
+      "grabs": 9,
+      "mean_ms": 2.1,
+      "max_ms": 3.1
+    },
+    "full_frozen": {
+      "grabs": 9,
+      "mean_ms": 2.0,
+      "max_ms": 2.4
+    },
+    "reduced": {
+      "grabs": 9,
+      "mean_ms": 2.0,
+      "max_ms": 3.1
+    },
+    "off": {
+      "grabs": 9,
+      "mean_ms": 2.4,
+      "max_ms": 3.5
+    }
+  },
+  "screenshots": [
+    "15_blur_off.png",
+    "16_blur_on.png",
+    "..\\liquid-glass-optics-2026-12-13\\after\\scale-100\\01_default_full.png",
+    "10_moving_a.png",
+    "10_moving_b.png",
+    "..\\liquid-glass-optics-2026-12-13\\after\\scale-100\\02_nav_hover.png",
+    "..\\liquid-glass-optics-2026-12-13\\after\\scale-100\\03_trigger_pressed.png",
+    "..\\liquid-glass-optics-2026-12-13\\after\\scale-100\\04_nav_focus_keyboard.png",
+    "..\\liquid-glass-optics-2026-12-13\\after\\scale-100\\05_section_switch_live.png",
+    "..\\liquid-glass-optics-2026-12-13\\after\\scale-100\\06_popover_open.png",
+    "..\\liquid-glass-optics-2026-12-13\\after\\scale-100\\07_button_hover.png",
+    "..\\liquid-glass-optics-2026-12-13\\after\\scale-100\\08_scene_changed_under_glass.png",
+    "..\\liquid-glass-optics-2026-12-13\\after\\scale-100\\09_popover_closed.png",
+    "..\\liquid-glass-optics-2026-12-13\\after\\scale-100\\11_mode_balanced.png",
+    "..\\liquid-glass-optics-2026-12-13\\after\\scale-100\\12_mode_reduced.png",
+    "..\\liquid-glass-optics-2026-12-13\\after\\scale-100\\13_mode_off_fallback.png",
+    "..\\liquid-glass-optics-2026-12-13\\after\\scale-100\\14_resized_1280x720.png"
+  ]
+}

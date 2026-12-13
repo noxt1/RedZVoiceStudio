@@ -1,0 +1,11 @@
+scale 100%  samples=30
+  none_full        p50  1.896 ms  p95  3.635 ms  mean  2.164 ms
+  one_full         p50  1.925 ms  p95  3.529 ms  mean  2.233 ms
+  all_full         p50  1.926 ms  p95  3.119 ms  mean  2.127 ms
+  none_balanced    p50  1.965 ms  p95  3.407 ms  mean  2.194 ms
+  one_balanced     p50  2.696 ms  p95  3.395 ms  mean  2.834 ms
+  all_balanced     p50  2.734 ms  p95  3.517 ms  mean  2.867 ms
+  texture labBackdrop.captureTexture: 1600x900
+  texture labBackdrop.frostTexture: 800x450
+  texture labPopoverBackdrop.captureTexture: 442x570
+  texture labPopoverBackdrop.frostTexture: 221x285

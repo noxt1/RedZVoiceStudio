@@ -1,0 +1,165 @@
+{
+  "scale": 200,
+  "samples": 30,
+  "textures": {
+    "none_full": {
+      "labBackdrop.captureTexture": [
+        1282,
+        720
+      ],
+      "labBackdrop.frostTexture": [
+        641,
+        360
+      ],
+      "labPopoverBackdrop.captureTexture": [
+        442,
+        570
+      ],
+      "labPopoverBackdrop.frostTexture": [
+        221,
+        285
+      ]
+    },
+    "one_full": {
+      "labBackdrop.captureTexture": [
+        1282,
+        720
+      ],
+      "labBackdrop.frostTexture": [
+        641,
+        360
+      ],
+      "labPopoverBackdrop.captureTexture": [
+        442,
+        570
+      ],
+      "labPopoverBackdrop.frostTexture": [
+        221,
+        285
+      ]
+    },
+    "all_full": {
+      "labBackdrop.captureTexture": [
+        1282,
+        720
+      ],
+      "labBackdrop.frostTexture": [
+        641,
+        360
+      ],
+      "labPopoverBackdrop.captureTexture": [
+        442,
+        570
+      ],
+      "labPopoverBackdrop.frostTexture": [
+        221,
+        285
+      ]
+    },
+    "none_balanced": {
+      "labBackdrop.captureTexture": [
+        1282,
+        720
+      ],
+      "labBackdrop.frostTexture": [
+        641,
+        360
+      ],
+      "labPopoverBackdrop.captureTexture": [
+        442,
+        570
+      ],
+      "labPopoverBackdrop.frostTexture": [
+        221,
+        285
+      ]
+    },
+    "one_balanced": {
+      "labBackdrop.captureTexture": [
+        1282,
+        720
+      ],
+      "labBackdrop.frostTexture": [
+        641,
+        360
+      ],
+      "labPopoverBackdrop.captureTexture": [
+        442,
+        570
+      ],
+      "labPopoverBackdrop.frostTexture": [
+        221,
+        285
+      ]
+    },
+    "all_balanced": {
+      "labBackdrop.captureTexture": [
+        1282,
+        720
+      ],
+      "labBackdrop.frostTexture": [
+        641,
+        360
+      ],
+      "labPopoverBackdrop.captureTexture": [
+        442,
+        570
+      ],
+      "labPopoverBackdrop.frostTexture": [
+        221,
+        285
+      ]
+    }
+  },
+  "targets": {},
+  "measurements": {
+    "none_full": {
+      "p50_ms": 5.96,
+      "p95_ms": 6.757,
+      "mean_ms": 6.015,
+      "min_ms": 5.175,
+      "max_ms": 7.507,
+      "samples": 30
+    },
+    "one_full": {
+      "p50_ms": 6.06,
+      "p95_ms": 6.452,
+      "mean_ms": 6.075,
+      "min_ms": 5.747,
+      "max_ms": 7.194,
+      "samples": 30
+    },
+    "all_full": {
+      "p50_ms": 5.972,
+      "p95_ms": 6.882,
+      "mean_ms": 6.091,
+      "min_ms": 5.76,
+      "max_ms": 7.455,
+      "samples": 30
+    },
+    "none_balanced": {
+      "p50_ms": 6.15,
+      "p95_ms": 7.319,
+      "mean_ms": 6.302,
+      "min_ms": 5.761,
+      "max_ms": 7.409,
+      "samples": 30
+    },
+    "one_balanced": {
+      "p50_ms": 6.096,
+      "p95_ms": 7.859,
+      "mean_ms": 6.329,
+      "min_ms": 5.8,
+      "max_ms": 7.999,
+      "samples": 30
+    },
+    "all_balanced": {
+      "p50_ms": 5.913,
+      "p95_ms": 6.547,
+      "mean_ms": 6.005,
+      "min_ms": 5.75,
+      "max_ms": 6.697,
+      "samples": 30
+    }
+  }
+}

@@ -225,6 +225,41 @@ the installer. VB-CABLE is not covered by the licence of this product.
   Variable or Cascadia Mono when installed); no font files are redistributed.
 - Licence records for these assets: `Documentation/LEGAL/UI_ASSETS_LICENSES.md`.
 
+## Liquid Glass optical model (glasswork, MIT)
+
+The SDF bevel, bounded Snell displacement, rim-light model and the separation
+of a sharp backdrop from a pre-filtered frost branch used by
+`app/qtapp/qml/Auraloom/shaders/liquidglass.frag` are adapted from the
+`glasswork` algorithm as documented and implemented by smirki, via the
+independent Auraloom Liquid Glass Lab V2 prototype.
+
+- Upstream repository: <https://github.com/smirki/glasswork>
+- Upstream revision inspected: `70d6cb88e3045b4f38712194058b3f842749f9a5`
+- Upstream license: <https://github.com/smirki/glasswork/blob/70d6cb88e3045b4f38712194058b3f842749f9a5/LICENSE>
+- Copyright (c) 2026 smirki
+- This is a Qt 6 / QSB adaptation for Auraloom. It is not Apple's
+  implementation and does not include Apple's proprietary shader.
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 ## Development tooling (not distributed)
 
 The following tools are used to develop and test Auraloom. They are **not**

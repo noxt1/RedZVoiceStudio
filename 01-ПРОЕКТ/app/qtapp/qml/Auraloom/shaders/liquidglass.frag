@@ -1,11 +1,22 @@
 #version 310 es
 // Liquid Glass material for Auraloom (Qt Quick / ShaderEffect, Vulkan-style GLSL).
-// One pass per surface: local blur of the shared scene capture, background-aware
-// tint, thin directional edge light, soft specular sheen, darkened rim, depth
-// shadow and very moderate edge-only refraction. No full-screen blur per panel.
+//
+// One pass per surface over ONE shared scene capture:
+//   sharp backdrop  -> bounded Snell edge refraction, chromatic dispersion,
+//                      fine detail and text visibility under the glass;
+//   frost backdrop  -> a second, pre-blurred branch derived from the SAME
+//                      capture (GlassBackdropSource), shared by all surfaces;
+//   matte mix       -> material = mix(refractedSharp, frosted, frostAmount),
+//                      followed by the existing background-aware tint,
+//                      specular sheen, light edge, dark rim and depth shadow.
+// No full-screen blur and no blur kernel per panel.
+//
+// The SDF bevel + bounded Snell displacement model is adapted from the
+// Auraloom Liquid Glass Lab V2 prototype, which ports smirki/glasswork (MIT).
+// See Documentation/LEGAL/THIRD_PARTY_NOTICES.md for attribution and licence.
 //
 // This source is NOT loaded directly: compile it to liquidglass.frag.qsb with
-//   qsb --glsl "310 es" --hlsl 50 --msl 12 -o liquidglass.frag.qsb liquidglass.frag
+//   pyside6-qsb --glsl "310 es" --hlsl 50 --msl 12 -o liquidglass.frag.qsb liquidglass.frag
 // (runtime shader baking for ShaderEffect fails silently in this environment;
 // the precompiled .qsb works on D3D11).
 
@@ -32,11 +43,20 @@ layout(std140, binding = 0) uniform buf {
     float pressed;
     float focusRing;
     float quality;         // 1 full, 0.7 balanced, 0.35 reduced
-    float blurScale;
+    float blurScale;       // legacy: scales the frost branch (0 = sharp only)
     float shadowStrength;
+    float frostAmount;     // 0 = sharp backdrop, 1 = fully frosted backdrop
+    float refractiveIndex;
+    float dispersion;      // chromatic split of the refracted sharp sample
+    float rimWidth;        // light-edge falloff width in px
+    float keyLight;
+    float ambientLight;
+    float saturation;
+    float bevelWidth;      // width of the refracting bevel in px
 } ubuf;
 
 layout(binding = 1) uniform sampler2D backdrop;
+layout(binding = 2) uniform sampler2D frostBackdrop;
 
 float sdRoundRect(vec2 p, vec2 b, float r) {
     vec2 q = abs(p) - b + r;
@@ -60,16 +80,9 @@ vec3 sampleScene(vec2 px) {
     return texture(backdrop, clamp(uv, vec2(0.002), vec2(0.998))).rgb;
 }
 
-// 13 taps: centre + two rings. Runs only inside the surface rectangle.
-vec3 blurScene(vec2 px, float spread) {
-    vec3 acc = sampleScene(px) * 0.16;
-    for (int i = 0; i < 6; i++) {
-        float a = float(i) * 1.0471976;
-        vec2 dir = vec2(cos(a), sin(a));
-        acc += sampleScene(px + dir * spread * 0.55) * 0.10;
-        acc += sampleScene(px + dir * spread) * 0.06;
-    }
-    return acc / 1.12;
+vec3 sampleFrost(vec2 px) {
+    vec2 uv = (ubuf.backdropOrigin + px) / max(ubuf.backdropSize, vec2(1.0));
+    return texture(frostBackdrop, clamp(uv, vec2(0.002), vec2(0.998))).rgb;
 }
 
 void main() {
@@ -87,25 +100,48 @@ void main() {
     float shadow = 1.0 - smoothstep(-2.0, ubuf.radius + 22.0, ds);
     shadow *= (1.0 - inside) * ubuf.shadowStrength * 0.6;
 
-    // --- backdrop: local blur + edge-only refraction ---
+    // --- bevel normal + bounded Snell displacement (edge-only lensing) ---
     vec2 nrm = sdfNormal(pc, halfSize, ubuf.radius);
-    float edgeFactor = exp(-max(0.0, -d) / max(2.0, ubuf.radius * 0.45));
-    vec2 offset = nrm * ubuf.refraction * edgeFactor * (1.0 - ubuf.pressed * 0.6);
-    float spread = mix(5.0, 12.0, ubuf.quality) * ubuf.blurScale;
-    vec3 scene = blurScene(p + offset, spread);
+    float depth = clamp(-d / max(ubuf.bevelWidth, 0.001), 0.0, 1.0);
+    // depth = 1 on the flat face, 0 at the outer rim.
+    vec3 normal = normalize(vec3(nrm * sqrt(max(1.0 - depth * depth, 0.0)),
+                                depth));
+    vec3 incident = vec3(0.0, 0.0, -1.0);
+    vec3 bent = refract(incident, normal, 1.0 / max(ubuf.refractiveIndex, 1.001));
 
-    // chromatic fringe only at the rim and only in the higher quality tiers
-    if (ubuf.quality > 0.5 && ubuf.refraction > 0.5) {
-        float fringe = edgeFactor * 0.45;
-        scene.r = mix(scene.r, sampleScene(p + offset * 1.3).r, fringe);
-        scene.b = mix(scene.b, sampleScene(p + offset * 0.7).b, fringe);
+    float strength = clamp(ubuf.refraction, 0.0, 1.5);
+    vec2 offset = bent.xy * ubuf.bevelWidth * strength * (1.0 - depth);
+    offset *= (1.0 - ubuf.pressed * 0.6);
+    float maxTravel = max(ubuf.bevelWidth * 1.20, 1.0);
+    float travel = length(offset);
+    if (travel > maxTravel)
+        offset *= maxTravel / travel;
+
+    // --- sharp backdrop: refraction first, then chromatic dispersion ---
+    vec3 sharp = sampleScene(p + offset);
+    if (ubuf.quality > 0.5 && ubuf.dispersion > 0.0 && travel > 0.05) {
+        float chroma = ubuf.dispersion * travel;
+        vec2 spread = offset / max(travel, 0.0001) * min(chroma, 1.5);
+        if (length(spread) > 0.2) {
+            sharp.r = sampleScene(p + offset + spread).r;
+            sharp.b = sampleScene(p + offset - spread).b;
+        }
     }
+
+    // --- frost branch: same coordinates, same offset, no per-panel blur ---
+    vec3 frosted = sampleFrost(p + offset);
+    // blurScale is the legacy lab slider: 1 = the surface's frostAmount,
+    // 0 = sharp only. Motion mode never raises the matte amount.
+    float frost = clamp(ubuf.frostAmount * clamp(ubuf.blurScale, 0.0, 1.0),
+                        0.0, 0.55);
+    vec3 scene = mix(sharp, frosted, frost);
 
     // --- tint respects the background luminance ---
     float lum = dot(scene, vec3(0.299, 0.587, 0.114));
     float tintAmt = ubuf.tintStrength * mix(1.0, 0.55, smoothstep(0.02, 0.45, lum));
     vec3 col = mix(scene, ubuf.tint.rgb, tintAmt);
-    col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 1.05);
+    col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col,
+              clamp(ubuf.saturation, 0.0, 1.8));
     col *= 1.0 + 0.05 * ubuf.hover - 0.06 * ubuf.pressed;
 
     // --- specular: soft top band + pointer response ---
@@ -117,7 +153,8 @@ void main() {
     float tp = length(p - ubuf.pointer) / max(26.0, max(surface.x, surface.y) * 0.38);
     float pointerGlow = exp(-tp * tp);
     float sheen = (band * 0.5 + topSheen * topSheen * 0.22
-                   + pointerGlow * 0.55 * ubuf.hover) * ubuf.specular;
+                   + pointerGlow * 0.55 * ubuf.hover)
+                  * ubuf.specular * ubuf.keyLight;
     col += vec3(0.90, 0.94, 1.0) * sheen * inside;
 
     // pressed: inner top shade
@@ -125,10 +162,12 @@ void main() {
     col *= 1.0 - innerTop * 0.18;
 
     // --- edge light: thin, directional, no neon frame ---
-    float rim = exp(-max(0.0, -d) * 1.5);
+    float rim = exp(-max(0.0, -d) * (1.5 / max(ubuf.rimWidth, 0.05)));
     float dir = 0.30 + 0.70 * clamp(dot(nrm, normalize(vec2(-0.45, -0.89))), 0.0, 1.0);
-    col += vec3(0.92, 0.95, 1.0) * rim * dir * ubuf.edgeLight
+    col += vec3(0.92, 0.95, 1.0) * rim * dir * ubuf.edgeLight * ubuf.keyLight
            * (0.55 + 0.45 * ubuf.hover) * inside;
+    // ambient fill: keeps the material readable on very dark backdrops
+    col += vec3(0.82, 0.88, 1.0) * rim * ubuf.ambientLight * 0.10 * inside;
 
     // --- darkened rim: the lower edge goes darker than the background ---
     float darkRim = exp(-max(0.0, -d) * 2.2) * clamp(-nrm.y, 0.0, 1.0);

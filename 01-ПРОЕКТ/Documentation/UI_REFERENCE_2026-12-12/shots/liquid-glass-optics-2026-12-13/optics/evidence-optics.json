@@ -1,0 +1,104 @@
+{
+  "platform": "windows",
+  "graphics": "GraphicsApi.Direct3D11",
+  "checks": {
+    "refraction": {
+      "centre_mean_abs_diff": 0.0,
+      "centre_detail_on": 29.74,
+      "centre_detail_off": 29.74,
+      "edge_mean_abs_diff": 2.363,
+      "outside_mean_abs_diff_a": 0.0,
+      "outside_mean_abs_diff_b": 0.0,
+      "edge_shift_px": [
+        0,
+        0
+      ],
+      "edge_shift_sad": 0.431,
+      "centre_shift_px": [
+        0,
+        0
+      ],
+      "centre_shift_sad": 0.0,
+      "shift_unverified": true
+    },
+    "presets": {
+      "clear": {
+        "detail": 29.919574737548828,
+        "luma": 54.50975799560547,
+        "channel_std": 44.21836853027344
+      },
+      "regular": {
+        "detail": 26.23310089111328,
+        "luma": 54.321163177490234,
+        "channel_std": 40.97121810913086
+      },
+      "frosted": {
+        "detail": 21.1641845703125,
+        "luma": 54.08618927001953,
+        "channel_std": 36.89436721801758
+      }
+    },
+    "modes": {
+      "full": {
+        "backdrop_mode": "full",
+        "shader_active": true,
+        "tint_opacity": 0.1,
+        "frost_amount": 0.14,
+        "quality": 1.0,
+        "refraction_uniform": 1.0,
+        "luma": 54.3,
+        "detail": 26.23
+      },
+      "balanced": {
+        "backdrop_mode": "balanced",
+        "shader_active": true,
+        "tint_opacity": 0.1,
+        "frost_amount": 0.14,
+        "quality": 0.7,
+        "refraction_uniform": 1.0,
+        "luma": 54.3,
+        "detail": 26.23
+      },
+      "reduced": {
+        "backdrop_mode": "reduced",
+        "shader_active": true,
+        "tint_opacity": 0.1,
+        "frost_amount": 0.14,
+        "quality": 0.35,
+        "refraction_uniform": 0.25,
+        "luma": 54.3,
+        "detail": 26.25
+      },
+      "off": {
+        "backdrop_mode": "off",
+        "shader_active": false,
+        "tint_opacity": 0.1,
+        "frost_amount": 0.14,
+        "quality": 0.0,
+        "refraction_uniform": 1.0,
+        "luma": 22.0,
+        "detail": 1.17
+      }
+    },
+    "readability": {
+      "probe_scene_detail": 22.74,
+      "probe_glass_detail": 26.23,
+      "probe_retention": 1.153,
+      "nav_scene_detail": 0.56,
+      "nav_glass_detail": 30.27
+    }
+  },
+  "screenshots": [
+    "01_diag_refraction_on.png",
+    "02_diag_refraction_off.png",
+    "03_preset_clear.png",
+    "03_preset_regular.png",
+    "03_preset_frosted.png",
+    "04_mode_full.png",
+    "04_mode_balanced.png",
+    "04_mode_reduced.png",
+    "04_mode_off.png",
+    "06_scene_only.png",
+    "07_material_regular.png"
+  ]
+}

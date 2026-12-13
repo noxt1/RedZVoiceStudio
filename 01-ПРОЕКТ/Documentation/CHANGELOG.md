@@ -11,6 +11,34 @@
 > (`main` @ `9fc19e4` + изменения). Ссылки на коммиты появятся после
 > коммита; до этого источник подтверждения — указанные тесты, логи и скриншоты.
 
+## 2026-12-13 (Liquid Glass: sharp/frost split, прозрачность без потери материала)
+
+- `GlassBackdropSource`: один общий sharp-захват в полном логическом
+  разрешении (`textureScale 1.0`, было 0.5) и вторая frost-ветка из ТОГО ЖЕ
+  захвата (downsample + MultiEffect blur, 0.5) - размытие одно на весь UI,
+  без blur-прохода на панель.
+- `liquidglass.frag`: два sampler-а (`backdrop`, `frostBackdrop`);
+  `material = mix(refractedSharp, frosted, frostAmount)` до существующей
+  композиции (tint, saturation, sheen, light edge, dark rim, focus, shadow,
+  alpha не менялись). SDF-bevel + ограниченное смещение по Снеллиусу,
+  дисперсия пропорциональна смещению. Новые независимые параметры:
+  `frostAmount`, `refractiveIndex`, `dispersion`, `rimWidth`, `keyLight`,
+  `ambientLight`, `saturation`, `bevelWidth`.
+- Исправлена ошибка: `backdropOrigin` считался от ShaderEffect с тенью
+  (на 28 px больше поверхности), а не от самой поверхности - фон
+  сэмплировался со сдвигом 28 px.
+- Пресеты Clear / Regular / Frosted (0.03/0.05, 0.14/0.10, 0.32/0.14
+  frost/tint) и диагностический фон (линии, сетка, полосы, мелкий текст,
+  волна) в lab; A/B «преломление вкл/выкл».
+- Подтверждение: `tests/qml_glass_optics_shots.py` PASS (центр 0.0,
+  кромка 2.363, снаружи 0.0/0.0); `tests/qml_glass_lab_shots.py` PASS 100/200;
+  `tests/qml_glass_perf.py` p50/p95 100/200; полный набор 1623 OK, 7 skip.
+  До/после: nav detail 7.51 -> 11.71, topbar 13.40 -> 19.79, popover
+  6.73 -> 10.50 при неизменных нет-стеклянных областях.
+  Отчёт: `REPORTS/LIQUID_GLASS_OPTICS_2026-12-13.md`.
+- Ограничение: точный сдвиг кромки в px и приёмка владельцем - UNVERIFIED;
+  материал не раскатан на остальные экраны.
+
 ## 2026-12-13 (Liquid Glass Lab: оптический материал на ShaderEffect)
 
 - Новый переиспользуемый материал `GlassSurface` (qml/Auraloom): читает общий

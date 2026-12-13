@@ -3,11 +3,13 @@ import Auraloom 1.0
 
 /// Переиспользуемая стеклянная поверхность Liquid Glass.
 ///
-/// Материал: общий захват сцены (GlassBackdropSource) → локальное размытие
-/// только в пределах поверхности → тонировка по яркости фона → тонкая
-/// направленная световая кромка → мягкие блики → тень/глубина → умеренное
-/// преломление у кромок. N панелей стоят один захват, потому что текстура
-/// общая; каждая панель обрабатывает только свою площадь.
+/// Материал: общий резкий захват сцены (GlassBackdropSource) → преломление у
+/// кромок по SDF-нормали и ограниченному закону Снеллиуса → хроматическая
+/// дисперсия у кромки → матовая ветка из ТОГО ЖЕ захвата (общий frost,
+/// без blur-прохода на панель) → тонировка по яркости фона → тонкая
+/// направленная световая кромка → мягкие блики → тень/глубина.
+/// N панелей стоят один захват и одну frost-ветку, потому что текстуры общие;
+/// каждая панель обрабатывает только свою площадь.
 ///
 /// Иерархия материалов: `material` = nav | panel | popover | control.
 /// Чем ближе слой к пользователю, тем плотнее тон и выразительнее оптика.
@@ -22,23 +24,35 @@ Item {
     /// nav | panel | popover | control
     property string material: "panel"
     property int radius: Theme.radiusCard
-    /// Общий источник захвата (GlassBackdropSource).
+    /// Общий источник захвата (GlassBackdropSource): sharp + frost.
     property Item backdropSource: null
     readonly property Item backdropItem: backdropSource ? backdropSource.sourceItem : null
 
+    // Независимые оптические параметры (см. отчёт для пресетов).
     property color tint: "#0E162E"
-    property real tintStrength: material === "popover" ? 0.46
-                               : material === "nav" ? 0.36
-                               : material === "control" ? 0.30 : 0.33
+    property real tintOpacity: material === "popover" ? 0.16
+                               : material === "nav" ? 0.12
+                               : material === "control" ? 0.09 : 0.11
+    property real frostAmount: material === "popover" ? 0.20
+                               : material === "nav" ? 0.15
+                               : material === "control" ? 0.10 : 0.13
+    property real refractStrength: 1.0
+    property real refractiveIndex: 1.50
+    property real dispersion: 0.28
+    property real rimWidth: 1.0
+    property real keyLight: 1.0
+    property real ambientLight: 0.35
+    property real saturation: 1.08
+    property real bevelWidth: material === "popover" ? 18
+                              : material === "nav" ? 16
+                              : material === "control" ? 10 : 14
     property real edgeLight: material === "popover" ? 0.95
                           : material === "nav" ? 0.75
                           : material === "control" ? 0.55 : 0.65
     property real specular: material === "popover" ? 0.85
                          : material === "nav" ? 0.60
                          : material === "control" ? 0.45 : 0.55
-    property real refraction: material === "popover" ? 7.0
-                          : material === "nav" ? 4.0
-                          : material === "control" ? 2.0 : 3.0
+    /// Legacy-множитель матовой ветки: 1 = frostAmount, 0 = только sharp.
     property real blurScale: 1.0
     property int shadowMargin: 28
     property real shadowStrength: material === "popover" ? 0.70 : 0.50
@@ -117,10 +131,14 @@ Item {
 
         property variant backdrop: root.backdropSource
                                    ? root.backdropSource.captureTexture : null
+        property variant frostBackdrop: root.backdropSource
+                                        ? root.backdropSource.frostTexture : null
         property vector2d backdropOrigin: {
             if (!root.backdropItem)
                 return Qt.vector2d(0, 0)
-            var pt = glass.mapToItem(root.backdropItem, 0, 0)
+            // Именно поверхность (root), а не ShaderEffect с тенью: p в шейдере
+            // отсчитывается от угла поверхности, а не от внешнего края тени.
+            var pt = root.mapToItem(root.backdropItem, 0, 0)
             var off = root.backdropSource.captureOrigin
             return Qt.vector2d(pt.x - off.x, pt.y - off.y)
         }
@@ -135,10 +153,10 @@ Item {
         property real margin: root.shadowMargin
         property real radius: root.radius
         property color tint: root.tint
-        property real tintStrength: root.tintStrength
+        property real tintStrength: root.tintOpacity
         property real edgeLight: root.edgeLight
         property real specular: root.specular
-        property real refraction: root.refraction
+        property real refraction: root.refractStrength
                                   * (root.motionMode === "reduced" ? 0.25 : 1.0)
         property real hover: root.hoverProgress
         property real pressed: root.pressProgress
@@ -146,6 +164,14 @@ Item {
         property real quality: root.quality
         property real blurScale: root.blurScale
         property real shadowStrength: root.shadowStrength
+        property real frostAmount: root.frostAmount
+        property real refractiveIndex: root.refractiveIndex
+        property real dispersion: root.dispersion
+        property real rimWidth: root.rimWidth
+        property real keyLight: root.keyLight
+        property real ambientLight: root.ambientLight
+        property real saturation: root.saturation
+        property real bevelWidth: root.bevelWidth
 
         // Предкомпилированный .qsb: runtime-сборка шейдеров ShaderEffect
         // в этом окружении молча не работает (проверено). Исходник и команда

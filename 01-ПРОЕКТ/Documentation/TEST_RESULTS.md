@@ -367,3 +367,32 @@ PySide6 6.12.0 / Qt 6.12.0, RHI D3D11, QSG_RENDER_LOOP=basic).
 2564x1440); в неинтерактивной сессии live-обновление ShaderEffectSource
 останавливается после изменения структуры сцены (переармирование - сменой
 режима движения); визуальная приёмка владельца не выполнялась.
+
+## 15. Liquid Glass optical refinement (2026-12-13)
+
+Прогон: `tests/qml_glass_optics_shots.py`, `tests/qml_glass_lab_shots.py
+--all-scales`, `tests/qml_glass_perf.py --all-scales` (реальное окно, D3D11,
+QSG_RENDER_LOOP=basic). Отчёт: `REPORTS/LIQUID_GLASS_OPTICS_2026-12-13.md`.
+
+| ID | Проверка | Результат | Статус |
+|---|---|---|---|
+| LG-O1 | Преломление вкл/выкл, центр (nav) | mean abs diff **0.0**, detail 29.74 -> 29.74 | MEASURED |
+| LG-O2 | Преломление вкл/выкл, кромка (18 px) | mean abs diff **2.363** | MEASURED |
+| LG-O3 | Преломление вкл/выкл, снаружи стекла (2 зоны) | **0.0 / 0.0** | MEASURED |
+| LG-O4 | Точный сдвиг кромки в px | не измерен: frozen capture не переармируется в сессии | NOT VERIFIED |
+| LG-O5 | Пресеты Clear/Regular/Frosted, detail на пробнике | **29.92 / 26.23 / 21.16**; luma 54.5/54.3/54.1; channel std 44.2/41.0/36.9 | MEASURED |
+| LG-O6 | Режимы Full/Balanced/Reduced: tint и frost на nav | **0.10 / 0.14 одинаковы во всех трёх**; quality 1.0/0.7/0.35; refraction 1.0/1.0/0.25 | MEASURED |
+| LG-O7 | Off | `shaderActive=false`, fallback-кадр; backdrop mode off | MEASURED |
+| LG-O8 | До/после, регионы 100 % | nav detail 7.51 -> **11.71**, topbar 13.40 -> **19.79**, popover 6.73 -> **10.50**, probe 2.96 -> **10.03**; main card 8.57 -> 8.56, right cards 8.97 -> 8.97 | MEASURED |
+| LG-O9 | Читаемость: сцена без стекла против стекла (пробник) | scene 22.74, glass 26.23, retention 1.15 | MEASURED |
+| LG-O10 | Производительность p50/p95, 100 %: none/one/all x Full/Balanced | Full 1.90/1.93/1.93 (p95 3.64/3.53/3.12); Balanced 1.97/2.70/2.73 (p95 3.41/3.40/3.52) мс | MEASURED |
+| LG-O11 | Производительность p50/p95, 200 % | Full 5.96/6.06/5.97 (p95 6.76/6.45/6.88); Balanced 6.15/6.10/5.91 (p95 7.32/7.86/6.55) мс | MEASURED |
+| LG-O12 | Baseline для сравнения | сегодня 2.5 мс (100 %) / 4.6 мс (200 %); история 2.5 / 6.5; после 2.1 / 4.5 | MEASURED (различия в пределах шума метода) |
+| LG-O13 | Текстуры и GPU-память | sharp 1600x900 (100 %) / 1282x720 (200 %), frost 800x450 / 641x360, popover 442x570 + 221x285; 4 persistent target; ~8.1 / 5.6 MiB persistent, ESTIMATED | MEASURED / ESTIMATED |
+| LG-O14 | Полный `unittest discover` | **1623 OK, 7 skip**, 79 с | MEASURED |
+| LG-O15 | `compileall app tools tests` | exit 0 | MEASURED |
+| LG-O16 | qmllint четырёх изменённых QML | 0 errors, только прежние unqualified-warnings | MEASURED |
+
+Ограничения: числа кадра - синхронные замеры `grabWindow`, а не GPU-профиль
+под vsync; единичные различия между сценариями не считаются отсутствием
+регрессии; 200 % окно ограничено экраном; приёмка владельца не выполнялась.
