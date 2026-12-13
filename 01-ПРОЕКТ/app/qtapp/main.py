@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 
 # --- путь к app/ (чтобы импортировать studio_paths и прочие модули) ---
 _HERE = os.path.dirname(os.path.abspath(__file__))   # app/qtapp
@@ -22,7 +23,7 @@ if _APP_DIR not in sys.path:
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from PySide6.QtCore import QTimer, QUrl, Qt
+from PySide6.QtCore import QObject, QTimer, QUrl, Qt, qInstallMessageHandler
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
@@ -43,13 +44,145 @@ import branding
 
 QML_DIR = os.path.join(_HERE, "qml")
 
-
 def _qml_import_paths() -> list[str]:
     """Каталог с модулем Auraloom (qmldir + компоненты)."""
     return [os.path.join(QML_DIR)]
 
 
+# ---------------------------------------------------------------------------
+# Диагностика старта. В windowed EXE нет консоли, поэтому предупреждения
+# Qt/QML и решение сторожевого таймера обязаны попадать в файл workspace/logs.
+# ---------------------------------------------------------------------------
+STARTUP_VEIL_TIMEOUT_MS = 5000     # заставка не держит UI дольше этого
+
+_QT_LOG_PATH: str | None = None
+
+
+def _logs_dir() -> str:
+    path = os.path.join(sp.workspace(), "logs")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def _append_log(path: str | None, text: str) -> None:
+    if not path:
+        return
+    try:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}\n")
+    except Exception:
+        pass
+
+
+def _install_message_handler() -> str | None:
+    """Сохранять Qt/QML warnings и errors в qt_messages.log.
+
+    Без этого ошибка инициализации QML в собранном EXE выглядит как
+    «пустое окно» и причину потом не восстановить.
+    """
+    global _QT_LOG_PATH
+    try:
+        _QT_LOG_PATH = os.path.join(_logs_dir(), "qt_messages.log")
+    except Exception:
+        _QT_LOG_PATH = None
+    _append_log(_QT_LOG_PATH, "=== старт GUI: " + " ".join(sys.argv) + " ===")
+
+    def handler(mode, context, message):  # noqa: ANN001
+        level = getattr(mode, "name", str(mode))
+        where = ""
+        try:
+            if context is not None and context.file:
+                where = f" ({context.file}:{context.line})"
+        except Exception:
+            pass
+        _append_log(_QT_LOG_PATH, f"[{level}] {message}{where}")
+        try:
+            sys.stderr.write(f"{level}: {message}{where}\n")
+        except Exception:
+            pass
+
+    qInstallMessageHandler(handler)
+    return _QT_LOG_PATH
+
+
+def _veil_details(veil: QObject) -> str:
+    """Техническое состояние анимаций заставки для лога."""
+    parts = []
+    for child in veil.children():
+        cls = child.metaObject().className()
+        if "Animation" not in cls:
+            continue
+        bits = [cls]
+        for name in ("running", "duration", "property"):
+            try:
+                value = child.property(name)
+            except Exception:
+                value = None
+            if value is not None:
+                bits.append(f"{name}={value}")
+        parts.append(" ".join(bits))
+    return "; ".join(parts) or "анимационных объектов нет"
+
+
+def _watch_startup(win, log_path: str | None) -> None:
+    """Страховка: скрыть заставку, если её QML-анимации не продвигаются.
+
+    StartupVeil завершается только через SequentialAnimation. Если
+    анимационный драйвер QML не тикает (зафиксировано в этой среде:
+    окно не выдаёт ни одного кадра, QML Timer тоже молчит), заставка
+    остаётся навсегда и закрывает интерфейс. Python QTimer работает
+    независимо от анимаций.
+    """
+    veil = win.findChild(QObject, "startupVeil")
+    if veil is None:
+        _append_log(log_path, "старт: StartupVeil не найден в QML-дереве")
+        return
+    started = time.monotonic()
+
+    def check() -> None:
+        try:
+            if bool(veil.property("done")):
+                elapsed = int((time.monotonic() - started) * 1000)
+                _append_log(log_path,
+                            f"старт: заставка завершилась штатно за {elapsed} мс")
+                return
+            details = _veil_details(veil)
+            _append_log(log_path,
+                        "старт: заставка НЕ завершилась - QML-анимации не "
+                        "продвигаются; принудительное скрытие. " + details)
+            veil.setProperty("failureReason", "animation driver stalled")
+            veil.setProperty("forceFinish", True)
+            if not bool(veil.property("done")):
+                veil.setProperty("visible", False)
+            win.setProperty(
+                "startupWarning",
+                "Стартовая заставка не завершилась (QML-анимации не "
+                "выполняются). Интерфейс открыт принудительно; подробности "
+                "в logs/qt_messages.log.")
+        except Exception as exc:  # noqa: BLE001
+            _append_log(log_path, f"старт: ошибка сторожевого таймера: {exc!r}")
+
+    QTimer.singleShot(STARTUP_VEIL_TIMEOUT_MS, check)
+
+
+def _fatal_dialog(text: str, log_path: str | None) -> None:
+    """Явная ошибка вместо молчаливого выхода в windowed EXE."""
+    body = text
+    if log_path:
+        body += "\n\nТехнический лог: " + log_path
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, body, "Auraloom", 0x10)
+    except Exception:
+        pass
+    try:
+        sys.stderr.write(body + "\n")
+    except Exception:
+        pass
+
+
 def main() -> int:
+    log_path = _install_message_handler()
     # Один кэш моделей на всю установку: GUI, движок и загрузчик должны
     # видеть один и тот же каталог (см. tools/model_paths.py).
     sp.apply_model_env()
@@ -152,7 +285,9 @@ def main() -> int:
     engine.load(QUrl.fromLocalFile(os.path.join(QML_DIR, "main.qml")))
 
     if not engine.rootObjects():
-        sys.stderr.write("Не удалось загрузить QML\n")
+        _append_log(log_path, "старт: QML main.qml не загрузился")
+        _fatal_dialog(
+            "Не удалось загрузить интерфейс Auraloom (ошибка QML).", log_path)
         return 1
 
     # окно — maximize (QML уже задаёт размер)
@@ -160,6 +295,7 @@ def main() -> int:
         if isinstance(obj, QQuickWindow):
             obj.show()
             obj.requestActivate()
+            _watch_startup(obj, log_path)
             break
 
     # аккуратное завершение

@@ -21,6 +21,9 @@ Window {
     visibility: appState.fullscreen ? Window.FullScreen : Window.Windowed
 
     property string section: "home"
+    // Ошибка инициализации, которую показал сторожевой таймер (main.py).
+    // Пустая строка = всё в порядке; баннер виден при непустом значении.
+    property string startupWarning: ""
     // текущая страница в Loader (для проверок/диагностики)
     readonly property var currentPage: pageLoader.item
     // направление перехода по разделам (для слайда влево/вправо)
@@ -537,6 +540,43 @@ Window {
     Keys.onPressed: (event) => {
         if (!startupVeil.done)
             startupVeil.skip()
+    }
+
+    // ==================================================================
+    // Ошибка старта: видимый текст вместо «пустого» экрана
+    // ==================================================================
+    Rectangle {
+        id: startupWarningBanner
+        objectName: "startupWarningBanner"
+        z: 300
+        visible: window.startupWarning !== ""
+        width: Math.min(760, window.width - 320)
+        height: Math.max(44, warnLabel.implicitHeight + 20)
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: 14
+        radius: 10
+        color: "#CC2A1216"          // dangerDeep с альфой
+        border.width: 1
+        border.color: Theme.danger
+
+        Text {
+            id: warnLabel
+            anchors.fill: parent
+            anchors.margins: 10
+            text: window.startupWarning
+            color: Theme.textPrimary
+            font.family: Theme.fontFamilyText
+            font.pixelSize: 12
+            wrapMode: Text.WordWrap
+            verticalAlignment: Text.AlignVCenter
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: window.startupWarning = ""
+        }
     }
 
     // Единая система движения: единственная реализация вывода флагов —

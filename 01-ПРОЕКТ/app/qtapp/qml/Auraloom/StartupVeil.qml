@@ -19,6 +19,12 @@ Item {
     property bool done: false
     property bool skipping: false
     readonly property bool interactive: !root.done
+    /// Принудительное завершение извне (сторожевой таймер Python).
+    /// Нужно, потому что заставка завершается только анимациями: если
+    /// анимационный драйвер QML не продвигается, она висит навсегда.
+    property bool forceFinish: false
+    property string failureReason: ""
+    onForceFinishChanged: if (root.forceFinish) root.finishNow("forceFinish")
 
     // ----- реальные статусы: ничего заранее не считается готовым -----
     readonly property var rows: [
@@ -79,6 +85,20 @@ Item {
         root.skipping = true
         intro.stop()
         outro.restart()
+    }
+
+    /// Немедленно закончить заставку без анимаций (аварийный путь).
+    function finishNow(reason) {
+        if (root.done)
+            return
+        root.failureReason = String(reason || "")
+        intro.stop()
+        outro.stop()
+        center.opacity = 0
+        veil.opacity = 0
+        root.done = true
+        root.visible = false
+        root.finished()
     }
 
     // ----- подложка: тёмное стекло, гаснет последней -----
