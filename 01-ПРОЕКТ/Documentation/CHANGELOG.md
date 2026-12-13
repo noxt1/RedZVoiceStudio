@@ -2,6 +2,23 @@
 
 Формат: дата · изменение · подтверждение.
 
+## 2026-12-13 (Testing System 1.0: стандарт, skill, GUI Test Runner, Evidence Collector, R3-регрессия)
+
+- Добавлен `Documentation/TESTING_STANDARD.md` (уровни L0-L5, профили A-E,
+  PASS/FAIL/BLOCKED/NOT TESTED, запрещённые методы, правила данных и EXE).
+- Добавлен skill `.opencode/skills/auraloom-testing/SKILL.md` и инструменты
+  `tools/testing/` (`gui_runner.py`, `render_loop.py`, `win32_tools.py`,
+  `engine_probe.py`, `evidence.py`).
+- R3-регрессия: `tests/test_render_loop_regression.py` - реальный Qt render
+  loop, пассивность наблюдения (`grabWindow` даёт картинку без кадра),
+  захваченное R3-доказательство классифицируется как `R3_SIGNATURE`
+  (`tests/fixtures/r3_signature`).
+- R4 (`CB0243EE...`) и текущая тест-сборка (`BFE721DC...`) прошли Frozen EXE
+  профиль: 41 PASS, 3 BLOCKED, 0 FAIL; render loop `RENDERING`, veil штатно,
+  7/7 страниц, Engine READY, ASR->MT->TTS на тестовых данных PASS.
+  Отчёт: `REPORTS/TESTING_SYSTEM_2026-12-13.md`, аудит:
+  `REPORTS/TEST_SUITE_AUDIT_2026-12-13.md`.
+
 ## Правило хранения артефактов
 
 Локально разрешены `CURRENT`, `PREVIOUS` и временный `STAGING`; всё старше

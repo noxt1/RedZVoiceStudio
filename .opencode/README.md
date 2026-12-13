@@ -10,7 +10,8 @@ files from `01-ПРОЕКТ/`, and `.opencode/` is never referenced there.
 .opencode/
 ├─ skills/
 │  ├─ qt-*                     official Qt agentic skills (upstream, see below)
-│  └─ auraloom-liquid-glass/   project UI skill + references/
+│  ├─ auraloom-liquid-glass/   project UI skill + references/
+│  └─ auraloom-testing/        Testing System skill (standard, EXE runner, evidence)
 ├─ plugins/
 │  └─ auraloom-ui-guard.ts     path/destructive-operation guard + QML light check
 ├─ scripts/

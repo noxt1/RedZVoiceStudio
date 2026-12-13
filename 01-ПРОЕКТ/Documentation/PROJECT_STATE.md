@@ -20,10 +20,15 @@
 | Live audio route | **NOT ACCEPTED** - real hardware end-to-end not accepted by the owner |
 | T7 (Zonos human listening) | **UNVERIFIED** |
 | Model Manager | functionality exists; 2026-12-12 checklist + QML tests delivered (store/revision shown, action bindings fixed); owner check **PENDING** |
-| Startup / frozen EXE | **Owner retest failed on r3** (dark-blue veil with the big circle). Measured root cause 2026-12-13: the D3D11 vblank thread never signals here, so no frame is presented; earlier "main UI" screenshots were forced by `PrintWindow`. Fix `6f51139`: `QT_D3D_NO_VBLANK_THREAD=1` on Windows. Verified on the r4 EXE in session 1: continuous frames, screen matches the window. **Owner retest pending.** |
+| Startup / frozen EXE | **Owner retest failed on r3** (dark-blue veil with the big circle). Measured root cause 2026-12-13: the D3D11 vblank thread never signals here, so no frame is presented; earlier "main UI" screenshots were forced by `PrintWindow`. Fix `6f51139`: `QT_D3D_NO_VBLANK_THREAD=1` on Windows. Verified on the r4 EXE in session 1: continuous frames, screen matches the window. **2026-12-13 Testing System:** r4 and the current test build both 41 PASS / 3 BLOCKED / 0 FAIL; render loop `RENDERING` on two launches, veil normal, 7/7 pages, Engine READY - see `REPORTS/TESTING_SYSTEM_2026-12-13.md`. **Owner retest pending.** |
 
-## Tests (evidence, 2026-12-12)
+## Tests (evidence, 2026-12-12 / 2026-12-13)
 
+- Testing System (2026-12-13): full suite **1645 tests, OK, 8 skipped**, 84,7 s
+  after adding the render-loop regression (27 cases + R3 fixture); real EXE
+  profile on r4 and the current test build: **41 PASS / 3 BLOCKED / 0 FAIL**
+  each; Engine ASR->MT->TTS with repository test data **PASS**. See
+  `REPORTS/TESTING_SYSTEM_2026-12-13.md` and `TESTING_STANDARD.md`.
 - UI acceptance prep (2026-12-12, after `f8a64e0`): QML interaction suite **30 OK** (was 24):
   + `MotionCoverageCase` 5 tests (7 tabs × Full/Balanced/Reduced/Off, pixel movement, live
   indicator, restart after mode round-trip) and `test_release_commits_settings_once`.

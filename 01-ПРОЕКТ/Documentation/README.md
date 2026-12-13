@@ -88,6 +88,7 @@ PySide6 6.12 + QML (app/qtapp)  ──►  ядро app/*.py (настройки
 | [FEATURE_PARITY.md](FEATURE_PARITY.md) | Legacy ↔ новый UI: что перенесено, что нет |
 | [TTS_ENGINES.md](TTS_ENGINES.md) | **исторический** обзор TTS-движков (2026-11-24); свежие числа — в TEST_RESULTS/RESEARCH_INDEX |
 | [TEST_PLAN.md](TEST_PLAN.md), [MANUAL_TEST.md](MANUAL_TEST.md), [MANUAL_RESULTS.md](MANUAL_RESULTS.md) | как и что проверять вручную |
+| [TESTING_STANDARD.md](TESTING_STANDARD.md) | **обязательный стандарт проверок**: уровни L0-L5, профили A-E, PASS/FAIL/BLOCKED, запрещённые доказательства, реальный EXE, отчёт |
 | [LEGAL/README.md](LEGAL/README.md) | лицензионное досье; решения — `LEGAL/LICENSE_DECISIONS.md` |
 | [TESTING/](TESTING/) | материалы для внешних тестировщиков |
 | [ARCHIVE/README.md](ARCHIVE/README.md) | архив исторических документов |

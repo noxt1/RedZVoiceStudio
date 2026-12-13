@@ -238,3 +238,29 @@ journal starts with the 2026-12-12 publication cycle; it does not rewrite histor
 - **Published to GitHub:** no.
 - **Decisions added:** AD-22.
 - **Next actions:** owner retest of r4.
+
+## WL-2026-12-13-03 - Testing System 1.0 and real EXE validation
+
+- **Date:** 2026-12-13
+- **Goal:** one permanent Testing System (standard + skill + GUI Test Runner +
+  Evidence Collector + R3 render-loop regression), applied to the real Auraloom
+  EXE, with an honest audit of the existing suite.
+- **Changes:** `Documentation/TESTING_STANDARD.md`;
+  `.opencode/skills/auraloom-testing/SKILL.md`;
+  `tools/testing/{__init__,win32_tools,render_loop,gui_runner,engine_probe,evidence}.py`;
+  `tests/test_testing_system.py`, `tests/test_render_loop_regression.py`,
+  `tests/fixtures/r3_signature/`; `REPORTS/TEST_SUITE_AUDIT_2026-12-13.md`,
+  `REPORTS/TESTING_SYSTEM_2026-12-13.md`.
+- **Files:** as above, plus CHANGELOG / PROJECT_STATE / TEST_RESULTS / README.
+- **Verified:** full suite 1645 OK, 8 skipped, 84.7 s; `compileall` PASS;
+  R4 EXE `CB0243EE...` (matches) - 41 PASS / 3 BLOCKED / 0 FAIL, render loop
+  RENDERING on two launches, veil normal, 7/7 pages, Engine READY (load 11.2 s),
+  ASR->MT->TTS on repository test data PASS (7 chunks); current test build
+  `BFE721DC...` - 41 PASS / 3 BLOCKED / 0 FAIL with the same profile.
+  Evidence ZIPs under `B:\Auraloom-Testing-2026-12-13\evidence\`.
+- **Not verified:** visual acceptance (owner), other GPUs, installer profile
+  (no installer/release change in this task), model report inside the GUI log.
+- **Commit SHA:** this commit.
+- **Published to GitHub:** no.
+- **Decisions added:** AD-23.
+- **Next actions:** owner visual acceptance; use the Skill for every change.

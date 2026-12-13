@@ -337,6 +337,27 @@ offscreen для QML; реальное аудио и железо не учас�
 | U17 | Реальный запуск `app/qtapp/main.py` из dev-окружения (без сборки), изолированный workspace, offscreen | процесс жив 8 с (event loop), лог пуст, QML-ошибок нет; остановлен по таймауту | 2026-12-12 | `MEASURED` (запуск; поведение - в U10) |
 | U18 | Запись движения: серия кадров вместо видео (`tests/qml_motion_frames.py`) | 3 сценария × (раскадровка PNG + GIF): переход раздела, перетаскивание слайдера, смена режимов | `Documentation/UI_REFERENCE_2026-12-12/shots/acceptance-2026-12-12/recording/` | `MEASURED` (серия кадров; видео не записывалось) |
 | U19 | Before/after кадры всех 7 вкладок 1600x900 Full | before из `shots/liquid-glass/scale-100`, after - новый прогон; попарные `compare_<tab>.png` | `Documentation/UI_REFERENCE_2026-12-12/shots/acceptance-2026-12-12/` | `MEASURED` (offscreen) |
+
+## 14. Testing System 2026-12-13 (real EXE, R4 control)
+
+Все прогоны на этой машине, Windows 11 26300, интерактивная сессия 1,
+RTX 5080. Профиль D (Frozen EXE), изолированный профиль `LOCALAPPDATA`
+с junction на установленный Engine и общий model store. Полный отчёт:
+`REPORTS/TESTING_SYSTEM_2026-12-13.md`.
+
+| ID | Что | Результат | Источник | Статус |
+|---|---|---|---|---|
+| T1 | R4 EXE identity | путь и **SHA-256 `CB0243EE...3631849` совпали** с ожидаемым; 89 011 129 Б; version resource отсутствует | `gui_runner.py`, `results.json` | `MEASURED` |
+| T2 | R4 Frozen EXE профиль (GUI) | **41 PASS / 3 BLOCKED / 0 FAIL**: окно `Auraloom` 1616x999 HWND 20057288 (cloaked 0), render loop `RENDERING` (frameSwapped +541) на двух запусках, veil завершён без force-finish, 7/7 страниц различны, Tab-фокус видим, 0 QML-ошибок, выход 0 за 1,4 с | `B:\Auraloom-Testing-2026-12-13\r4-full-2` | `MEASURED` |
+| T3 | R4 Engine integration | Engine поднят из GUI, READY: `load_ms=11185`, `asr_ms=4132`; GUI-процесс 222,8 МБ WS / 757,5 МБ private / 63 потока | тот же `results.json` | `MEASURED` |
+| T4 | Model runtime на тестовых данных (ASR→MT→TTS) | **PASS**: ASR `faster-whisper-large-v3-turbo` активен, TTS `zonos3-mini` READY, MT `ru->es` установлен; 1 text event, **7 TTS-чанков (177 496 Б)**, done ~3 с, 0 error events | `engine_results.json` (`tools/testing/engine_probe.py`) | `MEASURED` |
+| T5 | Текущая тест-сборка (`BFE721DC...`) | **41 PASS / 3 BLOCKED / 0 FAIL**, тот же профиль; render loop `RENDERING` на двух запусках; Engine READY (`load_ms=11221`) | `B:\Auraloom-Testing-2026-12-13\newbuild-full-2` | `MEASURED` |
+| T6 | R3-регрессия | реальный захваченный R3-лог классифицируется как `R3_SIGNATURE`; реальный QQuickView-loop даёт кадры; наблюдение не создаёт кадров; `grabWindow` даёт изображение **без** presented frame | `tests/test_render_loop_regression.py` | `MEASURED` |
+| T7 | Полный набор после изменений | **1645 тестов, OK, 8 skip**, 84,7 с | dev-интерпретатор с PySide6 | `MEASURED` |
+
+Ограничения: визуальная приёмка владельца не заменяется; `version resource`
+и models-отчёт внутри GUI-лога - `BLOCKED`; Installer-профиль не применялся
+(нет изменений установщика).
 | U20 | Регрессия перезапуска фонового дрейфа после Full→Balanced→Full | до фикса: разница кадров **0** (фон замер); после: **97** (как на старте) | `main.qml` (explicit restart), сравнение пикселей | `MEASURED` |
 
 Ограничения: «нравится/не нравится» и читаемость на реальном экране проверяет владелец; motion
